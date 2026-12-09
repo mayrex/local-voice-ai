@@ -202,6 +202,12 @@ def main(argv: list[str] | None = None) -> int:
         binary=resolve_binary(),
     )
     logger.info("starting NeMo-Speech.cpp")
+    lib_dir = Path(command[0]).resolve().parent.parent / "lib"
+    if lib_dir.is_dir():
+        existing_ld = os.environ.get("LD_LIBRARY_PATH", "")
+        os.environ["LD_LIBRARY_PATH"] = (
+            f"{lib_dir}:{existing_ld}" if existing_ld else str(lib_dir)
+        )
     os.execvp(command[0], command)
     return 0  # pragma: no cover - execvp either replaces the process or raises
 

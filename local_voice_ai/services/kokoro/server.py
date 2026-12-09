@@ -13,6 +13,7 @@ The model is loaded once at startup and reused across requests.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import io
 import logging
 import os
@@ -24,7 +25,7 @@ import numpy as np
 import soundfile as sf
 import uvicorn
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 logger = logging.getLogger("kokoro")
@@ -49,7 +50,7 @@ def _load_pipeline() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _load_pipeline()
+    await asyncio.to_thread(_load_pipeline)
     yield
 
 
@@ -77,6 +78,41 @@ def _synthesize(text: str, voice: str, speed: float) -> np.ndarray:
     return np.concatenate(chunks)
 
 
+async def _synthesize_stream(text: str, voice: str, speed: float):
+    """Async generator yielding PCM-16 bytes as each chunk is synthesized.
+
+    Runs the blocking Kokoro pipeline in a thread executor so the event loop
+    stays free. Each chunk is converted to int16 and pushed through a queue
+    as soon as it is ready, achieving true time-to-first-byte streaming.
+    """
+    if _pipeline is None:
+        raise RuntimeError("pipeline not loaded")
+
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[bytes | BaseException | None] = asyncio.Queue()
+
+    def _run() -> None:
+        try:
+            for _, _, audio in _pipeline(text, voice=voice, speed=speed):
+                if hasattr(audio, "cpu"):
+                    audio = audio.cpu().numpy()
+                pcm = (np.asarray(audio, dtype=np.float32) * 32767).astype(np.int16)
+                loop.call_soon_threadsafe(queue.put_nowait, pcm.tobytes())
+        except Exception as exc:
+            loop.call_soon_threadsafe(queue.put_nowait, exc)
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, None)
+
+    loop.run_in_executor(None, _run)
+    while True:
+        item = await queue.get()
+        if item is None:
+            break
+        if isinstance(item, BaseException):
+            raise item
+        yield item
+
+
 def _encode(audio: np.ndarray, fmt: str) -> tuple[bytes, str]:
     fmt = (fmt or "mp3").lower()
     buf = io.BytesIO()
@@ -100,13 +136,29 @@ async def speech(req: SpeechRequest) -> Response:
         raise HTTPException(status_code=400, detail="input is required")
 
     voice = req.voice or DEFAULT_VOICE
+    speed = float(req.speed or 1.0)
+    fmt = (req.response_format or "mp3").lower()
+
+    # Stream raw PCM-16 — no need to buffer the full utterance first.
+    # Compressed formats (mp3/opus/aac/flac) require the full signal, so they
+    # fall through to the blocking path below.
+    if fmt in {"pcm", "wav"}:
+        async def _generate():
+            try:
+                async for chunk in _synthesize_stream(req.input, voice, speed):
+                    yield chunk
+            except Exception:
+                logger.exception("synthesis failed during streaming")
+
+        return StreamingResponse(_generate(), media_type="audio/pcm")
+
     try:
-        audio = _synthesize(req.input, voice, float(req.speed or 1.0))
+        audio = await asyncio.to_thread(_synthesize, req.input, voice, speed)
     except Exception as exc:
         logger.exception("synthesis failed")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    data, media_type = _encode(audio, req.response_format or "mp3")
+    data, media_type = _encode(audio, fmt)
     return Response(content=data, media_type=media_type)
 
 

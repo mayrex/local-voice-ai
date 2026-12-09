@@ -28,18 +28,24 @@ COPY frontend/ ./
 RUN pnpm run build
 
 # ---------------- binary sources ----------------
-FROM ${LLAMA_IMAGE} AS llama-bin
-# GPU builds (LLAMA_IMAGE=…:server-cuda): stage the CUDA runtime libs that
-# libggml-cuda.so links against (cudart/cublas/cublasLt/nccl) so the runtime
-# stage can stay python:3.11-slim — torch brings its own CUDA via cu12x wheels
-# and the driver (libcuda.so.1) is injected by the NVIDIA container runtime.
-# On the CPU image none of these exist and the dir stays empty. -a keeps the
-# soname symlink chains (they resolve within the same directory).
-RUN mkdir -p /cuda-libs \
- && for lib in /usr/local/cuda/lib64/libcudart.so* /usr/local/cuda/lib64/libcublas.so* \
-               /usr/local/cuda/lib64/libcublasLt.so* /lib/*/libnccl.so*; do \
-      [ -e "$lib" ] && cp -a "$lib" /cuda-libs/ || true; \
-    done
+FROM ${PYTHON_BASE} AS llama-bin
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        cmake \
+        git \
+        libcurl4-openssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN git clone --depth 1 https://github.com/ggml-org/llama.cpp.git . \
+    && cmake -B build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DLLAMA_CURL=ON \
+        -DGGML_NATIVE=OFF \
+        -DBUILD_SHARED_LIBS=ON \
+    && cmake --build build --target llama-server -j "$(nproc)" \
+    && mkdir -p /app /cuda-libs \
+    && cp -a build/bin/* /app/
 FROM ${LIVEKIT_IMAGE} AS livekit-bin
 
 # The release archive is small, pinned, and checksum-verified. Compose selects
@@ -112,8 +118,7 @@ RUN ln -s /usr/local/lib/llama/llama-server /usr/local/bin/llama-server \
     && ldconfig
 COPY --from=livekit-bin /livekit-server /usr/local/bin/livekit-server
 COPY --from=nemo-speech-bin /opt/nemo-speech /opt/nemo-speech
-ENV PATH=/opt/nemo-speech/bin:${PATH} \
-    LD_LIBRARY_PATH=/opt/nemo-speech/lib:${LD_LIBRARY_PATH}
+ENV PATH=/opt/nemo-speech/bin:${PATH}
 
 # Drop in the static-exported frontend
 COPY --from=frontend /app/out /app/frontend/out

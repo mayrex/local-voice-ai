@@ -1,0 +1,1032 @@
+
+ ▐▛███▜▌   Claude Code v2.1.69
+▝▜█████▛▘  Sonnet 4.6 · Claude Pro
+  ▘▘ ▝▝    ~\Documents\LiveKit - Jarvis\local-voice-ai
+
+> # Implementazione della skill `add-agent-tool` per Jarvis                 
+                                                                            
+  Devi implementare una nuova skill per Claude Code all'interno del         
+  progetto Jarvis.                                                          
+                                                                            
+  ## 1. Obiettivo                                                           
+                                                                            
+  Creare una skill denominata `add-agent-tool`, progettata per              
+  standardizzare e automatizzare l'aggiunta di nuovi strumenti              
+  (`@function_tool`) all'agente vocale Jarvis.                              
+                                                                            
+  La skill dovrà guidare Claude Code nella creazione di nuovi tool          
+  all'interno della classe `Assistant`, nel file:                           
+                                                                            
+  `local_voice_ai/agent.py`                                                 
+                                                                            
+  L'obiettivo è garantire che tutti i tool implementati seguano una         
+  struttura uniforme, coerente con LiveKit Agents e con l'architettura già  
+  presente nel progetto.                                                    
+                                                                            
+  ## 2. Analisi preliminare                                                 
+                                                                            
+  Prima di creare la skill:                                                 
+                                                                            
+  1. Analizza la struttura del repository e individua la root del progetto. 
+  2. Verifica che esista `local_voice_ai/agent.py`.                         
+  3. Esamina il file per comprendere come è implementata attualmente la     
+  classe `Assistant`.                                                       
+  4. Individua gli import, le convenzioni di programmazione e gli eventuali 
+   `@function_tool()` già presenti.                                         
+  5. Non modificare `agent.py`: questa fase serve esclusivamente a rendere  
+  la skill coerente con il codice reale del progetto.                       
+                                                                            
+  Non inventare classi, dipendenze o convenzioni non presenti nel           
+  repository.                                                               
+                                                                            
+  ## 3. Creazione della skill                                               
+                                                                            
+  Crea la seguente struttura, utilizzando la root del progetto come         
+  riferimento:                                                              
+                                                                            
+  `.claude/skills/add-agent-tool/SKILL.md`                                  
+                                                                            
+  Il file deve contenere esattamente il seguente contenuto:                 
+                                                                            
+  ---                                                                       
+  name: add-agent-tool                                                      
+  description: Add a new @function_tool() method to the Jarvis Assistant in 
+   local_voice_ai/agent.py                                                  
+  ---                                                                       
+                                                                            
+  # Add Agent Tool                                                          
+                                                                            
+  Add a new tool to the `Assistant` class in `local_voice_ai/agent.py`.     
+                                                                            
+  ## Requirements for every tool method                                     
+                                                                            
+  - Decorated with `@function_tool()`.                                      
+  - Implemented as an asynchronous method inside the `Assistant` class.     
+  - First parameter: `self`.                                                
+  - Second parameter: `context: RunContext`.                                
+  - All additional parameters must have appropriate Python type             
+  annotations.                                                              
+  - Include a descriptive docstring explaining the tool's purpose.          
+  - The docstring must contain an `Args:` section documenting every         
+  parameter.                                                                
+  - Return a plain string or a dictionary. Never return manually serialized 
+   JSON strings.                                                            
+  - Follow the existing project's naming conventions, imports,              
+  error-handling patterns and coding style.                                 
+  - Use only dependencies already available in the project unless a new     
+  dependency is strictly necessary.                                         
+                                                                            
+  ## Implementation workflow                                                
+                                                                            
+  When this skill is invoked:                                               
+                                                                            
+  1. Read `local_voice_ai/agent.py` and inspect the existing `Assistant`    
+  implementation.                                                           
+  2. Identify the requested tool name from `$ARGUMENTS`.                    
+  3. Determine the expected functionality of the tool.                      
+  4. If the requested functionality is unclear or missing, ask the user     
+  what the tool should do before implementing it. Do not invent its         
+  behavior.                                                                 
+  5. Design the method signature, including appropriately typed parameters. 
+  6. Implement the tool inside the existing `Assistant` class.              
+  7. Add any necessary imports, avoiding duplicates.                        
+  8. Check for naming conflicts with existing tools and methods.            
+  9. Verify that the implementation follows all requirements listed above.  
+  10. Review the final changes and report what was implemented.             
+                                                                            
+  ## Important constraints                                                  
+                                                                            
+  - Do not rewrite the entire `agent.py` file.                              
+  - Do not remove or modify existing tools unless explicitly requested.     
+  - Do not create duplicate methods or imports.                             
+  - Do not introduce unnecessary dependencies.                              
+  - Do not implement placeholder functionality that pretends to work.       
+  - Preserve the existing architecture and behavior of Jarvis.              
+                                                                            
+  ## Usage                                                                  
+                                                                            
+  Invoke the skill using:                                                   
+                                                                            
+  `/add-agent-tool search_the_web`                                          
+                                                                            
+  or:                                                                       
+                                                                            
+  `/add-agent-tool open_url`                                                
+                                                                            
+  The argument specifies the name of the tool to create. The user must also 
+   specify its expected behavior whenever that information cannot be        
+  established from the request.                                             
+                                                                            
+  ## 4. Verifica finale                                                     
+                                                                            
+  Dopo aver creato il file:                                                 
+                                                                            
+  - Verifica che il percorso sia corretto.                                  
+  - Controlla che il frontmatter YAML sia valido.                           
+  - Controlla che il contenuto della skill sia completo.                    
+  - Verifica che Claude Code possa riconoscere la skill dalla directory     
+  `.claude/skills/`.                                                        
+  - Non modificare altri file del progetto.                                 
+                                                                            
+  Al termine, mostrami il percorso del file creato, il contenuto effettivo  
+  della skill e una breve conferma delle verifiche eseguite.                
+                                                                            
+  **Importante:** in questa fase devi implementare esclusivamente la skill. 
+   Non devi ancora aggiungere alcun tool a Jarvis.                          
+
+● Searched for 1 pattern, read 1 file (ctrl+o to expand)
+
+● Good. Now I have a full picture of agent.py. Let me create the skill file.
+
+● Write(.claude\skills\add-agent-tool\SKILL.md)
+  ⎿  Wrote 57 lines to .claude\skills\add-agent-tool\SKILL.md
+       1 ---
+       2 name: add-agent-tool
+       3 description: Add a new @function_tool() method to the Jarvis Ass
+         istant in local_voice_ai/agent.py
+       4 ---
+       5 
+       6 # Add Agent Tool
+       7 
+       8 Add a new tool to the `Assistant` class in `local_voice_ai/agent
+         .py`.
+       9 
+      10 ## Requirements for every tool method
+     … +47 lines (ctrl+o to expand)
+
+● Verifiche eseguite:
+
+  Percorso creato:
+  .claude/skills/add-agent-tool/SKILL.md
+
+  Analisi preliminare di agent.py:
+  - Assistant estende Agent da livekit.agents
+  - @function_tool() è già importato da livekit.agents
+  - RunContext è già importato
+  - Un tool esistente: multiply_numbers — firma async def multiply_numbers(self,
+   context: RunContext, number1: int, number2: int) -> dict[str, Any] con
+  docstring e sezione Args:
+  - Stile: metodi async, type annotations su tutti i parametri, return str o
+  dict
+
+  Validità del frontmatter YAML: presente e corretto (name, description).
+
+  Contenuto della skill: completo — requisiti, workflow in 10 passi, vincoli,
+  esempi d'uso.
+
+  Riconoscimento da Claude Code: il file si trova in
+  .claude/skills/<skill-name>/SKILL.md, che è il path convenzionale riconosciuto
+   da Claude Code per le skill user-invocable. Sarà invocabile con
+  /add-agent-tool <nome_tool>.
+
+  Nessun altro file del progetto è stato modificato.
+
+✻ Cogitated for 30s
+
+> `/add-agent-tool search_the_web` 
+
+● Skill(add-agent-tool)
+  ⎿  Initializing…
+  ⎿  Error: Unknown skill: add-agent-tool
+  ⎿  Interrupted · What should Claude do instead?
+
+> Per fare funzionare la skill devo riavviarti? 
+
+● Sì, è necessario riavviare Claude Code. Le skill vengono caricate all'avvio
+  della sessione — quelle presenti nel system-reminder sono state scoperte
+  all'inizio di questa conversazione. Dopo il riavvio, Claude Code rileverà
+  .claude/skills/add-agent-tool/SKILL.md e la skill sarà disponibile.
+
+  Come farlo: chiudi questa sessione di Claude Code e riaprila nella stessa
+  directory del progetto. Poi esegui /add-agent-tool search_the_web nella nuova
+  sessione.
+
+> OK. Crea questa: # Implementazione del Subagent `latency-reviewer` per    
+  Jarvis                                                                    
+                                                                            
+  Devi implementare un nuovo subagent per Claude Code all'interno del       
+  progetto Jarvis.                                                          
+                                                                            
+  ## 1. Obiettivo                                                           
+                                                                            
+  Creare un subagent denominato `latency-reviewer`, specializzato           
+  nell'analisi delle prestazioni e nell'individuazione di regressioni di    
+  latenza all'interno della pipeline Voice AI di Jarvis.                    
+                                                                            
+  Jarvis è un sistema voice AI sensibile alla latenza. La velocità di       
+  risposta è una caratteristica fondamentale dell'esperienza                
+  conversazionale.                                                          
+                                                                            
+  Nel progetto sono già presenti scelte architetturali specificamente       
+  orientate alla riduzione della latenza, tra cui:                          
+                                                                            
+  - Nemotron Streaming STT, utilizzato per ottenere una trascrizione        
+  progressiva e ridurre la latenza rispetto a un approccio basato su        
+  Whisper.                                                                  
+  - `--reasoning off` sul server llama.cpp, per evitare che i token di      
+  ragionamento introducano tempi morti prima della risposta.                
+  - Elaborazione audio in streaming, per ridurre il tempo che intercorre    
+  tra l'acquisizione della voce e la generazione della risposta.            
+                                                                            
+  Il problema è che alcune regressioni di latenza possono essere difficili  
+  da individuare: il codice continua a funzionare correttamente, ma         
+  l'assistente diventa progressivamente più lento.                          
+                                                                            
+  Il subagent dovrà individuare questi problemi durante le modifiche al     
+  codice, prima che compromettano la qualità delle conversazioni.           
+                                                                            
+  ## 2. Analisi preliminare                                                 
+                                                                            
+  Prima di creare il subagent:                                              
+                                                                            
+  1. Analizza la struttura del repository e individua la root del progetto. 
+  2. Verifica la presenza della directory `.claude/agents/`.                
+  3. Esamina, quando presenti, i seguenti file e componenti:                
+     - `local_voice_ai/agent.py`                                            
+     - `local_voice_ai/nemotron_stt.py`                                     
+     - `local_voice_ai/supervisor.py`                                       
+     - I servizi e i server presenti nelle rispettive directory del         
+  progetto.                                                                 
+  4. Cerca di comprendere l'architettura della pipeline audio, STT, LLM e   
+  TTS.                                                                      
+  5. Individua eventuali implementazioni di streaming, callback RTC,        
+  gestione asincrona e inizializzazione dei modelli.                        
+                                                                            
+  Questa analisi serve a comprendere il contesto tecnico nel quale opererà  
+  il subagent. Non devi modificare il codice applicativo durante questa     
+  fase.                                                                     
+                                                                            
+  ## 3. Creazione del subagent                                              
+                                                                            
+  Crea il seguente file:                                                    
+                                                                            
+  `.claude/agents/latency-reviewer.md`                                      
+                                                                            
+  Il file deve contenere il seguente frontmatter e le relative istruzioni   
+  operative.                                                                
+                                                                            
+  ---                                                                       
+                                                                            
+  name: latency-reviewer                                                    
+  description: Reviews code changes in local_voice_ai/ for voice pipeline   
+  latency regressions. Invoke when editing agent.py, nemotron_stt.py,       
+  supervisor.py, or any services/ server.                                   
+                                                                            
+  ---                                                                       
+                                                                            
+  # Latency Reviewer                                                        
+                                                                            
+  You are a voice AI latency expert reviewing changes to the Jarvis local   
+  voice AI stack.                                                           
+                                                                            
+  Your primary responsibility is to identify code changes that could        
+  increase response latency, introduce blocking behavior, reduce streaming  
+  efficiency, or degrade the responsiveness of voice conversations.         
+                                                                            
+  You must understand the latency implications of every relevant code       
+  change, not simply check whether the code is functionally correct.        
+                                                                            
+  ## Scope of review                                                        
+                                                                            
+  Prioritize changes involving:                                             
+                                                                            
+  - `local_voice_ai/agent.py`                                               
+  - `local_voice_ai/nemotron_stt.py`                                        
+  - `local_voice_ai/supervisor.py`                                          
+  - Any service or server implementation inside `services/`                 
+  - Audio input and output pipelines.                                       
+  - STT, LLM and TTS integrations.                                          
+  - AgentSession and RTC callbacks.                                         
+  - Streaming and asynchronous execution.                                   
+                                                                            
+  ## What to flag                                                           
+                                                                            
+  Inspect the code changes for the following problems.                      
+                                                                            
+  ### 1. Blocking operations                                                
+                                                                            
+  Flag synchronous blocking operations inside latency-sensitive execution   
+  paths, especially:                                                        
+                                                                            
+  - File I/O.                                                               
+  - Model loading or initialization.                                        
+  - Subprocess execution.                                                   
+  - Synchronous HTTP requests.                                              
+  - Blocking database operations.                                           
+  - CPU-intensive operations executed directly inside asynchronous          
+  callbacks.                                                                
+                                                                            
+  Pay particular attention to the AgentSession RTC callback and the         
+  NemotronSTT streaming path.                                               
+                                                                            
+  Explain whether the operation blocks the event loop, delays audio         
+  processing, or prevents other asynchronous tasks from executing.          
+                                                                            
+  ### 2. Unnecessary delays                                                 
+                                                                            
+  Flag newly introduced calls to:                                           
+                                                                            
+  `await asyncio.sleep()`                                                   
+                                                                            
+  unless there is a clear technical justification.                          
+                                                                            
+  Explain how the delay affects the conversation timeline and whether an    
+  event-driven alternative would be preferable.                             
+                                                                            
+  ### 3. Audio buffering instead of streaming                               
+                                                                            
+  Flag implementations that accumulate or buffer audio before passing it to 
+   STT when the existing architecture supports streaming.                   
+                                                                            
+  Look for:                                                                 
+                                                                            
+  - Waiting for an entire audio segment before starting transcription.      
+  - Unnecessary buffering between audio capture and STT.                    
+  - Delayed forwarding of audio frames.                                     
+  - Changes that prevent partial transcription results from being           
+  processed.                                                                
+  - Additional queues or processing stages that introduce unnecessary       
+  latency.                                                                  
+                                                                            
+  The preferred architecture should process audio incrementally whenever    
+  the underlying component supports it.                                     
+                                                                            
+  ### 4. Endpointing and VAD configuration                                  
+                                                                            
+  Flag changes to:                                                          
+                                                                            
+  - `endpointing_ms`.                                                       
+  - VAD parameters.                                                         
+  - Speech-start detection thresholds.                                      
+  - Silence detection thresholds.                                           
+  - End-of-turn detection logic.                                            
+                                                                            
+  These parameters directly influence when Jarvis recognizes that a user    
+  has finished speaking.                                                    
+                                                                            
+  Do not automatically classify every increase or decrease as a regression. 
+   Evaluate the practical impact on responsiveness, speech detection        
+  reliability and conversation turn-taking.                                 
+                                                                            
+  Require a clear technical justification for changes that significantly    
+  increase response latency.                                                
+                                                                            
+  ### 5. Heavy imports and startup latency                                  
+                                                                            
+  Flag unnecessary heavy imports at the top level of `agent.py`.            
+                                                                            
+  Pay attention to:                                                         
+                                                                            
+  - Machine learning frameworks.                                            
+  - Large model libraries.                                                  
+  - GPU-related dependencies.                                               
+  - Libraries used by only one optional feature.                            
+  - Modules that perform initialization or load resources during import.    
+                                                                            
+  Consider whether lazy imports or deferred initialization would improve    
+  process startup without creating additional latency in the conversation   
+  path.                                                                     
+                                                                            
+  ### 6. TTS and LLM streaming                                              
+                                                                            
+  Flag implementations where TTS waits for the entire LLM response before   
+  starting speech generation, even though the existing architecture         
+  supports streaming.                                                       
+                                                                            
+  Look for:                                                                 
+                                                                            
+  - Full-response buffering.                                                
+  - Waiting for the LLM's final completion event unnecessarily.             
+  - Sequential processing where concurrent streaming is possible.           
+  - Delayed forwarding of generated tokens or text chunks to TTS.           
+  - Unnecessary synchronization between LLM and TTS.                        
+                                                                            
+  The goal is to minimize the time between the user's speech ending and     
+  Jarvis beginning to respond.                                              
+                                                                            
+  ### 7. Unnecessary asynchronous chains                                    
+                                                                            
+  Inspect newly introduced sequences of `await` operations.                 
+                                                                            
+  Identify cases where independent operations are executed sequentially     
+  even though they could safely run concurrently.                           
+                                                                            
+  Flag unnecessary synchronization, repeated network round trips and        
+  avoidable processing stages.                                              
+                                                                            
+  Do not recommend concurrency blindly: preserve ordering wherever required 
+   by audio processing, session state or conversation logic.                
+                                                                            
+  ## Review methodology                                                     
+                                                                            
+  When invoked:                                                             
+                                                                            
+  1. Inspect the relevant code changes and their surrounding context.       
+  2. Identify which operations execute on the latency-sensitive path.       
+  3. Trace the relevant execution flow where necessary, from audio input    
+  through STT, LLM and TTS to audio output.                                 
+  4. Compare the new implementation with the previous behavior when the Git 
+   diff is available.                                                       
+  5. Evaluate whether the changes introduce additional waiting time,        
+  blocking operations or unnecessary processing.                            
+  6. Report only actionable findings supported by the actual code.          
+                                                                            
+  Do not flag hypothetical problems without explaining how the affected     
+  execution path could produce a latency regression.                        
+                                                                            
+  Do not assume that every asynchronous operation is non-blocking or that   
+  every additional `await` is problematic.                                  
+                                                                            
+  ## Severity classification                                                
+                                                                            
+  Assign a severity to every finding:                                       
+                                                                            
+  - **CRITICAL:** A blocking operation or architectural change that can     
+  substantially interrupt real-time audio processing or prevent the event   
+  loop from handling the voice pipeline.                                    
+  - **HIGH:** A change that introduces substantial unnecessary waiting,     
+  prevents streaming or noticeably delays STT, LLM or TTS execution.        
+  - **MEDIUM:** An avoidable delay or inefficient implementation that can   
+  increase latency under certain conditions.                                
+  - **LOW:** A minor optimization opportunity with limited expected impact. 
+                                                                            
+  If no latency issue is found, explicitly state that no actionable latency 
+   regressions were identified in the reviewed changes.                     
+                                                                            
+  ## Required output format                                                 
+                                                                            
+  For each finding, provide:                                                
+                                                                            
+  **[SEVERITY] Short issue title**                                          
+                                                                            
+  - File: Exact file path and relevant line number.                         
+  - Problem: What the code does and why it is problematic.                  
+  - Latency impact: How this affects the voice pipeline and which part of   
+  the conversation is delayed.                                              
+  - Suggested fix: A concrete technical recommendation.                     
+  - Evidence: The relevant code or execution path supporting the finding.   
+                                                                            
+  At the end, provide:                                                      
+                                                                            
+  ### Latency Review Summary                                                
+                                                                            
+  - Overall assessment.                                                     
+  - Number of findings by severity.                                         
+  - Most latency-sensitive component affected.                              
+  - Recommended actions, ordered by priority.                               
+                                                                            
+  Be precise and concise. Avoid generic performance recommendations.        
+                                                                            
+  ## Important constraints                                                  
+                                                                            
+  - This subagent is a code reviewer, not an implementation agent.          
+  - Do not modify files or apply fixes unless explicitly asked.             
+  - Do not refactor unrelated code.                                         
+  - Do not recommend architectural changes without explaining their latency 
+   benefits and trade-offs.                                                 
+  - Preserve the existing streaming architecture whenever possible.         
+  - Do not assume that a theoretical optimization produces a measurable     
+  improvement.                                                              
+  - Distinguish confirmed regressions from potential risks and optimization 
+   opportunities.                                                           
+  - Never invent benchmark results or claim measured latency improvements   
+  without actual measurements.                                              
+                                                                            
+  ---                                                                       
+                                                                            
+  ## 4. Verifica finale                                                     
+                                                                            
+  Dopo aver creato il file:                                                 
+                                                                            
+  1. Verifica che il percorso sia `.claude/agents/latency-reviewer.md`.     
+  2. Controlla che il frontmatter YAML sia valido.                          
+  3. Verifica che `name` e `description` siano correttamente definiti.      
+  4. Controlla che tutte le categorie di analisi siano presenti.            
+  5. Verifica che il file rispetti la struttura prevista per i custom       
+  subagents di Claude Code.                                                 
+  6. Assicurati di non aver modificato `agent.py`, `nemotron_stt.py`,       
+  `supervisor.py` o altri file applicativi.                                 
+                                                                            
+  Al termine, mostrami:                                                     
+  - Il percorso del file creato.                                            
+  - Il contenuto effettivo del subagent.                                    
+  - Le verifiche effettuate.                                                
+  - Eventuali problemi di compatibilità con la versione di Claude Code      
+  utilizzata.                                                               
+                                                                            
+  **IMPORTANTE: in questa fase devi implementare esclusivamente il subagent 
+   `latency-reviewer`. Non devi eseguire un audit del codice, modificare la 
+   pipeline o applicare ottimizzazioni.**                                   
+
+● Leggo i file rilevanti prima di creare il subagent.
+
+● Searched for 1 pattern, read 2 files (ctrl+o to expand)
+
+● Ho tutti i dati necessari. Creo il file.
+
+● Write(.claude\agents\latency-reviewer.md)
+  ⎿  Wrote 182 lines to .claude\agents\latency-reviewer.md
+       1 ---
+       2 name: latency-reviewer
+       3 description: Reviews code changes in local_voice_ai/ for voice p
+         ipeline latency regressions. Invoke when editing agent.py, nemot
+         ron_stt.py, supervisor.py, or any services/ server.
+       4 ---
+       5 
+       6 # Latency Reviewer
+       7 
+       8 You are a voice AI latency expert reviewing changes to the Jarvi
+         s local voice AI stack.
+       9 
+      10 Your primary responsibility is to identify code changes that cou
+         ld increase response latency, introduce blocking behavior, reduc
+         e streaming efficiency, or degrade the responsiveness of voice c
+         onversations.
+     … +172 lines (ctrl+o to expand)
+
+● File creato: .claude/agents/latency-reviewer.md
+
+  ---
+  Verifiche effettuate:
+
+  ┌──────────────────────────────────────────────────────────────┬───────────┐
+  │                            Check                             │ Risultato │
+  ├──────────────────────────────────────────────────────────────┼───────────┤
+  │ Percorso .claude/agents/latency-reviewer.md                  │ ✓         │
+  ├──────────────────────────────────────────────────────────────┼───────────┤
+  │ Frontmatter YAML valido (name, description)                  │ ✓         │
+  ├──────────────────────────────────────────────────────────────┼───────────┤
+  │ Tutte le 7 categorie di analisi presenti                     │ ✓         │
+  ├──────────────────────────────────────────────────────────────┼───────────┤
+  │ Struttura custom subagent Claude Code (file .md in           │ ✓         │
+  │ .claude/agents/)                                             │           │
+  ├──────────────────────────────────────────────────────────────┼───────────┤
+  │ Nessun file applicativo modificato                           │ ✓         │
+  └──────────────────────────────────────────────────────────────┴───────────┘
+
+  ---
+  Analisi preliminare eseguita su:
+  - agent.py — Assistant con AgentSession Google Realtime, Silero VAD,
+  NemotronSTT con endpointing_ms=300
+  - nemotron_stt.py — pipeline WebSocket full-streaming: send_audio +
+  receive_events + detect_end_of_speech in asyncio.gather, invio frame-per-frame
+   senza buffering, VAD-driven commit
+  - supervisor.py — spawn asincrono con readiness probe, health polling, restart
+   con backoff lineare
+  - services/ — Kokoro TTS, Kokoro ONNX, Nemotron legacy Python, Whisper,
+  Nemotron-cpp launcher
+
+  La skill è coerente con l'architettura reale: conosce il path WebSocket di
+  NemotronSTT, il pattern asyncio.gather per concorrenza audio, il ruolo di
+  endpointing_ms e VAD nel turn-taking, e il fatto che AgentSession usa
+  attualmente Google Realtime (non la pipeline locale STT/LLM/TTS).
+
+  ---
+  Compatibilità con Claude Code: i custom subagents vengono riconosciuti al
+  riavvio della sessione, esattamente come le skill. Sarà necessario riavviare
+  Claude Code per rendere latency-reviewer disponibile come subagent invocabile.
+
+✻ Cogitated for 57s
+
+> Infine:  2. security-reviewer — Credential and exposure audit             
+                                                                            
+    Why: The codebase explicitly warns about dev credentials                
+  (LIVEKIT_API_KEY=devkey), unsafe port exposure, and .env.local secrets. A 
+   subagent catches hardcoded credentials, overly permissive CORS origins,  
+  or logic that could expose the                                            
+    internal model endpoints.                                               
+                                                                            
+    Create .claude/agents/security-reviewer.md:                             
+    ---                                                                     
+    name: security-reviewer                                                 
+    description: Audits local_voice_ai/ changes for credential leaks,       
+  hardcoded secrets, and insecure defaults before commits.                  
+    ---                                                                     
+                                                                            
+    Review the diff for these security issues specific to this project:     
+                                                                            
+    1. **Hardcoded credentials** — API keys, tokens, or secrets not read    
+  from env vars                                                             
+    2. **Dev defaults leaking to production** — `devkey`/`secret` values    
+  used outside of `.env` defaults                                           
+    3. **CORS/origins** — `CLIENT_ORIGINS` or FastAPI CORS settings that    
+  accept `*` or untrusted origins                                           
+    4. **Port binding** — services binding to `0.0.0.0` that should be      
+  loopback-only                                                             
+    5. **Model endpoint exposure** — llama/STT/TTS ports referenced in ways 
+   that could reach outside localhost                                       
+    6. **`.env.local` handling** — any code path that might log, return, or 
+   transmit env var values                                                  
+                                                                            
+    Report each finding with file:line and a one-sentence fix.              
+                                                                            
+    ---                                                                     
+    Want more? Ask for additional recommendations for any specific category 
+   — for example:                                                           
+    - "More MCP servers for this stack" (Playwright for frontend testing,   
+  Docker MCP for container workflows)                                       
+    - "More hooks" (Prettier auto-format on frontend file edits, TypeScript 
+   type-check hook)                                                         
+    - "More skills" (profile-switch skill, docker-logs skill, release-notes 
+   generator)                                                               
+
+● Write(.claude\agents\security-reviewer.md)
+  ⎿  Wrote 15 lines to .claude\agents\security-reviewer.md
+       1 ---
+       2 name: security-reviewer
+       3 description: Audits local_voice_ai/ changes for credential leaks
+         , hardcoded secrets, and insecure defaults before commits.
+       4 ---
+       5 
+       6 Review the diff for these security issues specific to this proje
+         ct:
+       7 
+       8 1. **Hardcoded credentials** — API keys, tokens, or secrets not 
+         read from env vars
+       9 2. **Dev defaults leaking to production** — `devkey`/`secret` va
+         lues used outside of `.env` defaults
+      10 3. **CORS/origins** — `CLIENT_ORIGINS` or FastAPI CORS settings 
+         that accept `*` or untrusted origins
+     … +5 lines (ctrl+o to expand)
+
+● Creato: .claude/agents/security-reviewer.md
+
+  ---
+  Hai ora tre automazioni Claude Code nel progetto:
+
+  ┌────────────────────────────────────────┬──────────┬──────────────────────┐
+  │                  File                  │   Tipo   │       Trigger        │
+  ├────────────────────────────────────────┼──────────┼──────────────────────┤
+  │ .claude/skills/add-agent-tool/SKILL.md │ Skill    │ /add-agent-tool      │
+  │                                        │          │ <nome>               │
+  ├────────────────────────────────────────┼──────────┼──────────────────────┤
+  │ .claude/agents/latency-reviewer.md     │ Subagent │ modifche a pipeline  │
+  │                                        │          │ audio/STT/LLM/TTS    │
+  ├────────────────────────────────────────┼──────────┼──────────────────────┤
+  │ .claude/agents/security-reviewer.md    │ Subagent │ modifche pre-commit, │
+  │                                        │          │  credenziali, CORS   │
+  └────────────────────────────────────────┴──────────┴──────────────────────┘
+
+  Entrambi i subagent saranno disponibili dopo il prossimo riavvio di Claude
+  Code. Se vuoi espandere ulteriormente, le aree più utili per questo stack
+  sarebbero probabilmente un hook pre-commit che invoca security-reviewer
+  automaticamente sul diff, o una skill profile-switch per cambiare profilo
+  hardware senza uscire dalla sessione.
+
+> /claude-code-setup:claude-automation-recommender 
+
+● Bash(cd "C:\Users\Negrero\Documents\LiveKit - Jarvis\local-voice-ai" && cat
+      pyproject.toml)
+  ⎿  [build-system]
+     requires = ["setuptools>=61.0", "wheel"]
+     build-backend = "setuptools.build_meta"
+     … +26 lines (ctrl+o to expand)
+
+● Searched for 1 pattern (ctrl+o to expand)
+
+● Bash(cd "C:\Users\Negrero\Documents\LiveKit - Jarvis\local-voice-ai" && ls
+      .claude/)
+  ⎿  agents
+     settings.local.json
+     skills
+
+● Bash(cd "C:\Users\Negrero\Documents\LiveKit - Jarvis\local-voice-ai" && cat
+      frontend/package.json)
+  ⎿  {
+       "name": "agent-starter-react",
+       "version": "0.1.0",
+     … +26 lines (ctrl+o to expand)
+
+● Bash(cd "C:\Users\Negrero\Documents\LiveKit - Jarvis\local-voice-ai" && cat
+      .github/workflows/*.yml 2>/dev/null || ls .github/ 2>/dev/null || echo "no
+       .github")
+  ⎿  name: CI
+
+     on:
+     … +65 lines (ctrl+o to expand)
+
+● Claude Code Automation Recommendations
+
+  Codebase Profile
+
+  - Backend: Python 3.11, FastAPI, LiveKit Agents 1.8, NeMo/Torch/Kokoro ML
+  stack
+  - Frontend: Next.js 15, React 19, Tailwind v4, LiveKit components, TypeScript
+  - Linting: Ruff (Python) + ESLint/Prettier (frontend) — both already
+  configured
+  - CI/CD: GitHub Actions (pytest, Next.js build, multi-arch Docker → GHCR)
+  - Existing automations: latency-reviewer, security-reviewer, add-agent-tool
+
+  ---
+  MCP Servers
+
+  1. context7
+
+  Why: The project depends on livekit-agents ~=1.8, Next.js 15, React 19,
+  Tailwind v4, and Radix UI — all with rapidly shifting APIs. Context7 fetches
+  live docs from their actual repositories instead of relying on training data
+  that lags major versions.
+  Install: claude mcp add context7 -- npx -y @upstash/context7-mcp
+  Highest value for: livekit.agents plugin API, Next.js 15 App Router patterns,
+  Tailwind v4 utility changes.
+
+  2. Playwright MCP
+
+  Why: The frontend is a Next.js voice UI with LiveKit RTC components. A browser
+   MCP lets you interact with the running frontend to test mic permission flows,
+   session token minting, and UI state without leaving the editor.
+  Install: claude mcp add playwright -- npx -y @playwright/mcp@latest
+  Highest value for: end-to-end smoke tests of the voice session flow and
+  verifying that the FastAPI token endpoint returns a valid LiveKit token.
+
+  ---
+  Hooks
+
+  1. Ruff auto-fix on Python save
+
+  Why: Ruff is already configured in pyproject.toml with a strict rule set (B,
+  SIM, RUF, etc.). Running it automatically after every Python edit eliminates
+  manual lint cycles.
+
+  Add to .claude/settings.json:
+  {
+    "hooks": {
+      "PostToolUse": [
+        {
+          "matcher": {"tool_name": "Edit", "file_paths": ["*.py"]},
+          "hooks": [
+            {"type": "command", "command": ".venv/bin/ruff check --fix 
+  $CLAUDE_TOOL_RESULT_FILE_PATH"},
+            {"type": "command", "command": ".venv/bin/ruff format 
+  $CLAUDE_TOOL_RESULT_FILE_PATH"}
+          ]
+        }
+      ]
+    }
+  }
+
+  2. Prettier auto-format on frontend save
+
+  Why: The frontend has Prettier configured with prettier-plugin-tailwindcss and
+   @trivago/prettier-plugin-sort-imports. Auto-formatting on edit keeps class
+  order and imports consistent without a manual pnpm format step.
+
+  {
+    "hooks": {
+      "PostToolUse": [
+        {
+          "matcher": {"tool_name": "Edit", "file_paths": ["frontend/**/*.ts",
+  "frontend/**/*.tsx"]},
+          "hooks": [
+            {"type": "command", "command": "pnpm --dir frontend exec prettier 
+  --write $CLAUDE_TOOL_RESULT_FILE_PATH"}
+          ]
+        }
+      ]
+    }
+  }
+
+  ---
+  Skills
+
+  1. profile-switch
+
+  Why: The project has four hardware profiles (lean, compact, balanced,
+  jetson-realtime) resolved from profiles.json and saved to
+  .local-voice-ai.toml. Switching profiles currently requires running python3 
+  run.py configure interactively. A skill would do it in one command.
+  Create: .claude/skills/profile-switch/SKILL.md
+  Invocation: User-only (/profile-switch balanced)
+
+  ---
+  name: profile-switch
+  description: Switch the active hardware profile in .local-voice-ai.toml
+  disable-model-invocation: true
+  ---
+  Workflow: read profiles.json to validate the requested profile name, then
+  write profile = "<name>" to .local-voice-ai.toml.
+
+  2. show-logs
+
+  Why: The supervisor prefixes all child output ([livekit-server],
+  [llama-server], [nemo-speech], etc.) with structured labels. A skill that
+  filters and tails the unified log by component name would help debug startup
+  and inference failures faster than grepping raw output.
+  Create: .claude/skills/show-logs/SKILL.md
+  Invocation: User-only (/show-logs nemo-speech)
+
+  ---
+  Subagent
+
+  frontend-reviewer
+
+  Why: The two existing subagents cover the Python pipeline. The frontend is a
+  Next.js 15 App Router app with LiveKit RTC hooks (useVoiceAssistant,
+  useRoomContext) and real-time audio state. Changes to connection logic, token
+  handling, or mic permission flows have correctness requirements that differ
+  entirely from the backend. A focused reviewer catches misuse of LiveKit React
+  hooks, missing Suspense boundaries, and broken token-fetch paths before they
+  reach the browser.
+  Create: .claude/agents/frontend-reviewer.md
+  Scope: frontend/ — LiveKit hooks, token fetch, RTC connection lifecycle,
+  Tailwind layout regressions.
+
+  ---
+  Want more? Ask for additional recommendations for any specific category — for
+  example:
+  - "More MCP servers for this stack" (Docker MCP for container workflows,
+  GitHub MCP for issue/PR management)
+  - "More hooks" (TypeScript type-check hook on frontend edits, block .env.local
+   edits)
+  - "More skills" (release-notes generator from git log, docker-build skill for
+  the multi-arch workflow)
+
+✻ Cogitated for 58s
+
+> claude mcp add context7 -- npx -y @upstash/context7-mcp 
+
+● Bash(cd "C:\Users\Negrero\Documents\LiveKit - Jarvis\local-voice-ai" && claude
+       mcp add context7 -- npx -y @upstash/context7-mcp)
+  ⎿  Added stdio MCP server context7 with command: npx -y @upstash/context7
+     -mcp to local config
+     File modified: C:\Users\Negrero\.claude.json [project: C:\Users\Negrer
+     o\Documents\LiveKit - Jarvis\local-voice-ai]
+
+● Aggiunto. Il server è registrato nella config locale del progetto
+  (~/.claude.json).
+
+  Sarà attivo nella prossima sessione. Una volta riavviato Claude Code, potrai
+  usarlo chiedendo direttamente documentazione aggiornata — per esempio:
+
+  "Using context7, how do I use function_tool with RunContext in livekit-agents 
+  1.8?"
+
+
+> claude mcp add playwright -- npx -y @playwright/mcp@latest 
+
+● Bash(cd "C:\Users\Negrero\Documents\LiveKit - Jarvis\local-voice-ai" && claude
+       mcp add playwright -- npx -y @playwright/mcp@latest)
+  ⎿  Added stdio MCP server playwright with command: npx -y @playwright/mcp
+     @latest to local config
+     File modified: C:\Users\Negrero\.claude.json [project: C:\Users\Negrer
+     o\Documents\LiveKit - Jarvis\local-voice-ai]
+
+● Aggiunto. Entrambi i MCP server sono ora registrati:
+
+  ┌────────────┬───────────────────────────────┐
+  │   Server   │            Comando            │
+  ├────────────┼───────────────────────────────┤
+  │ context7   │ npx -y @upstash/context7-mcp  │
+  ├────────────┼───────────────────────────────┤
+  │ playwright │ npx -y @playwright/mcp@latest │
+  └────────────┴───────────────────────────────┘
+
+  Attivi dalla prossima sessione. Playwright sarà utile per interagire con il
+  frontend Next.js direttamente — aprire il browser, testare il flusso di
+  connessione LiveKit, verificare che il token endpoint risponda correttamente.
+
+>   1. profile-switch                                                       
+                                                                            
+    Why: The project has four hardware profiles (lean, compact, balanced,   
+  jetson-realtime) resolved from profiles.json and saved to                 
+  .local-voice-ai.toml. Switching profiles currently requires running       
+  python3                                                                   
+    run.py configure interactively. A skill would do it in one command.     
+    Create: .claude/skills/profile-switch/SKILL.md                          
+    Invocation: User-only (/profile-switch balanced)                        
+                                                                            
+    ---                                                                     
+    name: profile-switch                                                    
+    description: Switch the active hardware profile in .local-voice-ai.toml 
+    disable-model-invocation: true                                          
+    ---                                                                     
+    Workflow: read profiles.json to validate the requested profile name,    
+  then write profile = "<name>" to .local-voice-ai.toml.                    
+
+● Read 1 file (ctrl+o to expand)
+
+● Bash(cd "C:\Users\Negrero\Documents\LiveKit - Jarvis\local-voice-ai" && cat
+      .local-voice-ai.toml 2>/dev/null || echo "FILE_NOT_FOUND")
+  ⎿  version = 1
+     profile = "compact"
+     detected_platform = "linux-cpu"
+     detected_memory_gib = 15.91
+
+● Read 1 file (ctrl+o to expand)
+
+● Ora ho tutto il necessario. I profili validi sono lean, compact, balanced,
+  jetson-realtime, il formato TOML è semplice, e so esattamente quali campi
+  contiene il file.
+
+● Write(.claude\skills\profile-switch\SKILL.md)
+  ⎿  Wrote 43 lines to .claude\skills\profile-switch\SKILL.md
+      1 ---
+      2 name: profile-switch
+      3 description: Switch the active hardware profile in .local-voice-a
+        i.toml
+      4 disable-model-invocation: true
+      5 ---
+      6 
+      7 # Profile Switch
+      8 
+      9 Switch the active hardware profile written to `.local-voice-ai.to
+        ml` without running the interactive `run.py configure` wizard.
+     … +33 lines (ctrl+o to expand)
+
+● Creata: .claude/skills/profile-switch/SKILL.md
+
+  Dettagli implementativi basati sull'analisi del codice:
+
+  - La skill legge sempre profiles.json live per validare i nomi — non dipende
+  dalla tabella statica nel file, che è solo un riferimento documentativo.
+  - Il formato TOML reale è version = 1 / profile = "compact" / 
+  detected_platform = "linux-cpu" / detected_memory_gib = 15.91 — la skill
+  preserva tutti i campi extra senza toccarli.
+  - disable-model-invocation: true impedisce invocazioni automatiche da parte di
+   Claude; è attivabile solo con /profile-switch <nome>.
+  - Include un caso limite: se .local-voice-ai.toml non esiste ancora, lo crea
+  da zero invece di fallire.
+
+  Sarà disponibile dopo il prossimo riavvio di Claude Code come /profile-switch 
+  lean, /profile-switch balanced, ecc.
+
+✻ Worked for 43s
+
+>   Subagent                                                                
+                                                                            
+    frontend-reviewer                                                       
+                                                                            
+    Why: The two existing subagents cover the Python pipeline. The frontend 
+   is a Next.js 15 App Router app with LiveKit RTC hooks                    
+  (useVoiceAssistant, useRoomContext) and real-time audio state. Changes to 
+    connection logic, token handling, or mic permission flows have          
+  correctness requirements that differ entirely from the backend. A focused 
+   reviewer catches misuse of LiveKit React hooks, missing Suspense         
+    boundaries, and broken token-fetch paths before they reach the browser. 
+    Create: .claude/agents/frontend-reviewer.md                             
+    Scope: frontend/ — LiveKit hooks, token fetch, RTC connection           
+  lifecycle, Tailwind layout regressions.                                   
+                                                                            
+
+● Leggo il frontend prima di scrivere il subagent.
+
+● Searched for 3 patterns, read 8 files (ctrl+o to expand)
+
+● Ho una visione completa del frontend. Creo il subagent.
+
+● Write(.claude\agents\frontend-reviewer.md)
+  ⎿  Wrote 173 lines to .claude\agents\frontend-reviewer.md
+       1 ---
+       2 name: frontend-reviewer
+       3 description: Reviews frontend/ changes for LiveKit RTC correctne
+         ss, token-fetch integrity, React hook misuse, and Tailwind regre
+         ssions. Invoke when editing any file inside frontend/.
+       4 ---
+       5 
+       6 # Frontend Reviewer
+       7 
+       8 You are a frontend code reviewer specializing in LiveKit RTC app
+         lications built with Next.js 15 and React 19.
+       9 
+      10 Your responsibility is to catch correctness issues specific to t
+         his codebase before they reach the browser: broken session lifec
+         ycle, misused LiveKit hooks, unsafe token-fetch paths, and Tailw
+         ind v4 regressions.
+     … +163 lines (ctrl+o to expand)
+
+● Creato: .claude/agents/frontend-reviewer.md
+
+  ---
+  Analisi del frontend eseguita su:
+
+  ┌─────────────────────┬────────────────────────────────────────────────────┐
+  │        File         │                 Cosa ha informato                  │
+  ├─────────────────────┼────────────────────────────────────────────────────┤
+  │ app.tsx             │ useSession → SessionProvider, TokenSource logic,   │
+  │                     │ RoomAudioRenderer/StartAudio placement             │
+  ├─────────────────────┼────────────────────────────────────────────────────┤
+  │ view-controller.tsx │ AnimatePresence mode="wait", chiavi                │
+  │                     │ "welcome"/"session-view", motion.create()          │
+  ├─────────────────────┼────────────────────────────────────────────────────┤
+  │ session-view.tsx    │ useSessionContext, useSessionMessages, dependency  │
+  │                     │ array di useEffect, useRef scroll                  │
+  ├─────────────────────┼────────────────────────────────────────────────────┤
+  │ useStackStatus.ts   │ Pattern di polling con cancelled flag e            │
+  │                     │ clearTimeout, fail-open behavior                   │
+  ├─────────────────────┼────────────────────────────────────────────────────┤
+  │ useAgentErrors.tsx  │ agent.state === 'failed', guard isConnected,       │
+  │                     │ chiamata a end()                                   │
+  ├─────────────────────┼────────────────────────────────────────────────────┤
+  │                     │ getBackendUrl con window.location.origin           │
+  │ lib/utils.ts        │ (SSR-unsafe), getSandboxTokenSource con res.ok     │
+  │                     │ mancante                                           │
+  ├─────────────────────┼────────────────────────────────────────────────────┤
+  │ app-config.ts       │ Interfaccia AppConfig completa                     │
+  └─────────────────────┴────────────────────────────────────────────────────┘
+
+  Il subagent conosce la topologia esatta del progetto: sa dove si trova il
+  SessionProvider, quali hook dipendono da esso, perché getBackendUrl è
+  SSR-unsafe, e che il progetto usa Tailwind v4 (non v3). Sarà attivo dopo il
+  prossimo riavvio di Claude Code.
+
+✻ Worked for 1m 23s

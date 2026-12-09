@@ -6,6 +6,7 @@ Usage:
 """
 
 import argparse
+import asyncio
 import gc
 import json
 import logging
@@ -98,7 +99,7 @@ def load_model():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    load_model()
+    await asyncio.to_thread(load_model)
     yield
 
 
@@ -290,21 +291,44 @@ async def sse_generator(audio: np.ndarray):
     live conversation actually hits; failures must feed the same degradation
     tracking as the one-shot endpoint. Headers are already sent by the time we
     fail, so the error is reported as an SSE event rather than a status code.
-    """
-    full_text = ""
-    try:
-        for delta in streaming_transcribe(audio):
-            full_text += delta
-            event = {"type": "transcript.text.delta", "delta": delta}
-            yield f"data: {json.dumps(event)}\n\n"
-    except Exception as error:
-        logger.exception("Streaming transcription failed")
-        _note_failure(error)
-        yield f"data: {json.dumps({'type': 'error', 'error': str(error)})}\n\n"
-        yield "data: [DONE]\n\n"
-        return
-    _note_success()
 
+    ``streaming_transcribe`` is a CPU/GPU-bound synchronous generator. Running
+    it directly in an async function blocks the uvicorn event loop for the
+    entire utterance duration, preventing health probes and concurrent requests
+    from being served. We bridge it via a thread executor + asyncio.Queue so
+    each delta is pushed to the queue from the worker thread and awaited here.
+    """
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue()
+
+    def _run() -> None:
+        try:
+            for delta in streaming_transcribe(audio):
+                loop.call_soon_threadsafe(queue.put_nowait, ("delta", delta))
+        except Exception as exc:
+            loop.call_soon_threadsafe(queue.put_nowait, ("error", exc))
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, ("done", None))
+
+    loop.run_in_executor(None, _run)
+
+    full_text = ""
+    while True:
+        kind, value = await queue.get()
+        if kind == "delta":
+            full_text += value  # type: ignore[operator]
+            event = {"type": "transcript.text.delta", "delta": value}
+            yield f"data: {json.dumps(event)}\n\n"
+        elif kind == "error":
+            logger.exception("Streaming transcription failed")
+            _note_failure(value)  # type: ignore[arg-type]
+            yield f"data: {json.dumps({'type': 'error', 'error': str(value)})}\n\n"
+            yield "data: [DONE]\n\n"
+            return
+        else:  # "done"
+            break
+
+    _note_success()
     # Deltas stay verbatim — a digit run can span several of them, so it can
     # only be collapsed once the utterance is complete.
     done_event = {"type": "transcript.text.done", "text": _normalize(full_text.strip())}
@@ -346,7 +370,7 @@ async def transcribe(
         )
 
     try:
-        text = direct_transcribe(audio)
+        text = await asyncio.to_thread(direct_transcribe, audio)
     except Exception as error:
         logger.exception("Transcription failed")
         _note_failure(error)
