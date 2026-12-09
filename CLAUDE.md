@@ -4,6 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
+### Python interpreter (Windows)
+On Windows use `.venv/Scripts/python` instead of `.venv/bin/python` in all commands below.
+
 ### Development setup (native, no Docker)
 ```bash
 uv sync --extra ml --extra dev
@@ -87,7 +90,7 @@ An external service is selected by pointing the matching `*_BASE_URL` env var at
 
 ### Agent persona
 
-The agent (`local_voice_ai/agent.py`) is "Jarvis", a sarcastic AI butler. It currently uses `google.beta.realtime.RealtimeModel` (Gemini live) for the LLM/TTS pipeline — **`GOOGLE_API_KEY` must be set in `.env.local` or the agent worker will crash at startup.** This model handles speech recognition, language, and voice output together, so the local NemotronSTT/llama/Kokoro stack configured earlier in `my_agent()` is currently bypassed. Voice output uses the Google Realtime voice "Enceladus".
+The agent (`local_voice_ai/agent.py`) is "Jarvis", a sarcastic AI butler. It **intentionally** uses `google.beta.realtime.RealtimeModel` (Gemini live) as the sole LLM/STT/TTS pipeline — **`GOOGLE_API_KEY` must be set in `.env.local` or the agent worker will crash at startup.** The local NemotronSTT/llama/Kokoro stack is infrastructure for the supervisor but is NOT wired into `AgentSession`; do not add it back unless the user explicitly asks to switch away from Google Realtime. Voice: "Enceladus". Model: `gemini-3.1-flash-live-preview`.
 
 ### Model profiles
 
@@ -97,6 +100,13 @@ Defined in `local_voice_ai/profiles.json`. Profile resolution selects the highes
 
 - Docker path: `run.py` → `docker-compose.yml` + overlay files per platform
 - Native path: `python -m local_voice_ai serve` — the supervisor spawns all binaries directly on loopback ports. The `llama-server` and `livekit-server` binaries must be on `PATH` (Homebrew on macOS, manual install on Linux).
+
+### Services async rule
+
+All CPU/GPU inference in `local_voice_ai/services/` **must** run off the event loop:
+- One-shot calls: `await asyncio.to_thread(fn, *args)`
+- Streaming generators: `loop.run_in_executor(None, _run)` + `asyncio.Queue` to yield results
+- Model loading in `lifespan`: `await asyncio.to_thread(load_model)`
 
 ### Testing notes
 
