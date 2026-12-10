@@ -73,6 +73,9 @@ set MANAGE_LLAMA=0
 set MANAGE_STT=0
 set MANAGE_TTS=0
 
+REM --- Frontend statico (gia' buildato in frontend\out) ---
+set FRONTEND_DIR=%~dp0frontend\out
+
 REM --- Browser: visibile sul desktop ---
 set JARVIS_BROWSER_HEADLESS=false
 

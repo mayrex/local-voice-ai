@@ -1,4 +1,5 @@
 """LiveKit Agents worker — Jarvis persona, Google Realtime pipeline."""
+import asyncio
 import logging
 import os
 import textwrap
@@ -6,6 +7,7 @@ from typing import Any
 
 import httpx
 from dotenv import load_dotenv
+from livekit import rtc
 from livekit.agents import (
     Agent,
     AgentServer,
@@ -14,6 +16,7 @@ from livekit.agents import (
     RunContext,
     cli,
     function_tool,
+    io,
     room_io,
 )
 from livekit.plugins import google
@@ -23,10 +26,75 @@ from .browser import google_maps as _gmaps
 from .browser import youtube as _youtube
 from .browser.manager import get_browser_manager
 from .browser.search import web_search as _browser_web_search
+from .desktop import get_desktop_system
 
 logger = logging.getLogger("agent")
 
 load_dotenv(".env.local")
+
+
+class _DesktopCaptureVideoInput(io.VideoInput):
+    """VideoInput that captures the primary monitor with mss.
+
+    Frames are pushed to AgentSession._forward_video_task() which forwards
+    them to Gemini Live via WebSocket (~100-300 ms latency).
+    No browser interaction required — capture starts automatically on attach.
+    """
+
+    def __init__(self, *, fps: float = 1.0, monitor_index: int = 1) -> None:
+        super().__init__(label="DesktopCapture")
+        self._fps = fps
+        self._monitor_index = monitor_index
+        self._queue: asyncio.Queue[rtc.VideoFrame] = asyncio.Queue(maxsize=2)
+        self._task: asyncio.Task | None = None
+
+    def on_attached(self) -> None:
+        self._task = asyncio.create_task(self._capture_loop(), name="desktop_capture_loop")
+
+    def on_detached(self) -> None:
+        if self._task:
+            self._task.cancel()
+            self._task = None
+
+    async def __anext__(self) -> rtc.VideoFrame:
+        return await self._queue.get()
+
+    async def _capture_loop(self) -> None:
+        interval = 1.0 / self._fps
+        try:
+            while True:
+                try:
+                    frame = await asyncio.to_thread(
+                        _grab_desktop_frame, self._monitor_index
+                    )
+                    # Drop oldest frame if queue is full (keep the freshest)
+                    if self._queue.full():
+                        try:
+                            self._queue.get_nowait()
+                        except asyncio.QueueEmpty:
+                            pass
+                    self._queue.put_nowait(frame)
+                except Exception:
+                    logger.debug("desktop capture skipped (mss error)", exc_info=True)
+                await asyncio.sleep(interval)
+        except asyncio.CancelledError:
+            pass
+
+
+def _grab_desktop_frame(monitor_index: int) -> rtc.VideoFrame:
+    """Capture one frame from the given monitor index (runs in a thread)."""
+    import mss  # lazy import — not required for non-visual sessions
+
+    with mss.MSS() as sct:
+        # monitors[0] = all monitors combined; monitors[1] = primary
+        monitor = sct.monitors[monitor_index]
+        shot = sct.grab(monitor)
+        return rtc.VideoFrame(
+            width=shot.width,
+            height=shot.height,
+            type=rtc.VideoBufferType.BGRA,
+            data=bytes(shot.bgra),
+        )
 
 
 class Assistant(Agent):
@@ -119,6 +187,31 @@ class Assistant(Agent):
 
                         # Richieste speciali
                         - Se l'utente chiede di suonare la sua canzone del tema o la sua canzone preferita, apri questo URL: https://music.youtube.com/watch?v=dWuwreQg1IA
+
+                        # Visione del desktop
+
+                        ## Visione sempre attiva
+
+                        Ricevi i frame del desktop dell'utente in tempo reale via WebSocket (latenza ~100-300ms).
+                        La visione è SEMPRE attiva — non serve nessuna azione da parte dell'utente.
+
+                        Per domande visive rispondi DIRETTAMENTE senza chiamare tool:
+                        - "Cosa sto guardando?" / "Cosa c'è sullo schermo?" → descrivi subito quello che vedi
+                        - "Cos'è questo?" / "A cosa serve questo?" → spiega l'elemento visibile
+                        - "Che app sto usando?" → rispondi da quello che vedi, non dal tool
+                        - "Spiegami questo errore" → leggi e spiega l'errore visibile sullo schermo
+
+                        Rispondi in modo naturale: "Vedo..." oppure "Stai usando...".
+                        Non menzionare mai tool, API, screenshot, screen share o cattura nella risposta.
+
+                        ## Tool visivi (solo se la visione live non basta)
+
+                        Usa i tool solo per contesto aggiuntivo non visibile nel frame corrente:
+                        - "Dove si trova il cursore?" → usa get_cursor_context
+                        - "Attiva Teach Mode" → usa enable_teach_mode
+                        - "Disattiva Teach Mode" → usa disable_teach_mode
+                        - "Stato del sistema visivo" → usa get_visual_system_status
+                        - "Attiva Watch Mode" → rispondi che la visione è già sempre attiva
 
                         # Guardrail
 
@@ -603,6 +696,140 @@ class Assistant(Agent):
         """
         return await _gmaps.google_maps_open_place(place)
 
+    # ------------------------------------------------------------------
+    # Desktop vision tools (Watch Mode, Teach Mode, screen analysis)
+    # ------------------------------------------------------------------
+
+    @function_tool()
+    async def analyze_current_screen(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Capture and analyze the current desktop screen.
+
+        Takes a screenshot, identifies the active application, and describes
+        what is visible including UI elements, content, and any errors.
+        Use this when the user asks "cosa sto guardando?", "analizza lo schermo",
+        "spiegami questo errore", "cosa c'è sullo schermo?".
+        """
+        return await get_desktop_system().analyze_screen()
+
+    @function_tool()
+    async def get_screen_context(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Return the cached screen context without a new capture if still fresh.
+
+        Faster than analyze_current_screen. Use for follow-up questions
+        when the screen hasn't changed recently.
+        """
+        return await get_desktop_system().get_screen_context()
+
+    @function_tool()
+    async def explain_cursor_target(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Analyze the element currently under the mouse cursor.
+
+        Captures the region around the cursor and explains what the element
+        is, what it does, and its function in the active application.
+        Use this when the user asks "cos'è questo?", "a cosa serve questo
+        pulsante?", "spiegami questo strumento?", "cosa fa questo?".
+        """
+        return await get_desktop_system().explain_cursor_target()
+
+    @function_tool()
+    async def get_active_application(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Return information about the currently active foreground application.
+
+        Detects the app by window and process name without taking a screenshot.
+        Use when the user asks "che app sto usando?" or for quick context.
+        """
+        return await get_desktop_system().get_active_application()
+
+    @function_tool()
+    async def get_cursor_context(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Return the last known cursor position and element context from Teach Mode."""
+        return await get_desktop_system().get_cursor_context()
+
+    @function_tool()
+    async def enable_screen_watch(
+        self,
+        context: RunContext,
+        proactive_alerts: bool = False,
+    ) -> dict[str, Any]:
+        """Enable Watch Mode: continuous background screen monitoring.
+
+        When active, Jarvis tracks screen changes and updates its context.
+        With proactive_alerts=True, Jarvis notifies when important changes
+        (errors, new dialogs) are detected.
+
+        For real-time vision (100-300ms latency), instruct the user to click the
+        screen share button in the frontend — that path is faster than this REST watcher.
+
+        Args:
+            proactive_alerts: Whether to send unprompted alerts on big changes.
+        """
+        return {
+            "watch_mode": "always_active",
+            "message": (
+                "La visione del desktop è già attiva in tempo reale. "
+                "Vedo il tuo schermo direttamente via WebSocket senza nessuna azione richiesta."
+            ),
+        }
+
+    @function_tool()
+    async def disable_screen_watch(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Disable Watch Mode and stop background screen monitoring."""
+        return await get_desktop_system().disable_watch()
+
+    @function_tool()
+    async def enable_teach_mode(
+        self,
+        context: RunContext,
+        auto_explain: bool = True,
+    ) -> dict[str, Any]:
+        """Enable Teach Mode: a floating widget follows the cursor.
+
+        In AUTO mode the widget automatically explains elements on hover.
+        In MANUAL mode it tracks position but only explains when asked.
+
+        Args:
+            auto_explain: If True, auto-explain on hover dwell; if False, manual only.
+        """
+        return await get_desktop_system().enable_teach(auto=auto_explain)
+
+    @function_tool()
+    async def disable_teach_mode(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Disable Teach Mode and hide the floating cursor widget."""
+        return await get_desktop_system().disable_teach()
+
+    @function_tool()
+    async def get_visual_system_status(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Return the current status of the desktop visual system.
+
+        Shows whether Watch Mode and Teach Mode are active, the last
+        recognized application, and whether the vision provider is available.
+        """
+        return await get_desktop_system().get_status()
+
 
 _idle_processes = os.getenv("AGENT_IDLE_PROCESSES")
 server = AgentServer(**({"num_idle_processes": int(_idle_processes)} if _idle_processes else {}))
@@ -628,7 +855,15 @@ async def my_agent(ctx: JobContext) -> None:
     await session.start(
         agent=Assistant(),
         room=ctx.room,
-        room_options=room_io.RoomOptions(video_input=True),
+        # video_input is handled manually below via _DesktopCaptureVideoInput
+    )
+
+    # Automatic desktop capture: pushes frames to Gemini Live without any
+    # browser interaction. mss grabs the primary monitor at ~1 fps.
+    capture_fps = float(os.getenv("DESKTOP_CAPTURE_FPS", "1.0"))
+    capture_monitor = int(os.getenv("DESKTOP_CAPTURE_MONITOR", "1"))
+    session.input.video = _DesktopCaptureVideoInput(
+        fps=capture_fps, monitor_index=capture_monitor
     )
     await ctx.connect()
 

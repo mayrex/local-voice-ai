@@ -46,6 +46,9 @@ ml = [
 whisper = [
     "faster-whisper>=1.0",
 ]
+desktop = [
+    "mss>=9.0",
+]
 dev = [
     "pytest",
     "pytest-asyncio",

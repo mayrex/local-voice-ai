@@ -122,3 +122,19 @@ docker compose down && docker compose build && docker compose up -d
 ### Web search tool (`search_the_web`)
 
 Uses **Serper** (Google results, 2,500 free queries, no credit card — serper.dev). Requires `SERPER_API_KEY` in `.env.local`. Implemented with `httpx` (no extra dependency). Do not reintroduce `ddgs`/`duckduckgo-search` — both rate-limit aggressively under Docker.
+
+### Frontend (Next.js static export)
+
+- `FRONTEND_DIR` must point to `frontend/out` for FastAPI to serve the SPA — without it every request returns `{"detail":"Not Found"}`.
+- `start_jarvis.bat` sets `FRONTEND_DIR=%~dp0frontend\out` automatically.
+- After any frontend change: `pnpm --dir frontend build` to regenerate `frontend/out`.
+- Next.js build runs Prettier lint: 3+ imports from the same module must be multi-line or the build fails.
+
+### Vision pipeline (Python-side desktop capture)
+
+- `getDisplayMedia()` **always** shows a browser picker dialog — it cannot be automated even from a click handler.
+- Python-side capture: subclass `io.VideoInput`, set `session.input.video = MyInput()` after `session.start()`. `AgentSession._forward_video_task()` auto-pushes frames to Gemini Live.
+- `on_attached()` is called when the input is set (starts capture); `on_detached()` when set to `None` (stops capture).
+- Use `asyncio.to_thread()` for `mss` grabs to avoid blocking the event loop.
+- Env vars: `DESKTOP_CAPTURE_FPS` (default `1.0`), `DESKTOP_CAPTURE_MONITOR` (default `1` = primary).
+- Omit `video_input=True` in `RoomOptions` when using a custom `VideoInput` (default is `False`).
