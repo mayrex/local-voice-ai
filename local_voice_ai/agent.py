@@ -4,6 +4,9 @@ import logging
 import os
 from typing import Any
 
+import asyncio
+import httpx
+
 from dotenv import load_dotenv
 from livekit.agents import (
     Agent,
@@ -105,6 +108,49 @@ class Assistant(Agent):
         """
         return f"The product of {number1} and {number2} is {number1 * number2}."
 
+    @function_tool()
+    async def search_the_web(
+        self,
+        context: RunContext,
+        query: str,
+    ) -> dict[str, Any]:
+        """Search the web using Serper (Google results) and return the top results.
+
+        Use this tool only when no specific website or domain is named and a
+        general internet lookup is needed.
+
+        Args:
+            query: The search query to look up.
+        """
+        api_key = os.getenv("SERPER_API_KEY", "")
+        if not api_key:
+            return {"error": "SERPER_API_KEY is not set."}
+
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.post(
+                    "https://google.serper.dev/search",
+                    json={"q": query, "num": 5},
+                    headers={
+                        "X-API-KEY": api_key,
+                        "Content-Type": "application/json",
+                    },
+                )
+                response.raise_for_status()
+
+            data = response.json()
+            raw = data.get("organic", [])
+            results = [
+                {"title": r["title"], "url": r["link"], "snippet": r.get("snippet", "")}
+                for r in raw
+            ]
+            if not results:
+                return {"query": query, "results": [], "note": "No results found."}
+            return {"query": query, "results": results}
+        except Exception as exc:
+            logger.exception("search_the_web failed")
+            return {"error": f"Search failed: {exc}"}
+
 
 _idle_processes = os.getenv("AGENT_IDLE_PROCESSES")
 server = AgentServer(**({"num_idle_processes": int(_idle_processes)} if _idle_processes else {}))
@@ -120,7 +166,7 @@ async def my_agent(ctx: JobContext) -> None:
 
     session = AgentSession(
         llm=google.beta.realtime.RealtimeModel(
-            model="gemini-3.1-flash-live-preview",
+            model="gemini-3.8-live",
             voice="Enceladus",
             language="en-GB",
         ),

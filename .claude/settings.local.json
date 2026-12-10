@@ -6,7 +6,17 @@
       "mcp__context7__resolve-library-id",
       "mcp__context7__query-docs",
       "Bash(.venv/bin/python:*)",
-      "Bash(python:*)"
+      "Bash(python:*)",
+      "Bash(.venv/Scripts/python:*)",
+      "Bash(uv sync:*)",
+      "Bash(docker compose:*)",
+      "Bash(ls:*)",
+      "Bash(docker exec:*)",
+      "mcp__playwright__browser_snapshot",
+      "mcp__playwright__browser_wait_for",
+      "mcp__playwright__browser_evaluate",
+      "mcp__playwright__browser_type",
+      "WebSearch"
     ]
   }
 }

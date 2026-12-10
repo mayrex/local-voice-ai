@@ -1,0 +1,5 @@
+[    6209ms] [WARNING] Item with key lk-user-choices does not exist in local storage. @ http://localhost:8080/_next/static/chunks/683-e37b0f9faa62024e.js:3
+[  403363ms] [ERROR] WebSocket is already in CLOSING or CLOSED state. @ http://localhost:8080/_next/static/chunks/39109daf-472a5460d3a34232.js:1
+[  403363ms] [ERROR] WebSocket is already in CLOSING or CLOSED state. @ http://localhost:8080/_next/static/chunks/39109daf-472a5460d3a34232.js:1
+[  408356ms] [ERROR] WebSocket is already in CLOSING or CLOSED state. @ http://localhost:8080/_next/static/chunks/39109daf-472a5460d3a34232.js:1
+[  408356ms] [ERROR] WebSocket is already in CLOSING or CLOSED state. @ http://localhost:8080/_next/static/chunks/39109daf-472a5460d3a34232.js:1

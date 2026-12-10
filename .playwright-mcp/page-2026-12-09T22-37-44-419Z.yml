@@ -1,0 +1,34 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - link [ref=e3] [cursor=pointer]:
+      - /url: https://livekit.io
+      - img "LiveKit Logo" [ref=e4]
+    - generic [ref=e5]:
+      - text: Built with
+      - link "LiveKit Agents" [ref=e6] [cursor=pointer]:
+        - /url: https://docs.livekit.io/agents
+  - main [ref=e7]:
+    - generic [ref=e33]:
+      - paragraph:
+        - generic: Agent is listening, ask it a question
+      - generic "Voice assistant controls" [ref=e35]:
+        - generic [ref=e37]:
+          - textbox "Type something..." [disabled] [ref=e38]
+          - button "Send" [disabled]
+        - generic [ref=e39]:
+          - generic [ref=e40]:
+            - generic [ref=e41]:
+              - button "Toggle microphone" [ref=e42] [cursor=pointer]
+              - separator [ref=e47]
+              - combobox [ref=e48] [cursor=pointer]
+            - button "Toggle camera" [ref=e50] [cursor=pointer]
+            - button "Toggle screen share" [ref=e51] [cursor=pointer]
+            - button "Toggle transcript" [ref=e52] [cursor=pointer]
+          - button "END CALL" [ref=e53] [cursor=pointer]
+  - region "Notifications alt+T"
+  - generic [ref=e18]:
+    - generic [ref=e19]: Color scheme toggle
+    - button "Enable dark color scheme" [ref=e20] [cursor=pointer]
+    - button "Enable light color scheme" [ref=e24] [cursor=pointer]
+    - button "Enable system color scheme" [ref=e28] [cursor=pointer]
+  - alert [ref=e32]

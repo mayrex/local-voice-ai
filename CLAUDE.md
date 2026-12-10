@@ -90,7 +90,7 @@ An external service is selected by pointing the matching `*_BASE_URL` env var at
 
 ### Agent persona
 
-The agent (`local_voice_ai/agent.py`) is "Jarvis", a sarcastic AI butler. It **intentionally** uses `google.beta.realtime.RealtimeModel` (Gemini live) as the sole LLM/STT/TTS pipeline — **`GOOGLE_API_KEY` must be set in `.env.local` or the agent worker will crash at startup.** The local NemotronSTT/llama/Kokoro stack is infrastructure for the supervisor but is NOT wired into `AgentSession`; do not add it back unless the user explicitly asks to switch away from Google Realtime. Voice: "Enceladus". Model: `gemini-3.1-flash-live-preview`.
+The agent (`local_voice_ai/agent.py`) is "Jarvis", a sarcastic AI butler. It **intentionally** uses `google.beta.realtime.RealtimeModel` (Gemini live) as the sole LLM/STT/TTS pipeline — **`GOOGLE_API_KEY` must be set in `.env.local` or the agent worker will crash at startup.** The local NemotronSTT/llama/Kokoro stack is infrastructure for the supervisor but is NOT wired into `AgentSession`; do not add it back unless the user explicitly asks to switch away from Google Realtime. Voice: "Enceladus". Model: `gemini-3.8-live` (current; "Gemini 4 Live" does not exist). Supported Live models: `gemini-3.8-live`, `gemini-3.8-live-extended-thinking`, `gemini-3.1-flash-live-preview`.
 
 ### Model profiles
 
@@ -111,3 +111,14 @@ All CPU/GPU inference in `local_voice_ai/services/` **must** run off the event l
 ### Testing notes
 
 Tests live in `tests/`. They are `pytest-asyncio` with `asyncio_mode = "auto"`. The `ml` extra is not required for tests — heavy ML imports are mocked or skipped. Run `pytest -q` from the repo root with the `.venv` active.
+
+### Docker rebuild required after code changes
+
+Edits to `local_voice_ai/` do **not** hot-reload into the running container. Always rebuild:
+```bash
+docker compose down && docker compose build && docker compose up -d
+```
+
+### Web search tool (`search_the_web`)
+
+Uses **Serper** (Google results, 2,500 free queries, no credit card — serper.dev). Requires `SERPER_API_KEY` in `.env.local`. Implemented with `httpx` (no extra dependency). Do not reintroduce `ddgs`/`duckduckgo-search` — both rate-limit aggressively under Docker.
