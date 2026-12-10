@@ -16,7 +16,19 @@
       "mcp__playwright__browser_wait_for",
       "mcp__playwright__browser_evaluate",
       "mcp__playwright__browser_type",
-      "WebSearch"
+      "WebSearch",
+      "Bash(uv add:*)",
+      "Bash(.venv/Scripts/playwright install:*)",
+      "Bash(.venv/Scripts/ruff check:*)",
+      "Bash(.venv/Scripts/ruff.exe check:*)",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_take_screenshot",
+      "Bash(curl:*)",
+      "mcp__playwright__browser_click",
+      "mcp__playwright__browser_console_messages",
+      "mcp__playwright__browser_press_key",
+      "Bash(tasklist:*)",
+      "Bash(rm:*As you wish, Sir. I am opening YouTube for you right now.\rù)"
     ]
   }
 }

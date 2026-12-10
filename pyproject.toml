@@ -27,6 +27,7 @@ dependencies = [
     "python-multipart",
     # Spoken-number normalisation for STT output (see local_voice_ai/textnorm).
     "text2num",
+    "playwright>=1.65.3",
 ]
 
 [project.optional-dependencies]
