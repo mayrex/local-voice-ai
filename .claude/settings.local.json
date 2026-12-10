@@ -28,7 +28,8 @@
       "mcp__playwright__browser_console_messages",
       "mcp__playwright__browser_press_key",
       "Bash(tasklist:*)",
-      "Bash(rm:*As you wish, Sir. I am opening YouTube for you right now.\rù)"
+      "Bash(echo \"Exit: $?\")",
+      "Read(//tmp/**)"
     ]
   }
 }

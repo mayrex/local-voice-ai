@@ -154,7 +154,6 @@ class TestController:
 
     @pytest.mark.asyncio
     async def test_goto_blocks_javascript_scheme(self):
-        from local_voice_ai.browser.exceptions import DangerousURLError
         from local_voice_ai.browser import controller
 
         result = await controller.goto("javascript:void(0)")
@@ -416,7 +415,6 @@ class TestAgentToolRegistration:
 
     def test_multiply_numbers_return_type_is_str(self):
         """multiply_numbers must return str, not dict."""
-        import inspect
 
         from local_voice_ai.agent import Assistant
 
@@ -596,7 +594,6 @@ class TestCDPAutoLaunch:
     @pytest.mark.asyncio
     async def test_ensure_chrome_launches_when_port_closed(self, monkeypatch):
         """If the port is closed, Chrome should be launched and polled."""
-        import asyncio
 
         from local_voice_ai.browser import manager as mgr
 
