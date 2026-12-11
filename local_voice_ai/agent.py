@@ -1630,12 +1630,44 @@ async def my_agent(ctx: JobContext) -> None:
     except Exception:
         brain_ctx = ""
 
+    import uuid
+    session_id = str(uuid.uuid4())
+
     assistant = Assistant(brain_context=brain_ctx)
+    assistant._session_id = session_id
     await session.start(
         agent=assistant,
         room=ctx.room,
         # video_input is handled manually below via _DesktopCaptureVideoInput
     )
+
+    @session.on("user_speech_committed")
+    def _on_user_speech(ev):
+        text = getattr(ev, "transcript", "") or getattr(ev, "text", "")
+        if text:
+            assistant._append_turn("user", text)
+
+    @session.on("agent_speech_committed")
+    def _on_agent_speech(ev):
+        text = getattr(ev, "transcript", "") or getattr(ev, "text", "")
+        if text:
+            assistant._append_turn("assistant", text)
+
+    @ctx.room.on("disconnected")
+    def _on_disconnect(*_):
+        transcript = "\n".join(
+            f"{t['role'].upper()}: {t['content']}"
+            for t in assistant._transcript_buffer
+        )
+        asyncio.create_task(_run_extraction(transcript, session_id))
+
+    async def _run_extraction(transcript: str, sid: str) -> None:
+        from .brain.session_extractor import extract_and_save
+        try:
+            n = await extract_and_save(transcript, sid)
+            logger.info("Extracted %d memories from session %s", n, sid)
+        except Exception:
+            logger.exception("Post-session extraction failed")
 
     # Automatic desktop capture: pushes frames to Gemini Live without any
     # browser interaction. mss grabs the primary monitor at ~1 fps.
