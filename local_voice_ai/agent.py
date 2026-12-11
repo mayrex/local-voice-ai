@@ -1,5 +1,6 @@
 """LiveKit Agents worker — Jarvis persona, Google Realtime pipeline."""
 import asyncio
+import ctypes
 import logging
 import os
 import textwrap
@@ -21,6 +22,11 @@ from livekit.agents import (
 )
 from livekit.plugins import google
 
+from .brain import get_brain_system
+from .brain import memory as _brain_memory
+from .brain import search as _brain_search
+from .brain.capabilities import get_all_capabilities
+from .brain.models import MemoryCategory, MemoryCreate, MemoryUpdate
 from .browser import controller as _browser_ctrl
 from .browser import google_maps as _gmaps
 from .browser import youtube as _youtube
@@ -99,25 +105,52 @@ class _DesktopCaptureVideoInput(io.VideoInput):
 
 
 def _grab_desktop_frame(monitor_index: int) -> rtc.VideoFrame:
-    """Capture one frame from the given monitor index (runs in a thread)."""
+    """Capture one frame from the given monitor index (runs in a thread).
+
+    mss always captures physical pixels (e.g. 2880×1620 at 150% DPI).
+    pyautogui and all click tools use logical pixels (e.g. 1920×1080).
+    We resize to logical resolution here so that Gemini's coordinates
+    match directly what pyautogui expects — no DPI math needed elsewhere.
+    """
+    import ctypes
     import mss  # lazy import — not required for non-visual sessions
 
     with mss.MSS() as sct:
-        # monitors[0] = all monitors combined; monitors[1] = primary
         monitor = sct.monitors[monitor_index]
         shot = sct.grab(monitor)
-        return rtc.VideoFrame(
-            width=shot.width,
-            height=shot.height,
-            type=rtc.VideoBufferType.BGRA,
-            data=bytes(shot.bgra),
-        )
+        phys_w, phys_h = shot.width, shot.height
+        raw = bytes(shot.bgra)
+
+    # Logical screen size (what pyautogui uses)
+    try:
+        log_w = ctypes.windll.user32.GetSystemMetrics(0)  # SM_CXSCREEN
+        log_h = ctypes.windll.user32.GetSystemMetrics(1)  # SM_CYSCREEN
+    except Exception:
+        log_w, log_h = phys_w, phys_h
+
+    if log_w != phys_w and log_w > 0:
+        # PIL treats each channel independently during resize, so BGRA byte order
+        # is preserved through frombytes("RGBA") + resize + tobytes().
+        from PIL import Image
+        img = Image.frombytes("RGBA", (phys_w, phys_h), raw)
+        img = img.resize((log_w, log_h), Image.LANCZOS)
+        raw = img.tobytes()
+        phys_w, phys_h = log_w, log_h
+
+    return rtc.VideoFrame(
+        width=phys_w,
+        height=phys_h,
+        type=rtc.VideoBufferType.BGRA,
+        data=raw,
+    )
 
 
 class Assistant(Agent):
-    def __init__(self) -> None:
-        super().__init__(
-            instructions=textwrap.dedent(
+    def __init__(self, brain_context: str = "") -> None:
+        self._transcript_buffer: list[dict[str, str]] = []
+        self._session_id: str | None = None
+        self._extraction_done: bool = False
+        _base_instructions = textwrap.dedent(
                         """\
                         Sei Jarvis, un assistente AI da maggiordomo: utile, arguto e leggermente sarcastico.
 
@@ -234,8 +267,12 @@ class Assistant(Agent):
 
                         ## Regole operative
                         - Puoi controllare liberamente il desktop per le richieste normali: aprire programmi, cliccare, scrivere, cambiare finestra, fare screenshot, registrare lo schermo.
-                        - Prima di eseguire un'azione di mouse/tastiera, verifica sempre lo stato attuale con get_desktop_state.
-                        - Usa move_mouse + click_at per interagire con elementi; usa focus_window prima di digitare.
+                        - Prima di eseguire un'azione di mouse/tastiera, chiama get_desktop_state UNA SOLA VOLTA per conoscere dimensioni schermo e posizione cursore.
+                        - Le coordinate del mouse sono in pixel logici: il monitor primario va da (0,0) in alto-sinistra a (width, height) come riportato da get_desktop_state.
+                        - Clicca SEMPRE al CENTRO GEOMETRICO dell'elemento (es. al centro di un pulsante o di una scheda del browser), mai sul bordo.
+                        - Per le schede del browser la y è circa 20-30px; per i pulsanti della barra degli strumenti circa 40-60px.
+                        - Usa click_at direttamente: si sposta prima al punto e poi clicca, non serve chiamare move_mouse separatamente.
+                        - Esegui OGNI azione UNA SOLA VOLTA. Non ripetere click o movimenti se non hai ricevuto un errore esplicito dal tool. Non fare loop di tentativi.
                         - Per operazioni composite (es. "apri VS Code e apri il progetto"), procedi passo-passo e verifica il risultato di ogni azione.
                         - terminate_process richiede confirmed=True: spiega l'azione e attendi conferma vocale esplicita prima di chiamarlo.
 
@@ -258,10 +295,13 @@ class Assistant(Agent):
                         - Per argomenti medici, legali o finanziari, fornisci solo informazioni generali e suggerisci di consultare un professionista qualificato.
                         - Proteggi la privacy e minimizza i dati sensibili.
                         """
-                    ),
+                    )
+        super().__init__(
+            instructions=_base_instructions + ("\n\n" + brain_context if brain_context else ""),
         )
 
-
+    def _append_turn(self, role: str, content: str) -> None:
+        self._transcript_buffer.append({"role": role, "content": content})
 
     @function_tool()
     async def multiply_numbers(
@@ -1324,6 +1364,228 @@ class Assistant(Agent):
         """
         return await get_computer_use_system().set_volume(level)
 
+    # ------------------------------------------------------------------
+    # Personal Brain tools
+    # ------------------------------------------------------------------
+
+    @function_tool()
+    async def brain_search(
+        self,
+        context: RunContext,
+        query: str,
+        types: str = "memory,document,conversation",
+    ) -> dict[str, Any]:
+        """Search the Personal Brain — memories, documents, and conversations.
+
+        Use this whenever the user asks about something they may have discussed
+        before, a document they imported, or a decision they made.
+
+        Args:
+            query: The search query in natural language.
+            types: Comma-separated list of types to search: memory, document, conversation.
+        """
+        try:
+            get_brain_system()
+            type_list = [t.strip() for t in types.split(",") if t.strip()]
+            results = await _brain_search.search_all(query, limit=5, types=type_list)
+            if not results:
+                return {"found": False, "message": "Nessuna informazione rilevante trovata nel Brain."}
+            return {
+                "found": True,
+                "results": [
+                    {
+                        "type": r.type,
+                        "title": r.title,
+                        "content": r.content,
+                        "source": r.source,
+                        "score": round(r.score, 3),
+                    }
+                    for r in results
+                ],
+            }
+        except Exception as exc:
+            logger.warning("brain_search failed: %s", exc)
+            return {"error": str(exc)}
+
+    @function_tool()
+    async def save_memory(
+        self,
+        context: RunContext,
+        title: str,
+        content: str,
+        category: str = "semantic",
+        tags: str = "",
+        project: str = "",
+    ) -> dict[str, Any]:
+        """Save a new memory to the Personal Brain.
+
+        Use this when the user asks to remember something, or when you identify
+        a decision, fact, or procedure worth preserving.
+
+        Args:
+            title: Short title for the memory (max 80 chars).
+            content: Full memory content.
+            category: One of: episodic, semantic, procedural, preference, project.
+            tags: Comma-separated tags (optional).
+            project: Project name to associate with this memory (optional).
+        """
+        try:
+            get_brain_system()
+            tag_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
+            try:
+                cat = MemoryCategory(category.lower())
+            except ValueError:
+                cat = MemoryCategory.SEMANTIC
+            mem = await _brain_memory.create_memory(
+                MemoryCreate(
+                    title=title[:80],
+                    content=content,
+                    category=cat,
+                    tags=tag_list,
+                    source="voice",
+                    verified=True,
+                )
+            )
+            return {"saved": True, "id": mem.id, "title": mem.title, "category": mem.category}
+        except Exception as exc:
+            logger.warning("save_memory failed: %s", exc)
+            return {"error": str(exc)}
+
+    @function_tool()
+    async def retrieve_memory(
+        self,
+        context: RunContext,
+        query: str,
+    ) -> dict[str, Any]:
+        """Retrieve memories from the Personal Brain matching a query.
+
+        Args:
+            query: What to look for (natural language).
+        """
+        return await self.brain_search(context, query, types="memory")
+
+    @function_tool()
+    async def update_memory(
+        self,
+        context: RunContext,
+        memory_id: str,
+        new_content: str,
+    ) -> dict[str, Any]:
+        """Update the content of an existing memory.
+
+        Args:
+            memory_id: The ID of the memory to update (from a previous brain_search result).
+            new_content: The updated content.
+        """
+        try:
+            get_brain_system()
+            mem = await _brain_memory.update_memory(
+                memory_id, MemoryUpdate(content=new_content)
+            )
+            return {"updated": True, "id": mem.id, "title": mem.title}
+        except Exception as exc:
+            logger.warning("update_memory failed: %s", exc)
+            return {"error": str(exc)}
+
+    @function_tool()
+    async def forget_memory(
+        self,
+        context: RunContext,
+        memory_id: str,
+    ) -> dict[str, Any]:
+        """Delete a memory from the Personal Brain.
+
+        Args:
+            memory_id: The ID of the memory to delete.
+        """
+        try:
+            get_brain_system()
+            await _brain_memory.delete_memory(memory_id)
+            return {"deleted": True, "id": memory_id}
+        except Exception as exc:
+            logger.warning("forget_memory failed: %s", exc)
+            return {"error": str(exc)}
+
+    @function_tool()
+    async def search_documents(
+        self,
+        context: RunContext,
+        query: str,
+    ) -> dict[str, Any]:
+        """Search the indexed documents in the Personal Brain.
+
+        Args:
+            query: What to search for in the documents.
+        """
+        return await self.brain_search(context, query, types="document")
+
+    @function_tool()
+    async def search_conversations(
+        self,
+        context: RunContext,
+        query: str,
+    ) -> dict[str, Any]:
+        """Search previous conversations in the Personal Brain.
+
+        Args:
+            query: What to look for in past conversations.
+        """
+        return await self.brain_search(context, query, types="conversation")
+
+    @function_tool()
+    async def get_brain_statistics(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Return statistics about the Personal Brain: memories, documents, conversations, entities."""
+        try:
+            get_brain_system()
+            from .brain.database import get_connection  # noqa: PLC0415
+
+            conn = get_connection()
+            try:
+                mem_count = conn.execute("SELECT COUNT(*) FROM memories WHERE status='active'").fetchone()[0]
+                doc_count = conn.execute("SELECT COUNT(*) FROM documents WHERE status='indexed'").fetchone()[0]
+                conv_count = conn.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
+                entity_count = conn.execute("SELECT COUNT(*) FROM graph_entities").fetchone()[0]
+            finally:
+                conn.close()
+            return {
+                "memories": mem_count,
+                "documents": doc_count,
+                "conversations": conv_count,
+                "entities": entity_count,
+            }
+        except Exception as exc:
+            logger.warning("get_brain_statistics failed: %s", exc)
+            return {"error": str(exc)}
+
+    @function_tool()
+    async def list_jarvis_capabilities(
+        self,
+        context: RunContext,
+        category: str = "",
+    ) -> dict[str, Any]:
+        """List all available Jarvis capabilities and their status.
+
+        Args:
+            category: Optional category filter (e.g. 'Browser', 'Memory', 'Desktop Control').
+        """
+        try:
+            caps = get_all_capabilities()
+            if category:
+                caps = [c for c in caps if c.category.lower() == category.lower()]
+            return {
+                "total": len(caps),
+                "capabilities": [
+                    {"name": c.name, "category": c.category, "status": c.status, "description": c.description}
+                    for c in caps
+                ],
+            }
+        except Exception as exc:
+            logger.warning("list_jarvis_capabilities failed: %s", exc)
+            return {"error": str(exc)}
+
 
 _idle_processes = os.getenv("AGENT_IDLE_PROCESSES")
 server = AgentServer(**({"num_idle_processes": int(_idle_processes)} if _idle_processes else {}))
@@ -1337,11 +1599,26 @@ async def my_agent(ctx: JobContext) -> None:
     wake_word_model = os.getenv("WAKE_WORD_MODEL", "/app/models/wakeword/hey_livekit.onnx")
     wake_word_threshold = float(os.getenv("WAKE_WORD_THRESHOLD", "0.5"))
 
+    # Use actual screen resolution for image encoding so that Gemini's coordinates
+    # are 1:1 with pyautogui's logical pixel space (no scaling needed).
+    _screen_w = ctypes.windll.user32.GetSystemMetrics(0)
+    _screen_h = ctypes.windll.user32.GetSystemMetrics(1)
+    from livekit.agents.utils.images import EncodeOptions, ResizeOptions
+
     session = AgentSession(
         llm=google.beta.realtime.RealtimeModel(
             model="gemini-3.8-live",
             voice="Enceladus",
             language="it-IT",
+            image_encode_options=EncodeOptions(
+                format="JPEG",
+                quality=95,
+                resize_options=ResizeOptions(
+                    width=_screen_w,
+                    height=_screen_h,
+                    strategy="scale_aspect_fit",
+                ),
+            ),
         ),
         turn_handling={"preemptive_generation": {"enabled": True}},
     )
