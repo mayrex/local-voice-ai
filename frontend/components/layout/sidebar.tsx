@@ -10,12 +10,10 @@ import {
   FolderOpen,
   Gear,
   Graph,
-  House,
   Lightning,
   Microphone,
   Pulse,
 } from '@phosphor-icons/react';
-import { cn } from '@/lib/utils';
 
 function usePendingCount(): number {
   const [count, setCount] = useState(0);
@@ -40,10 +38,9 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/overview', label: 'Overview', icon: House },
+  { href: '/knowledge-graph', label: 'Knowledge Graph', icon: Graph },
   { href: '/voice', label: 'Voce', icon: Microphone },
   { href: '/brain', label: 'Personal Brain', icon: Brain },
-  { href: '/knowledge-graph', label: 'Knowledge Graph', icon: Graph },
   { href: '/documents', label: 'Documenti', icon: BookOpen },
   { href: '/conversations', label: 'Conversazioni', icon: ChatCircle },
   { href: '/projects', label: 'Progetti', icon: FolderOpen },
@@ -62,40 +59,52 @@ export function Sidebar() {
       style={{ width: 'var(--sidebar-width)', background: 'var(--color-sidebar)' }}
     >
       {/* Logo */}
-      <div className="flex h-[var(--topbar-height)] shrink-0 items-center gap-2.5 border-b border-[var(--brain-border)] px-4">
+      <div className="flex h-[var(--topbar-height)] shrink-0 items-center justify-center border-b border-[var(--brain-border)]">
         <div
           className="flex h-7 w-7 items-center justify-center rounded-lg"
-          style={{ background: 'var(--brain-accent)' }}
-        >
-          <Brain size={16} weight="fill" className="text-white" />
-        </div>
-        <span className="text-sm font-semibold tracking-tight text-[var(--color-foreground)]">
-          Jarvis
-        </span>
+          style={{
+            background: 'linear-gradient(135deg, #7c6af7, #4a9eff)',
+            borderRadius: '8px',
+          }}
+        />
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-3">
-        <ul className="space-y-0.5 px-2">
+        <ul className="flex flex-col items-center gap-1">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || (href !== '/overview' && pathname.startsWith(href));
+            const active =
+              pathname === href || (href !== '/knowledge-graph' && pathname.startsWith(href));
             return (
               <li key={href}>
                 <Link
                   href={href}
-                  className={cn(
-                    'group flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors duration-150',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brain-accent)]',
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={label}
+                  className="relative flex h-10 w-10 items-center justify-center rounded-lg transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brain-accent)]"
+                  style={
                     active
-                      ? 'bg-[var(--brain-accent)]/15 text-[var(--brain-accent)]'
-                      : 'text-[var(--color-muted-foreground)] hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)]'
-                  )}
+                      ? {
+                          background: 'rgba(124,106,247,0.2)',
+                          boxShadow: '0 0 10px rgba(124,106,247,0.3)',
+                        }
+                      : undefined
+                  }
+                  onMouseEnter={(e) => {
+                    if (!active)
+                      (e.currentTarget as HTMLElement).style.background =
+                        'var(--brain-surface-hover)';
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!active) (e.currentTarget as HTMLElement).style.background = '';
+                  }}
                 >
-                  <div className="relative shrink-0">
+                  <div className="relative">
                     <Icon
-                      size={16}
+                      size={18}
                       weight={active ? 'fill' : 'regular'}
-                      className={cn(active ? 'text-[var(--brain-accent)]' : 'text-current')}
+                      title={label}
+                      style={{ color: active ? '#7c6af7' : 'var(--color-muted-foreground)' }}
                     />
                     {href === '/brain' && pendingCount > 0 && (
                       <span
@@ -104,7 +113,6 @@ export function Sidebar() {
                       />
                     )}
                   </div>
-                  {label}
                 </Link>
               </li>
             );
@@ -113,10 +121,14 @@ export function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="shrink-0 border-t border-[var(--brain-border)] p-3">
-        <p className="text-center text-[11px] text-[var(--color-muted-foreground)]">
-          Personal Brain
-        </p>
+      <div className="flex shrink-0 justify-center border-t border-[var(--brain-border)] p-3">
+        <Link
+          href="/settings"
+          aria-label="Impostazioni"
+          className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--brain-surface-hover)]"
+        >
+          <Gear size={18} style={{ color: 'var(--color-muted-foreground)' }} />
+        </Link>
       </div>
     </aside>
   );
