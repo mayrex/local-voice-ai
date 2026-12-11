@@ -26,6 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from livekit import api as lk_api
 from starlette.background import BackgroundTask
 
+from .api_brain import router as brain_router
 from .config import Config
 
 logger = logging.getLogger("api")
@@ -270,6 +271,9 @@ def build_app(
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    # Personal Brain API
+    app.include_router(brain_router)
 
     if cfg.gateway:
         _mount_gateway(app, cfg)

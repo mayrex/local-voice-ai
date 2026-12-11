@@ -1601,8 +1601,11 @@ async def my_agent(ctx: JobContext) -> None:
 
     # Use actual screen resolution for image encoding so that Gemini's coordinates
     # are 1:1 with pyautogui's logical pixel space (no scaling needed).
-    _screen_w = ctypes.windll.user32.GetSystemMetrics(0)
-    _screen_h = ctypes.windll.user32.GetSystemMetrics(1)
+    try:
+        _screen_w = ctypes.windll.user32.GetSystemMetrics(0)
+        _screen_h = ctypes.windll.user32.GetSystemMetrics(1)
+    except AttributeError:
+        _screen_w, _screen_h = 1920, 1080
     from livekit.agents.utils.images import EncodeOptions, ResizeOptions
 
     session = AgentSession(

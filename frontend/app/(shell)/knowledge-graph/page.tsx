@@ -53,7 +53,7 @@ export default function KnowledgeGraphPage() {
     setLoading(true);
     const params = new URLSearchParams({ limit: '300' });
     if (typeFilter) params.set('type', typeFilter);
-    fetch(`/api/brain/knowledge-graph?${params}`)
+    fetch(`/api/brain/graph?${params}`)
       .then((r) => r.json())
       .then((d) => setGraphData(d))
       .catch(console.error)
