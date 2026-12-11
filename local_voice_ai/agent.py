@@ -1623,8 +1623,16 @@ async def my_agent(ctx: JobContext) -> None:
         turn_handling={"preemptive_generation": {"enabled": True}},
     )
 
+    from .brain.context import build_session_context
+    try:
+        get_brain_system()
+        brain_ctx = await build_session_context(limit=10)
+    except Exception:
+        brain_ctx = ""
+
+    assistant = Assistant(brain_context=brain_ctx)
     await session.start(
-        agent=Assistant(),
+        agent=assistant,
         room=ctx.room,
         # video_input is handled manually below via _DesktopCaptureVideoInput
     )
