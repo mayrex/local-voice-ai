@@ -1,5 +1,6 @@
 'use client';
 
+import { VoiceWidget } from '@/components/voice/voice-widget';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 
@@ -21,6 +22,7 @@ export function Shell({ children }: ShellProps) {
       >
         <div className="h-full">{children}</div>
       </main>
+      <VoiceWidget />
     </div>
   );
 }
