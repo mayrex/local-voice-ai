@@ -26,6 +26,7 @@ from .browser import google_maps as _gmaps
 from .browser import youtube as _youtube
 from .browser.manager import get_browser_manager
 from .browser.search import web_search as _browser_web_search
+from .computer_use.system import get_computer_use_system
 from .desktop import get_desktop_system
 
 logger = logging.getLogger("agent")
@@ -61,12 +62,19 @@ class _DesktopCaptureVideoInput(io.VideoInput):
 
     async def _capture_loop(self) -> None:
         interval = 1.0 / self._fps
+        consecutive_errors = 0
         try:
             while True:
                 try:
                     frame = await asyncio.to_thread(
                         _grab_desktop_frame, self._monitor_index
                     )
+                    if consecutive_errors > 0:
+                        logger.info(
+                            "desktop capture recovered after %d consecutive errors",
+                            consecutive_errors,
+                        )
+                        consecutive_errors = 0
                     # Drop oldest frame if queue is full (keep the freshest)
                     if self._queue.full():
                         try:
@@ -75,7 +83,16 @@ class _DesktopCaptureVideoInput(io.VideoInput):
                             pass
                     self._queue.put_nowait(frame)
                 except Exception:
-                    logger.debug("desktop capture skipped (mss error)", exc_info=True)
+                    consecutive_errors += 1
+                    if consecutive_errors == 1:
+                        logger.warning("desktop capture error (mss)", exc_info=True)
+                    elif consecutive_errors % 10 == 0:
+                        logger.warning(
+                            "desktop capture still failing (%d consecutive errors)",
+                            consecutive_errors,
+                        )
+                    else:
+                        logger.debug("desktop capture skipped (mss error)", exc_info=True)
                 await asyncio.sleep(interval)
         except asyncio.CancelledError:
             pass
@@ -212,6 +229,28 @@ class Assistant(Agent):
                         - "Disattiva Teach Mode" → usa disable_teach_mode
                         - "Stato del sistema visivo" → usa get_visual_system_status
                         - "Attiva Watch Mode" → rispondi che la visione è già sempre attiva
+
+                        # Controllo Desktop (Computer Use)
+
+                        ## Regole operative
+                        - Puoi controllare liberamente il desktop per le richieste normali: aprire programmi, cliccare, scrivere, cambiare finestra, fare screenshot, registrare lo schermo.
+                        - Prima di eseguire un'azione di mouse/tastiera, verifica sempre lo stato attuale con get_desktop_state.
+                        - Usa move_mouse + click_at per interagire con elementi; usa focus_window prima di digitare.
+                        - Per operazioni composite (es. "apri VS Code e apri il progetto"), procedi passo-passo e verifica il risultato di ogni azione.
+                        - terminate_process richiede confirmed=True: spiega l'azione e attendi conferma vocale esplicita prima di chiamarlo.
+
+                        ## Strategia per aprire applicazioni
+                        - Usa launch_application(name) per applicazioni (es. "Fusion360", "Visual Studio Code", "notepad").
+                        - Usa open_file_with_default_app(path) per aprire file con l'app predefinita.
+
+                        ## Strategia per terminali
+                        - Usa run_command(command, shell="powershell") per comandi PowerShell/Python/Git.
+                        - Per aprire un terminale visibile: launch_application("Windows Terminal") o launch_application("PowerShell").
+
+                        ## Screenshot e registrazione
+                        - capture_desktop_screenshot() salva il file e restituisce il percorso.
+                        - start_screen_recording() avvia la registrazione (richiede ffmpeg installato).
+                        - stop_screen_recording() ferma e salva il video MP4.
 
                         # Guardrail
 
@@ -829,6 +868,461 @@ class Assistant(Agent):
         recognized application, and whether the vision provider is available.
         """
         return await get_desktop_system().get_status()
+
+    # ------------------------------------------------------------------
+    # Computer Use — Desktop Control
+    # ------------------------------------------------------------------
+
+    @function_tool()
+    async def get_desktop_state(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Return the current desktop state: active window, cursor position, monitor info.
+
+        Call this before mouse/keyboard actions to understand what is currently on screen.
+        """
+        return await get_computer_use_system().get_desktop_state()
+
+    @function_tool()
+    async def get_open_windows(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Return a list of all currently open visible windows with titles and PIDs."""
+        return await get_computer_use_system().get_open_windows()
+
+    @function_tool()
+    async def move_mouse(
+        self,
+        context: RunContext,
+        x: int,
+        y: int,
+    ) -> dict[str, Any]:
+        """Move the mouse cursor to screen coordinates (x, y).
+
+        Args:
+            x: Horizontal screen coordinate in pixels.
+            y: Vertical screen coordinate in pixels.
+        """
+        return await get_computer_use_system().move_mouse(x, y)
+
+    @function_tool()
+    async def click_at(
+        self,
+        context: RunContext,
+        x: int,
+        y: int,
+        button: str = "left",
+    ) -> dict[str, Any]:
+        """Click at screen coordinates (x, y).
+
+        Args:
+            x: Horizontal screen coordinate.
+            y: Vertical screen coordinate.
+            button: 'left' (default), 'right', or 'middle'.
+        """
+        return await get_computer_use_system().click_at(x, y, button=button)
+
+    @function_tool()
+    async def double_click_at(
+        self,
+        context: RunContext,
+        x: int,
+        y: int,
+    ) -> dict[str, Any]:
+        """Double-click at screen coordinates (x, y).
+
+        Args:
+            x: Horizontal screen coordinate.
+            y: Vertical screen coordinate.
+        """
+        return await get_computer_use_system().double_click_at(x, y)
+
+    @function_tool()
+    async def right_click_at(
+        self,
+        context: RunContext,
+        x: int,
+        y: int,
+    ) -> dict[str, Any]:
+        """Right-click at screen coordinates (x, y) to open a context menu.
+
+        Args:
+            x: Horizontal screen coordinate.
+            y: Vertical screen coordinate.
+        """
+        return await get_computer_use_system().right_click_at(x, y)
+
+    @function_tool()
+    async def drag_and_drop(
+        self,
+        context: RunContext,
+        x1: int,
+        y1: int,
+        x2: int,
+        y2: int,
+    ) -> dict[str, Any]:
+        """Drag from (x1, y1) to (x2, y2) using the left mouse button.
+
+        Args:
+            x1: Start X coordinate.
+            y1: Start Y coordinate.
+            x2: End X coordinate.
+            y2: End Y coordinate.
+        """
+        return await get_computer_use_system().drag_and_drop(x1, y1, x2, y2)
+
+    @function_tool()
+    async def desktop_scroll(
+        self,
+        context: RunContext,
+        x: int,
+        y: int,
+        direction: str = "down",
+        amount: int = 3,
+    ) -> dict[str, Any]:
+        """Scroll at screen coordinates (x, y).
+
+        Args:
+            x: Horizontal position to scroll at.
+            y: Vertical position to scroll at.
+            direction: 'up', 'down', 'left', or 'right'.
+            amount: Number of scroll steps (each ~3 lines).
+        """
+        return await get_computer_use_system().desktop_scroll(x, y, direction, amount)
+
+    @function_tool()
+    async def desktop_type_text(
+        self,
+        context: RunContext,
+        text: str,
+    ) -> dict[str, Any]:
+        """Type text at the currently focused desktop element (not the browser).
+
+        Focus the target first with focus_window or click_at.
+
+        Args:
+            text: Text to type on the keyboard.
+        """
+        return await get_computer_use_system().desktop_type_text(text)
+
+    @function_tool()
+    async def desktop_press_key(
+        self,
+        context: RunContext,
+        key: str,
+    ) -> dict[str, Any]:
+        """Press a single keyboard key on the desktop.
+
+        Args:
+            key: Key name, e.g. 'enter', 'escape', 'tab', 'f5', 'delete', 'invio'.
+        """
+        return await get_computer_use_system().desktop_press_key(key)
+
+    @function_tool()
+    async def desktop_press_hotkey(
+        self,
+        context: RunContext,
+        keys: str,
+    ) -> dict[str, Any]:
+        """Press a keyboard shortcut on the desktop.
+
+        Args:
+            keys: Plus-separated key combination, e.g. 'ctrl+c', 'ctrl+shift+t', 'alt+f4'.
+        """
+        return await get_computer_use_system().desktop_press_hotkey(keys)
+
+    @function_tool()
+    async def focus_window(
+        self,
+        context: RunContext,
+        title_fragment: str,
+    ) -> dict[str, Any]:
+        """Bring a window to the foreground by matching part of its title.
+
+        Args:
+            title_fragment: Part of the window title to match (case-insensitive).
+        """
+        return await get_computer_use_system().focus_app_window(title_fragment)
+
+    @function_tool()
+    async def close_window(
+        self,
+        context: RunContext,
+        title_fragment: str,
+    ) -> dict[str, Any]:
+        """Close a window by matching part of its title (sends WM_CLOSE, graceful).
+
+        Args:
+            title_fragment: Part of the window title to match.
+        """
+        return await get_computer_use_system().close_app_window(title_fragment)
+
+    @function_tool()
+    async def minimize_window(
+        self,
+        context: RunContext,
+        title_fragment: str,
+    ) -> dict[str, Any]:
+        """Minimize a window by matching part of its title.
+
+        Args:
+            title_fragment: Part of the window title to match.
+        """
+        return await get_computer_use_system().minimize_app_window(title_fragment)
+
+    @function_tool()
+    async def maximize_window(
+        self,
+        context: RunContext,
+        title_fragment: str,
+    ) -> dict[str, Any]:
+        """Maximize a window by matching part of its title.
+
+        Args:
+            title_fragment: Part of the window title to match.
+        """
+        return await get_computer_use_system().maximize_app_window(title_fragment)
+
+    @function_tool()
+    async def switch_to_window(
+        self,
+        context: RunContext,
+        title_fragment: str,
+    ) -> dict[str, Any]:
+        """Switch focus to a window by matching part of its title (restores if minimized).
+
+        Args:
+            title_fragment: Part of the window title to match.
+        """
+        return await get_computer_use_system().switch_to_window(title_fragment)
+
+    @function_tool()
+    async def launch_application(
+        self,
+        context: RunContext,
+        name_or_path: str,
+    ) -> dict[str, Any]:
+        """Launch an application by name, alias, or full path.
+
+        Common names: 'notepad', 'blocco note', 'calcolatrice', 'Visual Studio Code',
+        'Windows Terminal', 'PowerShell', 'Explorer', 'Chrome', 'Word', 'Excel'.
+
+        Args:
+            name_or_path: Application name, Italian alias, or full executable path.
+        """
+        return await get_computer_use_system().launch_app(name_or_path)
+
+    @function_tool()
+    async def open_file_with_default_app(
+        self,
+        context: RunContext,
+        path: str,
+    ) -> dict[str, Any]:
+        """Open a file with its default application (like double-clicking in Explorer).
+
+        Args:
+            path: Full path to the file to open.
+        """
+        return await get_computer_use_system().open_file_with_default_app(path)
+
+    @function_tool()
+    async def list_processes(
+        self,
+        context: RunContext,
+        limit: int = 20,
+        sort_by: str = "cpu",
+    ) -> dict[str, Any]:
+        """Return a list of running processes sorted by CPU or memory usage.
+
+        Args:
+            limit: Maximum number of processes to return (default 20).
+            sort_by: Sort field: 'cpu' (default), 'memory', or 'name'.
+        """
+        return await get_computer_use_system().list_running_processes(limit=limit, sort_by=sort_by)
+
+    @function_tool()
+    async def get_process_info(
+        self,
+        context: RunContext,
+        name_or_pid: str,
+    ) -> dict[str, Any]:
+        """Get detailed info about a process by name or PID.
+
+        Args:
+            name_or_pid: Process name fragment (e.g. 'chrome') or PID number as string.
+        """
+        return await get_computer_use_system().get_process_info(name_or_pid)
+
+    @function_tool()
+    async def terminate_process(
+        self,
+        context: RunContext,
+        pid: int,
+        confirmed: bool = False,
+    ) -> dict[str, Any]:
+        """Terminate a process by PID. HIGH RISK: requires confirmed=True.
+
+        Always explain what will be terminated and ask the user for explicit
+        verbal confirmation before calling with confirmed=True.
+        System processes (csrss, lsass, etc.) are protected and cannot be terminated.
+
+        Args:
+            pid: Process ID to terminate (get it from list_processes or get_process_info).
+            confirmed: Must be True after the user has explicitly confirmed the action.
+        """
+        return await get_computer_use_system().kill_process(pid, confirmed=confirmed)
+
+    @function_tool()
+    async def list_directory(
+        self,
+        context: RunContext,
+        path: str,
+        pattern: str = "*",
+    ) -> dict[str, Any]:
+        """List the contents of a directory.
+
+        Args:
+            path: Path to the directory ('~' is expanded to the home folder).
+            pattern: Glob pattern to filter entries, e.g. '*.py', '*.docx' (default '*').
+        """
+        return await get_computer_use_system().list_dir(path, pattern=pattern)
+
+    @function_tool()
+    async def search_files(
+        self,
+        context: RunContext,
+        query: str,
+        extensions: list[str] | None = None,
+        search_dirs: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Search for files by name fragment in common user directories.
+
+        Args:
+            query: Filename fragment to search for (case-insensitive).
+            extensions: File extension filter, e.g. ['.pdf', '.docx']. None = all types.
+            search_dirs: Directories to search. Defaults to Desktop, Documents, Downloads.
+        """
+        return await get_computer_use_system().search_fs_files(
+            query, extensions=extensions, search_dirs=search_dirs
+        )
+
+    @function_tool()
+    async def create_directory(
+        self,
+        context: RunContext,
+        path: str,
+    ) -> dict[str, Any]:
+        """Create a directory (and any missing parent directories).
+
+        Args:
+            path: Path of the directory to create.
+        """
+        return await get_computer_use_system().create_dir(path)
+
+    @function_tool()
+    async def open_file(
+        self,
+        context: RunContext,
+        path: str,
+    ) -> dict[str, Any]:
+        """Open a file with its default application.
+
+        Args:
+            path: Full path to the file.
+        """
+        return await get_computer_use_system().open_fs_file(path)
+
+    @function_tool()
+    async def run_command(
+        self,
+        context: RunContext,
+        command: str,
+        working_dir: str = "",
+        shell: str = "powershell",
+    ) -> dict[str, Any]:
+        """Execute a shell command and return its output.
+
+        Uses PowerShell by default. Output is capped at 8000 characters.
+
+        Args:
+            command: The command to execute (PowerShell or cmd syntax).
+            working_dir: Working directory for the command. Empty = user home.
+            shell: 'powershell' (default) or 'cmd'.
+        """
+        return await get_computer_use_system().run_shell_command(
+            command, working_dir=working_dir, shell=shell
+        )
+
+    @function_tool()
+    async def capture_desktop_screenshot(
+        self,
+        context: RunContext,
+        monitor: int = 1,
+        save_path: str = "",
+    ) -> dict[str, Any]:
+        """Take a screenshot of the desktop (not the browser — use browser_take_screenshot for that).
+
+        Saves the PNG to ~/Pictures/Jarvis/ by default and returns the file path.
+
+        Args:
+            monitor: Monitor index to capture (1 = primary, 2 = secondary, etc.).
+            save_path: Custom save path. Leave empty to auto-generate in ~/Pictures/Jarvis/.
+        """
+        return await get_computer_use_system().capture_desktop_screenshot(
+            monitor=monitor, save_path=save_path
+        )
+
+    @function_tool()
+    async def start_screen_recording(
+        self,
+        context: RunContext,
+        monitor: int = 1,
+        fps: int = 30,
+    ) -> dict[str, Any]:
+        """Start recording the desktop screen to an MP4 file.
+
+        Requires ffmpeg to be installed and on PATH for MP4 output.
+        Without ffmpeg, falls back to saving JPEG frames.
+
+        Args:
+            monitor: Monitor index to record (1 = primary).
+            fps: Recording frame rate (default 30).
+        """
+        return await get_computer_use_system().start_recording(monitor=monitor, fps=fps)
+
+    @function_tool()
+    async def stop_screen_recording(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Stop the current screen recording and finalize the output file.
+
+        Returns the path to the saved MP4 or frame folder.
+        """
+        return await get_computer_use_system().stop_recording()
+
+    @function_tool()
+    async def get_system_stats(
+        self,
+        context: RunContext,
+    ) -> dict[str, Any]:
+        """Return current system hardware statistics: CPU, RAM, and disk usage."""
+        return await get_computer_use_system().get_system_stats()
+
+    @function_tool()
+    async def set_system_volume(
+        self,
+        context: RunContext,
+        level: int,
+    ) -> dict[str, Any]:
+        """Set the Windows master audio volume.
+
+        Args:
+            level: Volume level from 0 (mute) to 100 (maximum).
+        """
+        return await get_computer_use_system().set_volume(level)
 
 
 _idle_processes = os.getenv("AGENT_IDLE_PROCESSES")

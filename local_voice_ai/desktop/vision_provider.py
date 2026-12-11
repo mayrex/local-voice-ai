@@ -63,7 +63,7 @@ class GeminiVisionProvider(VisionProvider):
         api_key: Optional[str] = None,
         model: Optional[str] = None,
     ) -> None:
-        self._api_key = api_key or os.getenv("GOOGLE_API_KEY", "")
+        self._api_key = api_key if api_key is not None else os.getenv("GOOGLE_API_KEY", "")
         self._model = model or os.getenv("JARVIS_VISION_MODEL", _DEFAULT_MODEL)
         self._client = None
 

@@ -155,9 +155,8 @@ class TestSpawnAndReady:
 
         assert child.process and child.process.returncode is not None
         # PID should no longer be a live process
-        with pytest.raises(ProcessLookupError):
-            import os
-            os.kill(pid, 0)
+        import psutil
+        assert not psutil.pid_exists(pid), "il processo non è stato terminato"
 
 
 class TestReadinessTimeout:

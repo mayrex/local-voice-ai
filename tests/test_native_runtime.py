@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import sys
 import tarfile
 from pathlib import Path
 
@@ -32,6 +33,7 @@ def test_select_archive_matches_platform_backend(
     assert asset_fragment in archive.asset
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="NTFS non supporta i bit di esecuzione Unix")
 def test_install_archive_verifies_and_extracts_binary(tmp_path: Path) -> None:
     source = tmp_path / "runtime.tar.gz"
     payload = b"native runtime"

@@ -28,6 +28,8 @@ dependencies = [
     # Spoken-number normalisation for STT output (see local_voice_ai/textnorm).
     "text2num",
     "playwright>=1.65.3",
+    "pyautogui>=0.9.54",
+    "psutil>=5.9",
 ]
 
 [project.optional-dependencies]

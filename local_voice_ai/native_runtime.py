@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import platform
 import shutil
+import sys
 import tarfile
 import tempfile
 import urllib.request
@@ -99,7 +100,8 @@ def _safe_extract(archive: tarfile.TarFile, destination: Path) -> None:
             link_path = (member_path.parent / member.linkname).resolve()
             if link_path != root and root not in link_path.parents:
                 raise RuntimeError(f"unsafe link in NeMo-Speech.cpp archive: {member.name}")
-    archive.extractall(destination)
+    kw = {"filter": "data"} if sys.version_info >= (3, 12) else {}
+    archive.extractall(destination, **kw)
 
 
 def install_archive(
