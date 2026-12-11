@@ -19,6 +19,14 @@ uv sync --extra ml --extra dev
 ```
 This reads env precedence: real env > `.env.local` > `.local-voice-ai.toml` profile > `.env`.
 
+### Starting the stack (native Windows)
+```bash
+# Kill port 8081 if occupied from a prior run:
+for port in 8080 8081 7880; do pid=$(netstat -ano | grep ":$port " | grep LISTENING | awk '{print $NF}' | head -1); [ -n "$pid" ] && taskkill //F //PID $pid; done
+# Start (livekit-server.exe must be in project root):
+FRONTEND_DIR="$(pwd)/frontend/out" MANAGE_LLAMA=0 MANAGE_STT=0 MANAGE_TTS=0 LIVEKIT_BIN="$(pwd)/livekit-server.exe" .venv/Scripts/python -m local_voice_ai serve
+```
+
 ### Run with the interactive setup launcher
 ```bash
 python3 run.py          # interactive
@@ -138,3 +146,22 @@ Uses **Serper** (Google results, 2,500 free queries, no credit card — serper.d
 - Use `asyncio.to_thread()` for `mss` grabs to avoid blocking the event loop.
 - Env vars: `DESKTOP_CAPTURE_FPS` (default `1.0`), `DESKTOP_CAPTURE_MONITOR` (default `1` = primary).
 - Omit `video_input=True` in `RoomOptions` when using a custom `VideoInput` (default is `False`).
+
+### SPA navigation caveat
+
+Starlette's StaticFiles fallback does NOT serve per-page `.html` for direct URL access to hyphenated paths (e.g. `/knowledge-graph`). Navigate from root or via sidebar (client-side). Pages are in `frontend/out/*.html`.
+
+### Cross-platform ctypes guard
+
+Always wrap `ctypes.windll.*` calls in `try/except AttributeError` — `windll` doesn't exist on Linux/macOS (Docker).
+
+### FastAPI route ordering
+
+Register specific routes (`/memories/pending`, `/memories/pending/count`) BEFORE wildcard `/{memory_id}` or FastAPI shadows them. Include `brain_router` in `api.py` BEFORE the SPA catch-all `/{path:path}`.
+
+### Sigma.js v3 (installed version)
+
+- No `defaultEdgeColor`/`defaultEdgeType` in `SigmaOptions` — set `color`/`size` as graph-level edge attributes via `graph.addEdge(from, to, { color, size })`
+- `forceAtlas2.assign(graph, { iterations, settings })` — NOT `assignLayout`
+- Type `sigma` as `any` when using dynamic imports; event API not fully typed
+- `useMaybeRoomContext()` from `@livekit/components-react` returns `Room | undefined` without throwing outside RoomProvider

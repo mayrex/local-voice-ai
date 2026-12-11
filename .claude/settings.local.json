@@ -29,7 +29,9 @@
       "mcp__playwright__browser_press_key",
       "Bash(tasklist:*)",
       "Bash(echo \"Exit: $?\")",
-      "Read(//tmp/**)"
+      "Read(//tmp/**)",
+      "Bash(bash:*)"
     ]
-  }
+  },
+  "enabledPlugins": {}
 }

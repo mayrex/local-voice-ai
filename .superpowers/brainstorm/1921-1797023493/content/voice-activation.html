@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Jarvis — Voice Activation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0a0f; color: #e0e0e0; font-family: 'Segoe UI', system-ui, sans-serif; padding: 32px; }
+  h1 { font-size: 22px; font-weight: 600; color: #fff; margin-bottom: 6px; }
+  .subtitle { color: #555; font-size: 14px; margin-bottom: 32px; }
+
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+  .vc {
+    border: 2px solid #1a1a2e;
+    border-radius: 12px; overflow: hidden;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .vc:hover { border-color: #7c6af7; transform: translateY(-2px); }
+  .vc.selected { border-color: #7c6af7; box-shadow: 0 0 24px rgba(124,106,247,0.4); }
+
+  .win {
+    height: 300px; background: #06060d;
+    position: relative; display: flex; overflow: hidden;
+  }
+
+  /* ——— SHARED: Graph backdrop ——— */
+  .graph-bg {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 55% 48%, rgba(60,30,120,0.18) 0%, transparent 65%);
+  }
+
+  /* ——— OPTION A: Subtle bottom bar ——— */
+  .a-bar {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 52px;
+    background: rgba(10,10,20,0.98);
+    border-top: 1px solid rgba(124,106,247,0.3);
+    display: flex; align-items: center;
+    padding: 0 14px; gap: 10px;
+  }
+  .a-mic {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: rgba(124,106,247,0.25);
+    border: 1.5px solid rgba(124,106,247,0.6);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    animation: mic-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes mic-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(124,106,247,0.4); }
+    50% { box-shadow: 0 0 0 8px rgba(124,106,247,0); }
+  }
+  .a-wave {
+    flex: 1; height: 24px; display: flex; align-items: center; gap: 2px;
+  }
+  .a-wave .bar {
+    width: 3px; border-radius: 2px; background: #7c6af7; opacity: 0.7;
+    animation: wave 0.8s ease-in-out infinite;
+  }
+  .a-wave .bar:nth-child(1) { height: 6px; animation-delay: 0s; }
+  .a-wave .bar:nth-child(2) { height: 14px; animation-delay: 0.1s; }
+  .a-wave .bar:nth-child(3) { height: 20px; animation-delay: 0.15s; }
+  .a-wave .bar:nth-child(4) { height: 10px; animation-delay: 0.25s; }
+  .a-wave .bar:nth-child(5) { height: 18px; animation-delay: 0.05s; }
+  .a-wave .bar:nth-child(6) { height: 8px; animation-delay: 0.2s; }
+  .a-wave .bar:nth-child(7) { height: 16px; animation-delay: 0.3s; }
+  .a-wave .bar:nth-child(8) { height: 12px; animation-delay: 0.1s; }
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.5); opacity: 0.4; }
+    50% { transform: scaleY(1); opacity: 0.9; }
+  }
+  .a-text { font-size: 11px; color: #9d8fff; }
+
+  /* Shared nav for all */
+  .nav {
+    width: 44px; background: #0d0d1a;
+    border-right: 1px solid #1a1a2e;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 10px 0; gap: 10px; z-index: 2; flex-shrink: 0;
+  }
+  .nav .logo { width: 22px; height: 22px; background: linear-gradient(135deg, #7c6af7, #4a9eff); border-radius: 6px; margin-bottom: 4px; }
+  .nav .ni { width: 24px; height: 24px; border-radius: 6px; background: #1a1a2e; }
+  .nav .ni.a { background: rgba(124,106,247,0.25); }
+
+  /* Shared SVG graph */
+  .svg-wrap { position: absolute; left: 44px; top: 0; right: 0; bottom: 0; }
+  .svg-wrap svg { width: 100%; height: 100%; }
+
+  /* ——— OPTION B: Full overlay ——— */
+  .b-overlay {
+    position: absolute; left: 44px; top: 0; right: 0; bottom: 0;
+    background: rgba(6,6,13,0.85);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 14px; z-index: 10;
+    backdrop-filter: blur(2px);
+  }
+  .b-orb {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #a090ff, #5040c0);
+    box-shadow: 0 0 30px rgba(124,106,247,0.6), 0 0 60px rgba(124,106,247,0.2);
+    animation: orb-breathe 1.8s ease-in-out infinite;
+  }
+  @keyframes orb-breathe {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 25px rgba(124,106,247,0.5), 0 0 50px rgba(124,106,247,0.15); }
+    50% { transform: scale(1.08); box-shadow: 0 0 40px rgba(124,106,247,0.7), 0 0 80px rgba(124,106,247,0.25); }
+  }
+  .b-rings {
+    position: absolute; width: 60px; height: 60px;
+    border-radius: 50%;
+    border: 1px solid rgba(124,106,247,0.3);
+    animation: ring-expand 2s ease-out infinite;
+  }
+  .b-rings.r2 { animation-delay: 0.6s; }
+  .b-rings.r3 { animation-delay: 1.2s; }
+  @keyframes ring-expand {
+    0% { transform: scale(1); opacity: 0.6; }
+    100% { transform: scale(2.5); opacity: 0; }
+  }
+  .b-label { font-size: 11px; color: #9d8fff; letter-spacing: 0.08em; }
+  .b-transcript { font-size: 10px; color: #555; font-style: italic; }
+
+  /* ——— OPTION C: Corner widget ——— */
+  .c-widget {
+    position: absolute; bottom: 14px; right: 14px;
+    width: 180px;
+    background: rgba(13,13,26,0.97);
+    border: 1px solid rgba(124,106,247,0.35);
+    border-radius: 12px;
+    padding: 10px;
+    z-index: 10;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.6), 0 0 20px rgba(124,106,247,0.1);
+  }
+  .c-header {
+    display: flex; align-items: center; gap: 7px; margin-bottom: 8px;
+  }
+  .c-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #7c6af7;
+    animation: dot-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes dot-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+  .c-status { font-size: 10px; color: #9d8fff; }
+  .c-wave {
+    display: flex; align-items: center; gap: 2px; height: 20px; margin-bottom: 8px;
+  }
+  .c-wave .b {
+    width: 2.5px; border-radius: 2px; background: #7c6af7;
+    animation: wave 0.7s ease-in-out infinite;
+  }
+  .c-wave .b:nth-child(1) { height: 5px; animation-delay: 0s; }
+  .c-wave .b:nth-child(2) { height: 12px; animation-delay: 0.1s; }
+  .c-wave .b:nth-child(3) { height: 18px; animation-delay: 0.15s; }
+  .c-wave .b:nth-child(4) { height: 8px; animation-delay: 0.25s; }
+  .c-wave .b:nth-child(5) { height: 15px; animation-delay: 0.05s; }
+  .c-wave .b:nth-child(6) { height: 6px; animation-delay: 0.2s; }
+  .c-trs { font-size: 9px; color: #555; font-style: italic; }
+  .c-trs span { color: #9d8fff; font-style: normal; }
+
+  /* CARD LABELS */
+  .cl { padding: 12px 14px; background: #0d0d14; }
+  .cl h3 { font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 3px; }
+  .cl p { font-size: 11px; color: #555; line-height: 1.4; }
+  .letter {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%;
+    font-size: 10px; font-weight: 700;
+    background: rgba(124,106,247,0.2); color: #9d8fff;
+    margin-right: 5px; vertical-align: middle;
+  }
+  .hint { text-align: center; margin-top: 24px; font-size: 12px; color: #333; }
+</style>
+</head>
+<body>
+
+<h1>Come appare Jarvis quando ascolta?</h1>
+<p class="subtitle">Homepage = Knowledge Graph · Stile Nebula. Come si manifesta visivamente la voce?</p>
+
+<div class="row">
+
+  <!-- A: Subtle bar -->
+  <div class="vc" onclick="pick(this,'subtle-bar')">
+    <div class="win">
+      <div class="nav">
+        <div class="logo"></div>
+        <div class="ni a"></div>
+        <div class="ni"></div><div class="ni"></div><div class="ni"></div>
+      </div>
+      <div class="graph-bg"></div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="#2a1a4a" stroke-width="0.8" opacity="0.7">
+            <line x1="90" y1="80" x2="160" y2="130"/><line x1="160" y1="130" x2="230" y2="85"/>
+            <line x1="160" y1="130" x2="130" y2="185"/><line x1="160" y1="130" x2="200" y2="175"/>
+            <line x1="55" y1="140" x2="90" y2="80"/><line x1="260" y1="140" x2="230" y2="85"/>
+            <line x1="90" y1="230" x2="130" y2="185"/><line x1="230" y1="225" x2="200" y2="175"/>
+          </g>
+          <g stroke="#5040b0" stroke-width="1.2" opacity="0.5">
+            <line x1="160" y1="130" x2="90" y2="80"/>
+            <line x1="160" y1="130" x2="230" y2="85"/>
+          </g>
+          <circle cx="90" cy="80" r="4.5" fill="#4a2a8a"/>
+          <circle cx="230" cy="85" r="4.5" fill="#4a2a8a"/>
+          <circle cx="130" cy="185" r="4" fill="#3a2070"/>
+          <circle cx="200" cy="175" r="4" fill="#3a2070"/>
+          <circle cx="55" cy="140" r="3" fill="#2a1a4a"/>
+          <circle cx="260" cy="140" r="3" fill="#2a1a4a"/>
+          <circle cx="160" cy="130" r="9" fill="#7c6af7" opacity="0.9"/>
+          <circle cx="160" cy="130" r="15" fill="#7c6af7" opacity="0.12"/>
+          <circle cx="160" cy="130" r="22" fill="#7c6af7" opacity="0.05"/>
+        </svg>
+      </div>
+      <div class="a-bar">
+        <div class="a-mic">🎤</div>
+        <div class="a-wave">
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div>
+        </div>
+        <div class="a-text">In ascolto…</div>
+      </div>
+    </div>
+    <div class="cl">
+      <h3><span class="letter">A</span> Barra Sottile</h3>
+      <p>Il grafo rimane visibile. Una barra animata in basso mostra le onde audio. Minimalista, non invasivo.</p>
+    </div>
+  </div>
+
+  <!-- B: Full overlay orb -->
+  <div class="vc" onclick="pick(this,'orb-overlay')">
+    <div class="win">
+      <div class="nav">
+        <div class="logo"></div>
+        <div class="ni a"></div>
+        <div class="ni"></div><div class="ni"></div><div class="ni"></div>
+      </div>
+      <div class="graph-bg"></div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="#1a0e3a" stroke-width="0.8" opacity="0.4">
+            <line x1="90" y1="80" x2="160" y2="130"/><line x1="160" y1="130" x2="230" y2="85"/>
+            <line x1="160" y1="130" x2="130" y2="185"/><line x1="160" y1="130" x2="200" y2="175"/>
+          </g>
+          <circle cx="90" cy="80" r="4" fill="#2a1a5a" opacity="0.5"/>
+          <circle cx="230" cy="85" r="4" fill="#2a1a5a" opacity="0.5"/>
+          <circle cx="160" cy="130" r="8" fill="#4a30a0" opacity="0.5"/>
+        </svg>
+      </div>
+      <!-- Overlay -->
+      <div class="b-overlay">
+        <div style="position:relative; display:flex; align-items:center; justify-content:center;">
+          <div class="b-rings"></div>
+          <div class="b-rings r2"></div>
+          <div class="b-rings r3"></div>
+          <div class="b-orb"></div>
+        </div>
+        <div class="b-label">JARVIS · In ascolto</div>
+        <div class="b-transcript">Dimmi qualcosa…</div>
+      </div>
+    </div>
+    <div class="cl">
+      <h3><span class="letter">B</span> Orb Overlay</h3>
+      <p>Il grafo sfuma. Un orb pulsante prende il centro. Drammatico, da sci-fi. Il tuo momento con Jarvis.</p>
+    </div>
+  </div>
+
+  <!-- C: Corner widget -->
+  <div class="vc" onclick="pick(this,'corner-widget')">
+    <div class="win">
+      <div class="nav">
+        <div class="logo"></div>
+        <div class="ni a"></div>
+        <div class="ni"></div><div class="ni"></div><div class="ni"></div>
+      </div>
+      <div class="graph-bg"></div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="#2a1a4a" stroke-width="0.8" opacity="0.7">
+            <line x1="90" y1="80" x2="160" y2="130"/><line x1="160" y1="130" x2="230" y2="85"/>
+            <line x1="160" y1="130" x2="130" y2="185"/><line x1="160" y1="130" x2="200" y2="175"/>
+            <line x1="55" y1="140" x2="90" y2="80"/><line x1="260" y1="140" x2="230" y2="85"/>
+          </g>
+          <g stroke="#5040b0" stroke-width="1.2" opacity="0.5">
+            <line x1="160" y1="130" x2="90" y2="80"/>
+          </g>
+          <circle cx="90" cy="80" r="4.5" fill="#4a2a8a"/>
+          <circle cx="230" cy="85" r="4" fill="#3a2070"/>
+          <circle cx="160" cy="130" r="9" fill="#7c6af7" opacity="0.9"/>
+          <circle cx="160" cy="130" r="16" fill="#7c6af7" opacity="0.1"/>
+        </svg>
+      </div>
+      <!-- Corner widget -->
+      <div class="c-widget">
+        <div class="c-header">
+          <div class="c-dot"></div>
+          <div class="c-status">Jarvis — In ascolto</div>
+        </div>
+        <div class="c-wave">
+          <div class="b"></div><div class="b"></div><div class="b"></div>
+          <div class="b"></div><div class="b"></div><div class="b"></div>
+        </div>
+        <div class="c-trs"><span>"Cosa ricordi su..."</span></div>
+      </div>
+    </div>
+    <div class="cl">
+      <h3><span class="letter">C</span> Widget Angolo</h3>
+      <p>Il grafo rimane intatto. Un pannello compatto appare in basso a destra con waveform e trascrizione live.</p>
+    </div>
+  </div>
+
+</div>
+
+<p class="hint">Clicca per selezionare · poi scrivi in chat · oppure di' "nessuna, fammi tu" per andare avanti</p>
+
+<script>
+function pick(el, name) {
+  document.querySelectorAll('.vc').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  if (window.recordChoice) window.recordChoice(name, el.querySelector('h3').textContent.trim());
+}
+</script>
+</body>
+</html>

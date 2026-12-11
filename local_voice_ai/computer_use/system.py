@@ -72,17 +72,13 @@ class ComputerUseSystem:
             from . import windows as _win
 
             active = _win.get_active_window()
-            cursor = _mouse.get_mouse_position()
-            monitors = []
-            with mss.MSS() as sct:
-                for i, mon in enumerate(sct.monitors[1:], start=1):
-                    monitors.append({
-                        "index": i,
-                        "width": mon["width"],
-                        "height": mon["height"],
-                        "left": mon["left"],
-                        "top": mon["top"],
-                    })
+            cursor = _mouse.get_mouse_position()  # logical pixels (pyautogui)
+            # Report monitor dimensions in logical pixels using ctypes so they
+            # match the coordinate space Gemini receives (resized frame).
+            import ctypes
+            log_w = ctypes.windll.user32.GetSystemMetrics(0)
+            log_h = ctypes.windll.user32.GetSystemMetrics(1)
+            monitors = [{"index": 1, "width": log_w, "height": log_h, "left": 0, "top": 0}]
             return {
                 "active_window": {
                     "hwnd": active.hwnd,

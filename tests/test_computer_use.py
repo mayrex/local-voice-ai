@@ -145,33 +145,41 @@ class TestMouseFunctions:
         from local_voice_ai.computer_use import mouse as _m
 
         pag = self._mock_pag()
-        with patch.object(_m, "_get_pyautogui", return_value=pag):
+        with patch.object(_m, "_get_pyautogui", return_value=pag), \
+             patch("time.sleep"):
             _m.click(50, 60)
-        pag.click.assert_called_once_with(50, 60, button="left")
+        pag.moveTo.assert_called_once_with(50, 60, duration=0.15)
+        pag.click.assert_called_once_with(button="left")
 
     def test_click_right(self):
         from local_voice_ai.computer_use import mouse as _m
 
         pag = self._mock_pag()
-        with patch.object(_m, "_get_pyautogui", return_value=pag):
+        with patch.object(_m, "_get_pyautogui", return_value=pag), \
+             patch("time.sleep"):
             _m.click(50, 60, button="right")
-        pag.click.assert_called_once_with(50, 60, button="right")
+        pag.moveTo.assert_called_once_with(50, 60, duration=0.15)
+        pag.click.assert_called_once_with(button="right")
 
     def test_double_click(self):
         from local_voice_ai.computer_use import mouse as _m
 
         pag = self._mock_pag()
-        with patch.object(_m, "_get_pyautogui", return_value=pag):
+        with patch.object(_m, "_get_pyautogui", return_value=pag), \
+             patch("time.sleep"):
             _m.double_click(10, 20)
-        pag.doubleClick.assert_called_once_with(10, 20)
+        pag.moveTo.assert_called_once_with(10, 20, duration=0.15)
+        pag.doubleClick.assert_called_once_with()
 
     def test_right_click(self):
         from local_voice_ai.computer_use import mouse as _m
 
         pag = self._mock_pag()
-        with patch.object(_m, "_get_pyautogui", return_value=pag):
+        with patch.object(_m, "_get_pyautogui", return_value=pag), \
+             patch("time.sleep"):
             _m.right_click(10, 20)
-        pag.click.assert_called_once_with(10, 20, button="right")
+        pag.moveTo.assert_called_once_with(10, 20, duration=0.15)
+        pag.click.assert_called_once_with(button="right")
 
     def test_drag(self):
         from local_voice_ai.computer_use import mouse as _m
@@ -407,14 +415,23 @@ class TestApplications:
         assert result["status"] == "launched"
         assert result["pid"] == 9999
 
-    def test_launch_application_not_found(self):
+    def test_launch_application_not_found_falls_back_to_start_search(self):
         from local_voice_ai.computer_use.applications import launch_application
-        from local_voice_ai.computer_use.exceptions import ApplicationNotFoundError
 
-        with patch("local_voice_ai.computer_use.applications._resolve_executable",
-                   return_value=None):
-            with pytest.raises(ApplicationNotFoundError):
-                launch_application("nonexistent_app_xyz")
+        fallback_result = {
+            "status": "launched_via_start_search",
+            "exe": "nonexistent_app_xyz",
+            "pid": None,
+        }
+        with (
+            patch("local_voice_ai.computer_use.applications._resolve_executable",
+                  return_value=None),
+            patch("local_voice_ai.computer_use.applications._launch_via_start_search",
+                  return_value=fallback_result) as mock_start,
+        ):
+            result = launch_application("nonexistent_app_xyz")
+        assert result["status"] == "launched_via_start_search"
+        mock_start.assert_called_once_with("nonexistent_app_xyz")
 
     def test_open_file_default_not_found(self):
         from local_voice_ai.computer_use.applications import open_file_default
