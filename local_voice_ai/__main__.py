@@ -387,6 +387,17 @@ def _build_specs(cfg: Config) -> list[ChildSpec]:
 
 
 async def _serve(cfg: Config) -> int:
+    # Initialise the agents schema and recover any runs interrupted by a
+    # prior server crash before the supervisor spawns child processes.
+    try:
+        from .agents.database import init_agents_schema
+        from .agents.orchestrator import get_manager
+
+        init_agents_schema()
+        await get_manager(cfg).recover_runs()
+    except Exception as _exc:  # noqa: BLE001
+        logger.warning("agent recovery failed (non-fatal): %s", _exc)
+
     specs = _build_specs(cfg)
     supervisor = Supervisor(specs, sequential_startup=cfg.sequential_startup)
 

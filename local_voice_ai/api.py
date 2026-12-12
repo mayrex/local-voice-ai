@@ -26,6 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from livekit import api as lk_api
 from starlette.background import BackgroundTask
 
+from .api_agents import agents_router, calendar_router, ws_router
 from .api_brain import router as brain_router
 from .config import Config
 
@@ -227,7 +228,7 @@ def build_app(
         CORSMiddleware,
         allow_origins=list(cfg.client_origins),
         allow_origin_regex=_LOCAL_CLIENT_ORIGIN,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-Sandbox-Id"],
     )
 
@@ -274,6 +275,11 @@ def build_app(
 
     # Personal Brain API
     app.include_router(brain_router)
+
+    # Multi-agent ecosystem API
+    app.include_router(agents_router)
+    app.include_router(calendar_router)
+    app.include_router(ws_router)
 
     if cfg.gateway:
         _mount_gateway(app, cfg)

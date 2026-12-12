@@ -152,10 +152,11 @@ def _grab_desktop_frame(monitor_index: int) -> rtc.VideoFrame:
 
 
 class Assistant(Agent):
-    def __init__(self, brain_context: str = "") -> None:
+    def __init__(self, brain_context: str = "", cfg: "Any | None" = None) -> None:
         self._transcript_buffer: list[dict[str, str]] = []
         self._session_id: str | None = None
         self._extraction_done: bool = False
+        self._cfg = cfg
         _base_instructions = textwrap.dedent(
                         """\
                         Sei Jarvis, un assistente AI da maggiordomo: utile, arguto e leggermente sarcastico.
@@ -308,6 +309,13 @@ class Assistant(Agent):
 
     def _append_turn(self, role: str, content: str) -> None:
         self._transcript_buffer.append({"role": role, "content": content})
+
+    def _get_cfg(self) -> Any:
+        """Return stored cfg, or build one from environment if not provided."""
+        if self._cfg is None:
+            from .config import Config
+            self._cfg = Config.from_env()
+        return self._cfg
 
     @function_tool()
     async def search_the_web(
@@ -1574,6 +1582,312 @@ class Assistant(Agent):
         except Exception as exc:
             logger.warning("list_jarvis_capabilities failed: %s", exc)
             return {"error": str(exc)}
+
+    # ------------------------------------------------------------------
+    # Multi-agent delegation tools
+    # ------------------------------------------------------------------
+
+    @function_tool()
+    async def delegate_task(
+        self,
+        context: RunContext,
+        description: str,
+        team_template: str | None = None,
+    ) -> str:
+        """Delegate a complex task to the multi-agent team.
+
+        Args:
+            description: Description of the task to delegate.
+            team_template: Optional team template name to use.
+        """
+        try:
+            from local_voice_ai.agents.orchestrator import get_manager
+            manager = get_manager(self._get_cfg())
+            run_id = await manager.start_run(description, description, team_template)
+            asyncio.create_task(manager.execute_run(run_id))
+            return f"Ho avviato il team (run_id: {run_id}). Puoi chiedere aggiornamenti quando vuoi."
+        except Exception as exc:
+            return f"Errore durante l'avvio del team: {exc}"
+
+    @function_tool()
+    async def get_task_status(
+        self,
+        context: RunContext,
+        run_id: str,
+    ) -> str:
+        """Get the current status of a delegated task run.
+
+        Args:
+            run_id: The run ID returned by delegate_task.
+        """
+        try:
+            from local_voice_ai.agents.orchestrator import get_manager
+            manager = get_manager(self._get_cfg())
+            status = await manager.get_run_status(run_id)
+            return (
+                f"Run {run_id}: stato={status.get('status', '?')}, "
+                f"task completati={status.get('completed_tasks', 0)}/{status.get('total_tasks', 0)}."
+            )
+        except KeyError:
+            return "Run non trovata."
+        except Exception as exc:
+            return f"Errore nel recupero dello stato: {exc}"
+
+    @function_tool()
+    async def get_agent_result(
+        self,
+        context: RunContext,
+        run_id: str,
+    ) -> str:
+        """Get the final output of a completed delegated task run.
+
+        Args:
+            run_id: The run ID returned by delegate_task.
+        """
+        try:
+            from local_voice_ai.agents.orchestrator import get_manager
+            manager = get_manager(self._get_cfg())
+            status = await manager.get_run_status(run_id)
+            final_output = status.get("final_output")
+            if final_output:
+                return str(final_output)
+            return "Il team è ancora in corso o non ha prodotto un risultato finale."
+        except KeyError:
+            return "Run non trovata."
+        except Exception as exc:
+            return f"Errore nel recupero del risultato: {exc}"
+
+    @function_tool()
+    async def list_agents(
+        self,
+        context: RunContext,
+    ) -> str:
+        """List all available agents in the multi-agent ecosystem."""
+        try:
+            from local_voice_ai.agents.registry import get_registry
+            agents = get_registry().list_all()
+            if not agents:
+                return "Nessun agente disponibile al momento."
+            lines = [f"- {a.name}: {a.role}" for a in agents]
+            return "Agenti disponibili:\n" + "\n".join(lines)
+        except Exception as exc:
+            return f"Errore nel recupero degli agenti: {exc}"
+
+    @function_tool()
+    async def cancel_task(
+        self,
+        context: RunContext,
+        run_id: str,
+    ) -> str:
+        """Cancel a running or pending delegated task.
+
+        Args:
+            run_id: The run ID to cancel.
+        """
+        try:
+            from local_voice_ai.agents.orchestrator import get_manager
+            manager = get_manager(self._get_cfg())
+            await manager.cancel_run(run_id)
+            return f"Il task {run_id} è stato annullato."
+        except Exception as exc:
+            return f"Errore durante l'annullamento del task: {exc}"
+
+    @function_tool()
+    async def get_team_status(
+        self,
+        context: RunContext,
+    ) -> str:
+        """Get the status of all currently active (running or pending) agent runs."""
+        try:
+            from local_voice_ai.brain.database import get_connection
+            def _query():
+                conn = get_connection()
+                try:
+                    rows = conn.execute(
+                        "SELECT id, title, status FROM agent_runs WHERE status IN ('RUNNING', 'PENDING') ORDER BY rowid DESC LIMIT 20"
+                    ).fetchall()
+                    return rows
+                finally:
+                    conn.close()
+            rows = await asyncio.to_thread(_query)
+            if not rows:
+                return "Nessun task attivo al momento."
+            lines = [f"- {row[0][:8]}... | {row[1]} | {row[2]}" for row in rows]
+            return "Task attivi:\n" + "\n".join(lines)
+        except Exception as exc:
+            return f"Errore nel recupero dello stato del team: {exc}"
+
+    @function_tool()
+    async def get_agent_activity(
+        self,
+        context: RunContext,
+        run_id: str,
+    ) -> str:
+        """Get the last 10 messages from a running agent task.
+
+        Args:
+            run_id: The run ID to inspect.
+        """
+        try:
+            from local_voice_ai.agents.messaging import MessageBus
+            bus = MessageBus(run_id)
+            history = await bus.get_history(run_id)
+            last_msgs = history[-10:]
+            if not last_msgs:
+                return "Nessuna attività trovata per questo run."
+            lines = [
+                f"[{m.sender_id}→{m.recipient_id or 'tutti'}]: {m.content[:100]}"
+                for m in last_msgs
+            ]
+            return "Ultimi messaggi:\n" + "\n".join(lines)
+        except Exception as exc:
+            return f"Errore nel recupero dell'attività: {exc}"
+
+    # ------------------------------------------------------------------
+    # Google Calendar tools
+    # ------------------------------------------------------------------
+
+    @function_tool()
+    async def list_calendar_events(
+        self,
+        context: RunContext,
+        days_ahead: int = 7,
+    ) -> str:
+        """List upcoming Google Calendar events.
+
+        Args:
+            days_ahead: Number of days ahead to look (default 7).
+        """
+        try:
+            from datetime import datetime, timezone, timedelta
+            from local_voice_ai.agents.calendar import list_events
+            now = datetime.now(timezone.utc)
+            time_min = now.isoformat()
+            time_max = (now + timedelta(days=days_ahead)).isoformat()
+            events = await list_events(time_min=time_min, time_max=time_max, max_results=20)
+            if not events:
+                return "Nessun evento trovato."
+            lines = []
+            for ev in events:
+                summary = ev.get("summary", "(senza titolo)")
+                start = ev.get("start", {})
+                start_str = start.get("dateTime") or start.get("date") or "?"
+                lines.append(f"- {summary} ({start_str})")
+            return "Prossimi eventi:\n" + "\n".join(lines)
+        except Exception as exc:
+            return f"Errore nel recupero degli eventi: {exc}"
+
+    @function_tool()
+    async def create_calendar_event(
+        self,
+        context: RunContext,
+        summary: str,
+        start: str,
+        end: str,
+        description: str = "",
+    ) -> str:
+        """Create a new Google Calendar event.
+
+        Args:
+            summary: Event title.
+            start: ISO 8601 start datetime (e.g. 2026-12-15T10:00:00).
+            end: ISO 8601 end datetime (e.g. 2026-12-15T11:00:00).
+            description: Optional event description.
+        """
+        try:
+            from local_voice_ai.agents.calendar import create_event
+            event = await create_event(summary=summary, start=start, end=end, description=description)
+            event_id = event.get("id", "?")
+            return f"Evento '{summary}' creato con successo (ID: {event_id})."
+        except Exception as exc:
+            return f"Errore nella creazione dell'evento: {exc}"
+
+    @function_tool()
+    async def update_calendar_event(
+        self,
+        context: RunContext,
+        event_id: str,
+        summary: str | None = None,
+        start: str | None = None,
+        end: str | None = None,
+        description: str | None = None,
+    ) -> str:
+        """Update an existing Google Calendar event.
+
+        Args:
+            event_id: The ID of the event to update.
+            summary: New event title (optional).
+            start: New ISO 8601 start datetime (optional).
+            end: New ISO 8601 end datetime (optional).
+            description: New event description (optional).
+        """
+        try:
+            from local_voice_ai.agents.calendar import update_event
+            fields: dict[str, Any] = {}
+            if summary is not None:
+                fields["summary"] = summary
+            if start is not None:
+                fields["start"] = start
+            if end is not None:
+                fields["end"] = end
+            if description is not None:
+                fields["description"] = description
+            await update_event(event_id, **fields)
+            return f"Evento {event_id} aggiornato con successo."
+        except Exception as exc:
+            return f"Errore nell'aggiornamento dell'evento: {exc}"
+
+    @function_tool()
+    async def delete_calendar_event(
+        self,
+        context: RunContext,
+        event_id: str,
+    ) -> str:
+        """Delete a Google Calendar event.
+
+        Args:
+            event_id: The ID of the event to delete.
+        """
+        try:
+            from local_voice_ai.agents.calendar import delete_event
+            await delete_event(event_id)
+            return f"Evento {event_id} eliminato con successo."
+        except Exception as exc:
+            return f"Errore nell'eliminazione dell'evento: {exc}"
+
+    @function_tool()
+    async def get_upcoming_events(
+        self,
+        context: RunContext,
+        summary_query: str,
+    ) -> str:
+        """Search for upcoming calendar events matching a query string.
+
+        Args:
+            summary_query: Text to search for in event titles (case-insensitive).
+        """
+        try:
+            from datetime import datetime, timezone, timedelta
+            from local_voice_ai.agents.calendar import list_events
+            now = datetime.now(timezone.utc)
+            time_min = now.isoformat()
+            time_max = (now + timedelta(days=30)).isoformat()
+            events = await list_events(time_min=time_min, time_max=time_max, max_results=50)
+            matching = [
+                ev for ev in events
+                if summary_query.lower() in ev.get("summary", "").lower()
+            ]
+            if not matching:
+                return "Nessun evento trovato."
+            lines = []
+            for ev in matching:
+                summary = ev.get("summary", "(senza titolo)")
+                start = ev.get("start", {})
+                start_str = start.get("dateTime") or start.get("date") or "?"
+                lines.append(f"- {summary} ({start_str})")
+            return "Eventi trovati:\n" + "\n".join(lines)
+        except Exception as exc:
+            return f"Errore nella ricerca degli eventi: {exc}"
 
 
 _idle_processes = os.getenv("AGENT_IDLE_PROCESSES")
