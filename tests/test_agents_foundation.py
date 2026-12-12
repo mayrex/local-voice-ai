@@ -1,4 +1,5 @@
 from local_voice_ai.agents.models import TaskStatus, AgentDef, TaskSpec, RunRecord, AgentMessage, MessageType
+from local_voice_ai.agents.registry import AgentRegistry, get_registry
 
 
 def test_task_status_values():
@@ -58,3 +59,28 @@ def test_get_provider_missing_key_raises():
     cfg.openrouter_api_key = None
     with pytest.raises(ProviderUnavailableError):
         get_provider("openrouter", "deepseek/deepseek-chat:free", cfg)
+
+
+def test_registry_get_researcher():
+    registry = get_registry()
+    agent = registry.get("researcher")
+    assert agent.name == "Researcher"
+    assert "search_the_web" in agent.tool_names
+
+
+def test_registry_list_all_has_six_builtins():
+    agents = get_registry().list_all()
+    ids = {a.id for a in agents}
+    assert {"researcher", "developer", "reviewer", "analyst",
+            "document_specialist", "monitor"}.issubset(ids)
+
+
+def test_registry_register_custom():
+    r = AgentRegistry()
+    custom = AgentDef(id="cfd_specialist", name="CFD Specialist",
+                      role="engineering", description="CFD analysis",
+                      system_prompt="You are a CFD expert.",
+                      provider="openrouter", model="deepseek/deepseek-chat:free",
+                      tool_names=["search_the_web", "read_file"], max_tokens=8192)
+    r.register(custom)
+    assert r.get("cfd_specialist").name == "CFD Specialist"
