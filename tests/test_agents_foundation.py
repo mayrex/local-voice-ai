@@ -1,3 +1,6 @@
+import pytest
+from unittest.mock import AsyncMock, MagicMock, patch
+
 from local_voice_ai.agents.models import TaskStatus, AgentDef, TaskSpec, RunRecord, AgentMessage, MessageType
 from local_voice_ai.agents.registry import AgentRegistry, get_registry
 
@@ -31,10 +34,6 @@ def test_init_agents_schema_idempotent(tmp_path, monkeypatch):
     from local_voice_ai.agents.database import init_agents_schema
     init_agents_schema()
     init_agents_schema()  # must not raise
-
-
-import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
 
 
 @pytest.mark.asyncio
@@ -120,8 +119,57 @@ async def test_runtime_returns_string_result(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_runtime_tool_call_round_limit(monkeypatch, tmp_path):
-    """Runtime must stop after 10 tool call rounds even if model keeps calling tools."""
+    """Runtime must stop after MAX_TOOL_ROUNDS rounds even if the model keeps requesting tools."""
     monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
-    # shortcut: test logic boundary — runtime must not loop forever
-    from local_voice_ai.agents.runtime import MAX_TOOL_ROUNDS
+    from local_voice_ai.agents.models import AgentDef, TaskSpec, TaskStatus
+    from local_voice_ai.agents.runtime import AgentRuntime, MAX_TOOL_ROUNDS
+    from local_voice_ai.agents.workspace import SharedWorkspace
+
     assert MAX_TOOL_ROUNDS == 10
+
+    agent_def = AgentDef(id="developer", name="Developer", role="dev",
+                         description="", system_prompt="You code.",
+                         provider="openrouter", model="deepseek/deepseek-chat:free",
+                         tool_names=[], max_tokens=100)
+    task = TaskSpec(id="t2", run_id="r2", title="Loop test", description="Loop forever",
+                    agent_id="developer", priority=0, status=TaskStatus.PENDING,
+                    input_data={}, expected_output="done", acceptance_criteria="",
+                    depends_on=[], created_at="2026-01-01T00:00:00", completed_at=None,
+                    error=None, output=None)
+    ws = SharedWorkspace(run_id="r2", base_dir=tmp_path / "ws2")
+
+    # Build a fake tool-call response that the provider returns every time.
+    fake_tc = MagicMock()
+    fake_tc.id = "tc-1"
+    fake_tc.function.name = "write_file"
+    fake_tc.function.arguments = '{"path": "out.txt", "content": "hi"}'
+
+    fake_message = MagicMock()
+    fake_message.tool_calls = [fake_tc]
+    fake_message.content = None
+
+    fake_response = MagicMock()
+    fake_response.choices = [MagicMock(message=fake_message)]
+
+    # After MAX_TOOL_ROUNDS the runtime does one final call with no tools;
+    # return a plain string so it terminates cleanly.
+    call_count = 0
+
+    async def _always_tool_call(messages, tools, max_tokens):
+        nonlocal call_count
+        call_count += 1
+        if not tools:
+            # Final fallback call — return plain text
+            return "stopped"
+        return fake_response
+
+    mock_provider = MagicMock()
+    mock_provider.call = _always_tool_call
+
+    with patch("local_voice_ai.agents.runtime.get_provider", return_value=mock_provider):
+        rt = AgentRuntime(agent_def=agent_def, cfg=MagicMock())
+        result = await rt.execute(task=task, context={}, workspace=ws)
+
+    # MAX_TOOL_ROUNDS calls with tools + 1 final call without tools
+    assert call_count == MAX_TOOL_ROUNDS + 1
+    assert result == "stopped"

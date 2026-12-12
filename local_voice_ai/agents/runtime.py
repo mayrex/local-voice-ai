@@ -70,6 +70,7 @@ class AgentRuntime:
         registry = get_tool_registry()
 
         # --- build initial messages ---
+        # context injection handled in Task 7
         messages: list[dict] = [
             {"role": "system", "content": agent_def.system_prompt},
             {"role": "user", "content": task.description},
@@ -99,7 +100,7 @@ class AgentRuntime:
             # Append assistant message (with tool calls) to history.
             messages.append(message)  # type: ignore[arg-type]
 
-            # Execute each requested tool call.
+            # Execute each requested tool call and persist intermediate results.
             for tc in tool_calls:
                 fn_name = tc.function.name
                 try:
@@ -108,6 +109,9 @@ class AgentRuntime:
                     fn_args = {}
 
                 tool_result = await registry.call_tool(fn_name, fn_args)
+
+                # Write intermediate result to the shared workspace.
+                workspace.write(f"tool_result_round_{_round}_{fn_name}", tool_result)
 
                 messages.append(
                     {
