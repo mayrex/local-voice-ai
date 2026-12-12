@@ -210,6 +210,9 @@ class Config:
     jarvis_max_agents: int = 5
     # Base URL for a local Ollama instance (override for non-default port/host).
     jarvis_ollama_base_url: str = "http://localhost:11434/v1"
+    # Path to the Google OAuth2 client-secrets JSON for the Calendar integration.
+    # Defaults to ~/.jarvis/google_credentials.json when empty.
+    jarvis_calendar_credentials_file: str = ""
 
     @classmethod
     def from_env(cls) -> Config:
@@ -313,6 +316,9 @@ class Config:
             google_api_key=os.getenv("GOOGLE_API_KEY") or None,
             jarvis_max_agents=int(os.getenv("JARVIS_MAX_AGENTS", str(cls.jarvis_max_agents))),
             jarvis_ollama_base_url=os.getenv("JARVIS_OLLAMA_BASE_URL", cls.jarvis_ollama_base_url),
+            jarvis_calendar_credentials_file=os.getenv(
+                "JARVIS_CALENDAR_CREDENTIALS_FILE", cls.jarvis_calendar_credentials_file
+            ),
         )
 
     @property
