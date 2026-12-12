@@ -32,6 +32,11 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
 
     let app: import('pixi.js').Application | null = null;
     let destroyed = false;
+    let onWheel: ((e: WheelEvent) => void) | null = null;
+    let onPointerDown: ((e: MouseEvent) => void) | null = null;
+    let onPointerMove: ((e: MouseEvent) => void) | null = null;
+    let onPointerUp: (() => void) | null = null;
+    let onResize: (() => void) | null = null;
     const run = async () => {
       const PIXI = await import('pixi.js');
 
@@ -195,7 +200,7 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
       let panStartWorldX = 0;
       let panStartWorldY = 0;
 
-      const onPointerDown = (e: MouseEvent) => {
+      onPointerDown = (e: MouseEvent) => {
         isPanning = true;
         panStartX = e.clientX;
         panStartY = e.clientY;
@@ -203,18 +208,18 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
         panStartWorldY = panY;
       };
 
-      const onPointerMove = (e: MouseEvent) => {
+      onPointerMove = (e: MouseEvent) => {
         if (!isPanning) return;
         panX = panStartWorldX + (e.clientX - panStartX);
         panY = panStartWorldY + (e.clientY - panStartY);
         updateWorldTransform();
       };
 
-      const onPointerUp = () => {
+      onPointerUp = () => {
         isPanning = false;
       };
 
-      const onWheel = (e: WheelEvent) => {
+      onWheel = (e: WheelEvent) => {
         e.preventDefault();
         const delta = e.deltaY > 0 ? 0.9 : 1.1;
         targetScale = Math.min(3, Math.max(0.3, targetScale * delta));
@@ -226,7 +231,7 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
       app.canvas.addEventListener('wheel', onWheel, { passive: false });
 
       // --- Resize ---
-      const onResize = () => {
+      onResize = () => {
         if (!app) return;
         app.renderer.resize(container.clientWidth, container.clientHeight);
         updateWorldTransform();
@@ -272,11 +277,11 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
     return () => {
       destroyed = true;
       if (app) {
-        app.canvas.removeEventListener('wheel', () => {});
-        app.canvas.removeEventListener('mousedown', () => {});
-        window.removeEventListener('mousemove', () => {});
-        window.removeEventListener('mouseup', () => {});
-        window.removeEventListener('resize', () => {});
+        if (onWheel) app.canvas.removeEventListener('wheel', onWheel);
+        if (onPointerDown) app.canvas.removeEventListener('mousedown', onPointerDown);
+        if (onPointerMove) window.removeEventListener('mousemove', onPointerMove);
+        if (onPointerUp) window.removeEventListener('mouseup', onPointerUp);
+        if (onResize) window.removeEventListener('resize', onResize);
         app.destroy(true);
         app = null;
       }
