@@ -77,6 +77,18 @@ class RunRecord:
 
 
 @dataclass
+class RunArtifact:
+    id: str
+    run_id: str
+    task_id: str | None
+    agent_id: str | None
+    name: str
+    file_path: str
+    mime_type: str | None
+    created_at: str
+
+
+@dataclass
 class AgentMessage:
     id: str
     run_id: str

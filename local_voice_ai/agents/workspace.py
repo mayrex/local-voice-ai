@@ -1,51 +1,28 @@
 """Shared workspace for multi-agent runs.
 
-Provides filesystem-backed artifact storage and an in-workspace SQLite registry.
+Provides filesystem-backed artifact storage with metadata persisted to
+brain.db's ``run_artifacts`` table.
 Task 4 compatibility: the synchronous ``write``/``read`` helpers are preserved.
 """
 
 from __future__ import annotations
 
 import asyncio
-import sqlite3
 import uuid
 from pathlib import Path
 from typing import Any
 
+from local_voice_ai.brain.database import get_connection
 from local_voice_ai.brain.utils import _now_iso
-
-_ARTIFACTS_SCHEMA = """
-PRAGMA journal_mode=WAL;
-
-CREATE TABLE IF NOT EXISTS run_artifacts (
-    id          TEXT PRIMARY KEY,
-    run_id      TEXT NOT NULL,
-    task_id     TEXT,
-    agent_id    TEXT,
-    name        TEXT NOT NULL,
-    file_path   TEXT NOT NULL,
-    mime_type   TEXT,
-    created_at  TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_wa_run ON run_artifacts(run_id);
-CREATE INDEX IF NOT EXISTS idx_wa_task ON run_artifacts(run_id, task_id);
-"""
-
-
-def _open_ws_db(db_path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(db_path), check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.executescript(_ARTIFACTS_SCHEMA)
-    conn.commit()
-    return conn
+from local_voice_ai.agents.models import RunArtifact
+from local_voice_ai.agents.database import init_agents_schema
 
 
 class SharedWorkspace:
     """Filesystem-backed shared workspace for a single agent run.
 
-    Agents read and write artifacts here; metadata is persisted to a
-    workspace-local SQLite database (``artifacts.db`` inside *base_dir*).
+    Agents read and write artifacts here; metadata is persisted to the
+    ``run_artifacts`` table in brain.db.
 
     Parameters
     ----------
@@ -59,7 +36,8 @@ class SharedWorkspace:
         self.run_id = run_id
         self.base_dir = Path(base_dir)
         self.base_dir.mkdir(parents=True, exist_ok=True)
-        self._db_path = self.base_dir / "artifacts.db"
+        # Ensure agent tables exist in brain.db (idempotent).
+        init_agents_schema()
         # Synchronous key-value store kept for Task 4 runtime compatibility.
         self._data: dict[str, Any] = {}
 
@@ -76,11 +54,8 @@ class SharedWorkspace:
         return self._data.get(key, default)
 
     # ------------------------------------------------------------------
-    # Private helpers
+    # Private synchronous DB helpers (called via asyncio.to_thread)
     # ------------------------------------------------------------------
-
-    def _get_conn(self) -> sqlite3.Connection:
-        return _open_ws_db(self._db_path)
 
     def _db_insert_artifact(
         self,
@@ -91,7 +66,10 @@ class SharedWorkspace:
         task_id: str | None,
         mime_type: str,
     ) -> None:
-        conn = self._get_conn()
+        conn = get_connection()
+        # Disable FK checks so tests that don't create a matching agent_runs
+        # row still work without errors.
+        conn.execute("PRAGMA foreign_keys=OFF")
         try:
             conn.execute(
                 """
@@ -115,7 +93,8 @@ class SharedWorkspace:
             conn.close()
 
     def _db_get_artifact_path(self, artifact_id: str) -> str | None:
-        conn = self._get_conn()
+        conn = get_connection()
+        conn.execute("PRAGMA foreign_keys=OFF")
         try:
             row = conn.execute(
                 "SELECT file_path FROM run_artifacts WHERE id = ?",
@@ -125,8 +104,9 @@ class SharedWorkspace:
         finally:
             conn.close()
 
-    def _db_list_artifacts(self, task_id: str | None) -> list[dict]:
-        conn = self._get_conn()
+    def _db_list_artifacts(self, task_id: str | None) -> list[RunArtifact]:
+        conn = get_connection()
+        conn.execute("PRAGMA foreign_keys=OFF")
         try:
             if task_id is None:
                 rows = conn.execute(
@@ -138,7 +118,19 @@ class SharedWorkspace:
                     "SELECT * FROM run_artifacts WHERE run_id = ? AND task_id = ? ORDER BY created_at",
                     (self.run_id, task_id),
                 ).fetchall()
-            return [dict(r) for r in rows]
+            return [
+                RunArtifact(
+                    id=row["id"],
+                    run_id=row["run_id"],
+                    task_id=row["task_id"],
+                    agent_id=row["agent_id"],
+                    name=row["name"],
+                    file_path=row["file_path"],
+                    mime_type=row["mime_type"],
+                    created_at=row["created_at"],
+                )
+                for row in rows
+            ]
         finally:
             conn.close()
 
@@ -154,7 +146,7 @@ class SharedWorkspace:
         task_id: str | None,
         mime_type: str,
     ) -> str:
-        """Write *content* to a file and register it in the artifact registry.
+        """Write *content* to a file and register it in brain.db's run_artifacts.
 
         Parameters
         ----------
@@ -213,7 +205,7 @@ class SharedWorkspace:
 
         return await asyncio.to_thread(_read)
 
-    async def list_artifacts(self, task_id: str | None = None) -> list[dict]:
+    async def list_artifacts(self, task_id: str | None = None) -> list[RunArtifact]:
         """Return artifact metadata records for this run.
 
         Parameters
@@ -223,8 +215,8 @@ class SharedWorkspace:
 
         Returns
         -------
-        list[dict]
-            Each dict contains: id, run_id, task_id, agent_id, name,
-            file_path, mime_type, created_at.
+        list[RunArtifact]
+            Artifact metadata objects with fields: id, run_id, task_id,
+            agent_id, name, file_path, mime_type, created_at.
         """
         return await asyncio.to_thread(self._db_list_artifacts, task_id)

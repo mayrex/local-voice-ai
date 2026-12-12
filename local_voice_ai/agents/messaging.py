@@ -8,16 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import sqlite3
-from typing import TYPE_CHECKING
 
 from local_voice_ai.brain.database import get_connection
 from local_voice_ai.brain.utils import _now_iso
-
-if TYPE_CHECKING:
-    pass
-
 from local_voice_ai.agents.models import AgentMessage, MessageType
+
+logger = logging.getLogger(__name__)
 
 
 def _persist_message(msg: AgentMessage) -> None:
@@ -52,8 +50,7 @@ def _persist_message(msg: AgentMessage) -> None:
         )
         conn.commit()
     except Exception:
-        # Persistence failure must not break in-memory delivery.
-        pass
+        logger.warning("run_messages persist failed", exc_info=True)
     finally:
         conn.close()
 
@@ -144,5 +141,8 @@ class MessageBus:
                     await q.put(msg)
 
     async def get_history(self, run_id: str) -> list[AgentMessage]:
-        """Return all persisted messages for *run_id* ordered by timestamp."""
+        """Return all persisted messages for *run_id* ordered by timestamp.
+
+        Uses passed-in run_id, not self.run_id, to allow cross-run queries.
+        """
         return await asyncio.to_thread(_load_messages, run_id)
