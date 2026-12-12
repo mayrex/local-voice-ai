@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from local_voice_ai.brain.database import get_connection
 from local_voice_ai.brain.utils import _now_iso
+from local_voice_ai.brain.context import build_session_context
 from local_voice_ai.agents.models import AgentDef, TaskSpec, TaskStatus
 from local_voice_ai.agents.registry import get_registry
 from local_voice_ai.agents.runtime import AgentRuntime
@@ -339,6 +340,16 @@ class JarvisManager:
         from local_voice_ai.agents.providers import get_provider, ProviderUnavailableError
 
         tasks: list[TaskSpec] = []
+
+        # Inject recent brain conversation summaries as context for the planner
+        system_msg = "You are a task planner. Return ONLY a JSON array of task objects."
+        try:
+            brain_context = await build_session_context()
+            if brain_context:
+                system_msg = f"Recent context:\n{brain_context}\n\n{system_msg}"
+        except Exception:  # noqa: BLE001
+            pass  # brain failures must not break planning
+
         try:
             provider = get_provider(
                 _MANAGER_AGENT_DEF.provider, _MANAGER_AGENT_DEF.model, self._cfg
@@ -346,7 +357,7 @@ class JarvisManager:
             messages = [
                 {
                     "role": "system",
-                    "content": "You are a task planner. Return ONLY a JSON array of task objects.",
+                    "content": system_msg,
                 },
                 {
                     "role": "user",

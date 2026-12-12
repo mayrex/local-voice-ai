@@ -11,6 +11,8 @@ from local_voice_ai.agents.orchestrator import (
     build_dep_graph,
     get_ready_tasks,
 )
+from local_voice_ai.agents.tools import ToolRegistry, _registry
+from local_voice_ai.agents import tools as tools_mod
 
 
 def test_build_dep_graph_no_cycle():
@@ -64,3 +66,20 @@ async def test_parallel_execution_runs_concurrent_tasks(tmp_path, monkeypatch):
 
     assert len(start_times) == 2
     assert abs(start_times[1] - start_times[0]) < 0.5  # started concurrently
+
+
+@pytest.mark.asyncio
+async def test_read_brain_memories_tool_registered():
+    tools_for_researcher = _registry.get_tools_for_agent("researcher")
+    names = [t["function"]["name"] for t in tools_for_researcher]
+    assert "read_brain_memories" in names
+
+
+@pytest.mark.asyncio
+async def test_read_brain_memories_calls_search(monkeypatch, tmp_path):
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    # init empty DB
+    from local_voice_ai.brain.database import init_database
+    init_database()
+    result = await tools_mod._read_brain_memories_fn("test query", limit=3)
+    assert isinstance(result, str)

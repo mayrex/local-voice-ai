@@ -8,7 +8,11 @@ function-calling format.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import Any, Callable
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -99,12 +103,83 @@ async def _search_the_web(query: str) -> str:  # noqa: RUF029
     return f"[search_the_web: placeholder - query={query!r}]"
 
 
-async def _read_brain_memories(query: str, limit: int = 5) -> str:  # noqa: RUF029
-    return f"[read_brain_memories: placeholder - query={query!r}, limit={limit}]"
+async def _read_brain_memories_fn(query: str, limit: int = 5) -> str:
+    """Search memories stored in the Jarvis brain and return a formatted string."""
+    try:
+        from local_voice_ai.brain import search as brain_search
+
+        results = await brain_search.search_memories(query, limit=limit)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("brain search_memories failed: %s", exc)
+        return "No memories found."
+
+    if not results:
+        return "No memories found."
+
+    lines: list[str] = []
+    for i, r in enumerate(results, 1):
+        title = r.title or "(no title)"
+        content = r.content or ""
+        lines.append(f"{i}. Title: {title}\n   Content: {content}")
+    return "\n".join(lines)
 
 
-async def _search_brain_documents(query: str, limit: int = 5) -> str:  # noqa: RUF029
-    return f"[search_brain_documents: placeholder - query={query!r}, limit={limit}]"
+# Keep the old name as an alias so existing registrations still work
+_read_brain_memories = _read_brain_memories_fn
+
+
+async def _search_brain_documents_fn(query: str, limit: int = 5) -> str:
+    """Search documents stored in the Jarvis brain and return a formatted string."""
+    try:
+        from local_voice_ai.brain import search as brain_search
+
+        results = await brain_search.search_all(query, limit=limit, types=["document"])
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("brain search_all(documents) failed: %s", exc)
+        return "No documents found."
+
+    if not results:
+        return "No documents found."
+
+    lines: list[str] = []
+    for i, r in enumerate(results, 1):
+        title = r.title or "(no title)"
+        content = r.content or ""
+        lines.append(f"{i}. Title: {title}\n   Content: {content}")
+    return "\n".join(lines)
+
+
+_search_brain_documents = _search_brain_documents_fn
+
+
+async def _save_to_brain_fn(title: str, content: str, category: str = "general") -> str:
+    """Create a pending memory proposal in the Jarvis brain."""
+    try:
+        from local_voice_ai.brain import memory as brain_memory
+        from local_voice_ai.brain.models import MemoryCategory, MemoryCreate, SourceType
+
+        # Map category string to MemoryCategory enum, defaulting to SEMANTIC
+        _category_map = {
+            "episodic": MemoryCategory.EPISODIC,
+            "semantic": MemoryCategory.SEMANTIC,
+            "procedural": MemoryCategory.PROCEDURAL,
+            "preference": MemoryCategory.PREFERENCE,
+            "project": MemoryCategory.PROJECT,
+        }
+        mem_category = _category_map.get(category.lower(), MemoryCategory.SEMANTIC)
+
+        data = MemoryCreate(
+            title=title,
+            content=content,
+            category=mem_category,
+            source_type=SourceType.DEDUCTION,
+            verified=False,
+        )
+        memory_obj = await brain_memory.create_memory(data)
+        return f"Memory saved: {memory_obj.id}"
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("brain create_memory failed: %s", exc)
+        return f"Failed to save memory: {exc}"
 
 
 async def _read_file(path: str) -> str:  # noqa: RUF029
@@ -135,7 +210,7 @@ _registry.register_tool(
 
 _registry.register_tool(
     name="read_brain_memories",
-    fn=_read_brain_memories,
+    fn=_read_brain_memories_fn,
     description="Search and retrieve memories stored in the Jarvis brain.",
     schema={
         "type": "object",
@@ -150,7 +225,7 @@ _registry.register_tool(
 
 _registry.register_tool(
     name="search_brain_documents",
-    fn=_search_brain_documents,
+    fn=_search_brain_documents_fn,
     description="Search documents stored in the Jarvis brain.",
     schema={
         "type": "object",
@@ -161,6 +236,26 @@ _registry.register_tool(
         "required": ["query"],
     },
     allowed_agents=["document_specialist"],
+)
+
+_registry.register_tool(
+    name="save_to_brain",
+    fn=_save_to_brain_fn,
+    description="Save a new memory to the Jarvis brain as a pending proposal.",
+    schema={
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "description": "Memory title"},
+            "content": {"type": "string", "description": "Memory content"},
+            "category": {
+                "type": "string",
+                "description": "Memory category (episodic/semantic/procedural/preference/project)",
+                "default": "general",
+            },
+        },
+        "required": ["title", "content"],
+    },
+    allowed_agents=None,  # all agents can propose memories
 )
 
 _registry.register_tool(
