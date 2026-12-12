@@ -1,0 +1,32 @@
+from local_voice_ai.agents.models import TaskStatus, AgentDef, TaskSpec, RunRecord, AgentMessage, MessageType
+
+
+def test_task_status_values():
+    assert TaskStatus.PENDING.value == "PENDING"
+    assert TaskStatus.RUNNING.value == "RUNNING"
+    assert TaskStatus.COMPLETED.value == "COMPLETED"
+
+
+def test_agent_def_fields():
+    a = AgentDef(id="researcher", name="Researcher", role="research",
+                 description="Finds info", system_prompt="You research.",
+                 provider="openrouter", model="deepseek/deepseek-chat:free",
+                 tool_names=["search_the_web"], max_tokens=4096)
+    assert a.provider == "openrouter"
+    assert "search_the_web" in a.tool_names
+
+
+def test_task_spec_depends_on_defaults_empty():
+    t = TaskSpec(id="t1", run_id="r1", title="Research", description="Find tech",
+                 agent_id="researcher", priority=1, status=TaskStatus.PENDING,
+                 input_data={}, expected_output="report", acceptance_criteria="",
+                 depends_on=[], created_at="2026-01-01T00:00:00", completed_at=None,
+                 error=None, output=None)
+    assert t.depends_on == []
+
+
+def test_init_agents_schema_idempotent(tmp_path, monkeypatch):
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    from local_voice_ai.agents.database import init_agents_schema
+    init_agents_schema()
+    init_agents_schema()  # must not raise
