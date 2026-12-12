@@ -1,0 +1,29 @@
+appId: com.jarvis.annalisa
+productName: Jarvis
+directories:
+  buildResources: electron/assets
+  output: dist
+win:
+  target: nsis
+  icon: electron/assets/icon.ico
+files:
+  - electron/main.js
+  - electron/preload.js
+  - "!electron/assets/**"
+  - "!electron/seed/**"
+extraResources:
+  - from: local_voice_ai/
+    to: local_voice_ai/
+  - from: frontend/out/
+    to: frontend/out/
+  - from: .env
+    to: .env
+  - from: electron/seed/
+    to: seed/
+    filter:
+      - "**"
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  installerIcon: electron/assets/icon.ico
+  installerHeaderIcon: electron/assets/icon.ico
