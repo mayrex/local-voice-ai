@@ -30,3 +30,31 @@ def test_init_agents_schema_idempotent(tmp_path, monkeypatch):
     from local_voice_ai.agents.database import init_agents_schema
     init_agents_schema()
     init_agents_schema()  # must not raise
+
+
+import pytest
+from unittest.mock import AsyncMock, patch, MagicMock
+
+
+@pytest.mark.asyncio
+async def test_openrouter_provider_calls_openai_client(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    from local_voice_ai.agents.providers import OpenRouterProvider
+    provider = OpenRouterProvider(api_key="test-key", model="deepseek/deepseek-chat:free")
+    mock_resp = MagicMock()
+    mock_resp.choices = [MagicMock(message=MagicMock(content="hello"))]
+    with patch("openai.AsyncOpenAI") as mock_cls:
+        mock_client = AsyncMock()
+        mock_cls.return_value = mock_client
+        mock_client.chat.completions.create = AsyncMock(return_value=mock_resp)
+        result = await provider.call([{"role": "user", "content": "hi"}], [], 100)
+    assert result == "hello"
+
+
+def test_get_provider_missing_key_raises():
+    from local_voice_ai.agents.providers import get_provider, ProviderUnavailableError
+    from local_voice_ai.config import Config
+    cfg = Config.__new__(Config)
+    cfg.openrouter_api_key = None
+    with pytest.raises(ProviderUnavailableError):
+        get_provider("openrouter", "deepseek/deepseek-chat:free", cfg)

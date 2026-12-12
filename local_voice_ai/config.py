@@ -199,6 +199,18 @@ class Config:
     sequential_startup: bool = False
     log_level: str = "INFO"
 
+    # --- Multi-agent ecosystem ------------------------------------------
+    # API keys for external model providers used by sub-agents.
+    openrouter_api_key: str | None = None
+    deepseek_api_key: str | None = None
+    groq_api_key: str | None = None
+    # google_api_key is reused from the agent (GOOGLE_API_KEY) for Gemini.
+    google_api_key: str | None = None
+    # Maximum number of concurrent sub-agents allowed in a single run.
+    jarvis_max_agents: int = 5
+    # Base URL for a local Ollama instance (override for non-default port/host).
+    jarvis_ollama_base_url: str = "http://localhost:11434/v1"
+
     @classmethod
     def from_env(cls) -> Config:
         """Build the config from ``os.environ`` with sane defaults."""
@@ -294,6 +306,13 @@ class Config:
             agent_idle_processes=_env_int_opt("AGENT_IDLE_PROCESSES"),
             sequential_startup=_env_bool("SEQUENTIAL_STARTUP", cls.sequential_startup),
             log_level=os.getenv("LOG_LEVEL", cls.log_level).upper(),
+            #
+            openrouter_api_key=os.getenv("OPENROUTER_API_KEY") or None,
+            deepseek_api_key=os.getenv("DEEPSEEK_API_KEY") or None,
+            groq_api_key=os.getenv("GROQ_API_KEY") or None,
+            google_api_key=os.getenv("GOOGLE_API_KEY") or None,
+            jarvis_max_agents=int(os.getenv("JARVIS_MAX_AGENTS", str(cls.jarvis_max_agents))),
+            jarvis_ollama_base_url=os.getenv("JARVIS_OLLAMA_BASE_URL", cls.jarvis_ollama_base_url),
         )
 
     @property
