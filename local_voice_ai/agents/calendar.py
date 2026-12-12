@@ -44,7 +44,7 @@ def _token_path() -> Path:
     return Path.home() / ".jarvis" / "google_token.json"
 
 
-def get_calendar_service():  # type: ignore[return]  # noqa: ANN201
+def get_calendar_service() -> Any:
     """Return an authenticated Google Calendar ``Resource``.
 
     Raises ``CalendarError`` when the credentials file is absent.
