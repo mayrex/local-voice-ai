@@ -28,6 +28,7 @@ from starlette.background import BackgroundTask
 
 from .api_agents import agents_router, calendar_router, ws_router
 from .api_brain import router as brain_router
+from .api_scrapbook import init_scrapbook_schema, scrapbook_router
 from .config import Config
 
 logger = logging.getLogger("api")
@@ -275,6 +276,10 @@ def build_app(
 
     # Personal Brain API
     app.include_router(brain_router)
+
+    # Scrapbook API (must be before SPA catch-all)
+    init_scrapbook_schema()
+    app.include_router(scrapbook_router)
 
     # Multi-agent ecosystem API
     app.include_router(agents_router)
