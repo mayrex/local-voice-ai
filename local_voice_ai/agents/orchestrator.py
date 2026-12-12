@@ -260,6 +260,35 @@ def _get_run_description_sync(run_id: str) -> str:
     return row["description"] or row["title"] or run_id
 
 
+def _recover_runs_sync() -> list[str]:
+    """Find non-terminal runs and reset their RUNNING tasks to PENDING.
+
+    Returns the list of run_ids that need to be re-queued.
+    """
+    conn = get_connection()
+    conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        rows = conn.execute(
+            """
+            SELECT id FROM agent_runs
+            WHERE status NOT IN ('COMPLETED', 'FAILED', 'CANCELLED')
+            """
+        ).fetchall()
+        run_ids = [row["id"] for row in rows]
+        for run_id in run_ids:
+            conn.execute(
+                """
+                UPDATE run_tasks SET status = 'PENDING'
+                WHERE run_id = ? AND status = 'RUNNING'
+                """,
+                (run_id,),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return run_ids
+
+
 def _get_run_status_sync(run_id: str) -> dict[str, Any]:
     conn = get_connection()
     conn.execute("PRAGMA foreign_keys=OFF")
@@ -528,6 +557,24 @@ class JarvisManager:
         )
 
         return final_output
+
+    async def recover_runs(self) -> int:
+        """Recover interrupted runs from a previous server session.
+
+        Finds all runs that are not COMPLETED, FAILED, or CANCELLED, resets
+        any RUNNING tasks back to PENDING (they were mid-flight when the
+        server died), and re-queues each run via :func:`asyncio.create_task`.
+
+        Returns the number of runs recovered.
+        """
+        from local_voice_ai.agents.database import init_agents_schema
+
+        await asyncio.to_thread(init_agents_schema)
+        run_ids = await asyncio.to_thread(_recover_runs_sync)
+        for run_id in run_ids:
+            logger.info("recovering interrupted run %s", run_id)
+            asyncio.create_task(self.execute_run(run_id))
+        return len(run_ids)
 
     async def get_run_status(self, run_id: str) -> dict[str, Any]:
         """Return a status summary for *run_id*."""

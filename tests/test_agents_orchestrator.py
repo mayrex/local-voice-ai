@@ -159,3 +159,28 @@ def test_delegate_task_returns_string():
     from local_voice_ai.agent import Assistant
     sig = inspect.signature(Assistant.delegate_task)
     assert sig.return_annotation is str
+
+
+@pytest.mark.asyncio
+async def test_recover_runs_resets_interrupted_tasks(tmp_path, monkeypatch):
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    monkeypatch.setenv("JARVIS_MAX_AGENTS", "5")
+    from local_voice_ai.agents.database import init_agents_schema
+    init_agents_schema()
+    # Insert a run + task with status=RUNNING (simulates interrupted run)
+    import sqlite3
+    from local_voice_ai.brain.database import get_db_path
+    conn = sqlite3.connect(get_db_path())
+    conn.execute("INSERT INTO agent_runs VALUES ('r1','Test','desc','RUNNING',NULL,'2026-01-01T00:00:00',NULL,NULL)")
+    conn.execute("INSERT INTO run_tasks VALUES ('t1','r1','T','D','researcher',0,'RUNNING','{}','','','[]','2026-01-01T00:00:00',NULL,NULL,NULL)")
+    conn.commit(); conn.close()
+
+    from local_voice_ai.agents.orchestrator import JarvisManager
+    from unittest.mock import MagicMock, patch, AsyncMock
+    cfg = MagicMock(); cfg.jarvis_max_agents = 5
+    mgr = JarvisManager(cfg=cfg)
+    with patch.object(mgr, "execute_run", new_callable=AsyncMock) as mock_exec:
+        import asyncio
+        with patch("asyncio.create_task") as mock_ct:
+            count = await mgr.recover_runs()
+    assert count == 1
