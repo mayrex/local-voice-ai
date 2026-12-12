@@ -12,7 +12,7 @@ Three responsibilities:
 from __future__ import annotations
 
 import logging
-import random
+import secrets
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -79,14 +79,14 @@ def _upstream_url(base_url: str, path: str) -> str:
 
 def _mint_token(cfg: Config, agent_name: str | None) -> dict[str, Any]:
     participant_name = "user"
-    participant_identity = f"voice_assistant_user_{random.randint(0, 9999)}"
-    room_name = f"voice_assistant_room_{random.randint(0, 9999)}"
+    participant_identity = f"voice_assistant_user_{secrets.token_hex(8)}"
+    room_name = f"voice_assistant_room_{secrets.token_hex(8)}"
 
     token = (
         lk_api.AccessToken(cfg.livekit_api_key, cfg.livekit_api_secret)
         .with_identity(participant_identity)
         .with_name(participant_name)
-        .with_ttl(timedelta(minutes=15))
+        .with_ttl(timedelta(hours=2))  # shortcut: 15 min was too short for delayed page loads; token is only checked at join, not mid-session
         .with_grants(
             lk_api.VideoGrants(
                 room=room_name,

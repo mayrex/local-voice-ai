@@ -706,6 +706,23 @@ class TestCommands:
             with pytest.raises(CommandExecutionError):
                 run_command("test")
 
+    def test_run_command_passes_full_string_unsanitized(self):
+        # Design doc: run_command passes the whole string to PowerShell -Command.
+        # Chained operators (;, &&, |) are NOT blocked — the agent gets unrestricted
+        # shell access. This test exists so a future refactor that accidentally adds
+        # sanitization breaks loudly instead of silently.
+        from local_voice_ai.computer_use.commands import run_command, _UTF8_PREFIX
+
+        payload = "echo first; echo second"
+        mock_result = MagicMock()
+        mock_result.stdout = "first\nsecond"
+        mock_result.stderr = ""
+        mock_result.returncode = 0
+        with patch("subprocess.run", return_value=mock_result) as mock_run:
+            run_command(payload)
+        sent = mock_run.call_args[0][0][-1]  # last arg is the -Command value
+        assert payload in sent  # command reaches PowerShell verbatim (after UTF-8 prefix)
+
 
 # ---------------------------------------------------------------------------
 # TestHardware

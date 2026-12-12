@@ -28,7 +28,7 @@ def validate_url(url: str) -> str:
     # Extract scheme: handles both "scheme://..." and "scheme:..." (e.g. javascript:)
     colon_idx = url.find(":")
     if colon_idx > 0:
-        scheme = url[:colon_idx].lower()
+        scheme = url[:colon_idx].strip().lower()
         if scheme in _BLOCKED_SCHEMES:
             raise DangerousURLError(f"URL scheme '{scheme}' is not allowed")
     # Add https:// if no scheme present

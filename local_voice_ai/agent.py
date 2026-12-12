@@ -47,6 +47,11 @@ class _DesktopCaptureVideoInput(io.VideoInput):
     Frames are pushed to AgentSession._forward_video_task() which forwards
     them to Gemini Live via WebSocket (~100-300 ms latency).
     No browser interaction required — capture starts automatically on attach.
+
+    Two vision paths coexist intentionally:
+      1. This class → Gemini Live (always-on, low-latency, real-time conversation).
+      2. local_voice_ai/desktop/ → Gemini Flash (on-demand, via agent tool calls).
+    Do NOT merge them: they serve different latency/cost trade-offs.
     """
 
     def __init__(self, *, fps: float = 1.0, monitor_index: int = 1) -> None:
@@ -303,21 +308,6 @@ class Assistant(Agent):
 
     def _append_turn(self, role: str, content: str) -> None:
         self._transcript_buffer.append({"role": role, "content": content})
-
-    @function_tool()
-    async def multiply_numbers(
-        self,
-        context: RunContext,
-        number1: int,
-        number2: int,
-    ) -> str:
-        """Multiply two numbers.
-
-        Args:
-            number1: The first number to multiply.
-            number2: The second number to multiply.
-        """
-        return f"The product of {number1} and {number2} is {number1 * number2}."
 
     @function_tool()
     async def search_the_web(
@@ -1539,24 +1529,22 @@ class Assistant(Agent):
         context: RunContext,
     ) -> dict[str, Any]:
         """Return statistics about the Personal Brain: memories, documents, conversations, entities."""
-        try:
-            get_brain_system()
+        def _query() -> dict:
             from .brain.database import get_connection  # noqa: PLC0415
-
             conn = get_connection()
             try:
-                mem_count = conn.execute("SELECT COUNT(*) FROM memories WHERE status='active'").fetchone()[0]
-                doc_count = conn.execute("SELECT COUNT(*) FROM documents WHERE status='indexed'").fetchone()[0]
-                conv_count = conn.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
-                entity_count = conn.execute("SELECT COUNT(*) FROM graph_entities").fetchone()[0]
+                return {
+                    "memories": conn.execute("SELECT COUNT(*) FROM memories WHERE status='active'").fetchone()[0],
+                    "documents": conn.execute("SELECT COUNT(*) FROM documents WHERE status='indexed'").fetchone()[0],
+                    "conversations": conn.execute("SELECT COUNT(*) FROM conversations").fetchone()[0],
+                    "entities": conn.execute("SELECT COUNT(*) FROM graph_entities").fetchone()[0],
+                }
             finally:
                 conn.close()
-            return {
-                "memories": mem_count,
-                "documents": doc_count,
-                "conversations": conv_count,
-                "entities": entity_count,
-            }
+
+        try:
+            get_brain_system()
+            return await asyncio.to_thread(_query)
         except Exception as exc:
             logger.warning("get_brain_statistics failed: %s", exc)
             return {"error": str(exc)}
@@ -1592,6 +1580,15 @@ _idle_processes = os.getenv("AGENT_IDLE_PROCESSES")
 server = AgentServer(**({"num_idle_processes": int(_idle_processes)} if _idle_processes else {}))
 
 
+async def _run_extraction(transcript: str, sid: str, conv_id: str | None = None) -> None:
+    from .brain.session_extractor import extract_and_save
+    try:
+        n = await extract_and_save(transcript, sid, conv_id=conv_id)
+        logger.info("Extracted %d memories from session %s", n, sid)
+    except Exception:
+        logger.exception("Post-session extraction failed")
+
+
 async def _create_session_conversation(session_id: str) -> str | None:
     """Create a conversation record in the brain. Returns conv_id or None on error."""
     try:
@@ -1615,6 +1612,9 @@ async def _save_brain_message(conv_id: str, role: str, content: str) -> None:
 @server.rtc_session()
 async def my_agent(ctx: JobContext) -> None:
     ctx.log_context_fields = {"room": ctx.room.name}
+
+    if not os.getenv("GOOGLE_API_KEY"):
+        raise RuntimeError("GOOGLE_API_KEY is required — set it in .env.local (see .env.local.example)")
 
     wake_word = os.getenv("WAKE_WORD", "").strip().lower() in {"1", "true", "yes", "on"}
     wake_word_model = os.getenv("WAKE_WORD_MODEL", "/app/models/wakeword/hey_livekit.onnx")
@@ -1690,14 +1690,6 @@ async def my_agent(ctx: JobContext) -> None:
             for t in assistant._transcript_buffer
         )
         asyncio.create_task(_run_extraction(transcript, session_id, conv_id))
-
-    async def _run_extraction(transcript: str, sid: str, conv_id: str | None = None) -> None:
-        from .brain.session_extractor import extract_and_save
-        try:
-            n = await extract_and_save(transcript, sid, conv_id=conv_id)
-            logger.info("Extracted %d memories from session %s", n, sid)
-        except Exception:
-            logger.exception("Post-session extraction failed")
 
     # Automatic desktop capture: pushes frames to Gemini Live without any
     # browser interaction. mss grabs the primary monitor at ~1 fps.

@@ -21,7 +21,50 @@ The application includes:
 - Automatic setup for CPU, NVIDIA, Apple Silicon, and Jetson.
 - A remote-client mode for devices that run without a local browser.
 
-## Requirements
+## Jarvis — Gemini Live setup (current)
+
+This fork runs the agent on **Google Gemini Live** instead of the local stack.
+The local STT/LLM/TTS services are disabled; all voice processing goes through Gemini.
+
+### Requirements
+
+- Python 3.11–3.13, `uv`
+- A Google API key with Gemini access — [get one here](https://aistudio.google.com/app/apikey)
+- `livekit-server` binary in the project root (Windows: `livekit-server.exe`)
+- Node.js 20 + pnpm (for the frontend)
+
+### Setup
+
+```bash
+uv sync --extra ml --extra dev
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+```
+
+Create `.env.local` in the project root (copy from `.env.local.example`):
+
+```env
+GOOGLE_API_KEY=your_key_here
+LIVEKIT_BIN=C:\path\to\livekit-server.exe   # Windows
+FRONTEND_DIR=frontend/out
+MANAGE_STT=0
+MANAGE_TTS=0
+MANAGE_LLAMA=0
+```
+
+Start Jarvis:
+
+```bash
+# Windows (use start_jarvis.bat for one-click launch)
+FRONTEND_DIR="$(pwd)/frontend/out" MANAGE_LLAMA=0 MANAGE_STT=0 MANAGE_TTS=0 \
+  LIVEKIT_BIN="$(pwd)/livekit-server.exe" .venv/Scripts/python -m local_voice_ai serve
+```
+
+Open <http://localhost:8080> and click **Start call**.
+
+---
+
+## Original local-stack requirements
 
 Clone this repository before you start:
 

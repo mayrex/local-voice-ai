@@ -9,17 +9,14 @@ import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from .database import get_connection
 from .exceptions import ConversationNotFoundError
 from .models import Conversation, ConversationCreate, Message, MessageCreate
+from .utils import _now_iso
 
 logger = logging.getLogger("brain.conversations")
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _row_to_conversation(row) -> Conversation:

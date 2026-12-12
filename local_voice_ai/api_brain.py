@@ -58,14 +58,11 @@ def _ensure_brain() -> None:
 # ---------------------------------------------------------------------------
 
 
-@router.get("/stats")
-async def get_stats() -> JSONResponse:
-    _ensure_brain()
-    conn = None
-    try:
-        from .brain.database import get_connection  # noqa: PLC0415
+def _get_stats_sync() -> dict:
+    from .brain.database import get_connection  # noqa: PLC0415
 
-        conn = get_connection()
+    conn = get_connection()
+    try:
         mem_count = conn.execute("SELECT COUNT(*) FROM memories WHERE status='active'").fetchone()[0]
         pending_count = conn.execute("SELECT COUNT(*) FROM memories WHERE status='pending_review'").fetchone()[0]
         doc_count = conn.execute("SELECT COUNT(*) FROM documents WHERE status='indexed'").fetchone()[0]
@@ -76,10 +73,8 @@ async def get_stats() -> JSONResponse:
         activity_count = conn.execute("SELECT COUNT(*) FROM activity_log").fetchone()[0]
         chunk_count = conn.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0]
     finally:
-        if conn:
-            conn.close()
-
-    return JSONResponse({
+        conn.close()
+    return {
         "memory_count": mem_count,
         "pending_review_count": pending_count,
         "document_count": doc_count,
@@ -89,6 +84,15 @@ async def get_stats() -> JSONResponse:
         "project_count": proj_count,
         "activity_count": activity_count,
         "total_chunks": chunk_count,
+    }
+
+
+@router.get("/stats")
+async def get_stats() -> JSONResponse:
+    _ensure_brain()
+    counts = await asyncio.to_thread(_get_stats_sync)
+    return JSONResponse({
+        **counts,
         "embeddings_enabled": embeddings_available(),
         "db_path": get_db_path(),
     })

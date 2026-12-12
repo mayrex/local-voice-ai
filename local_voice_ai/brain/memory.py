@@ -8,19 +8,16 @@ import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from .database import get_connection
 from .embeddings import blob_to_embedding, embed_text, embedding_to_blob
 from .exceptions import MemoryNotFoundError
 from . import knowledge_graph as _knowledge_graph
 from .models import Memory, MemoryCategory, MemoryCreate, MemoryStatus, MemoryUpdate, MemoryVersion
+from .utils import _now_iso
 
 logger = logging.getLogger("brain.memory")
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _row_to_memory(row) -> Memory:
@@ -275,16 +272,18 @@ def _touch_memory_sync(memory_id: str) -> None:
 
 
 _KG_MIN_CONTENT_LEN = 100  # skip KG extraction for very short memories
+_KG_SEM = asyncio.Semaphore(5)  # shortcut: max 5 concurrent Gemini calls, raise if rate limits persist
 
 
 async def _extract_kg_if_substantial(mem_id: str, content: str) -> None:
     """Fire KG entity extraction for a new memory. Errors are swallowed."""
     if len(content) <= _KG_MIN_CONTENT_LEN:
         return
-    try:
-        await _knowledge_graph.extract_and_store(content, source_id=mem_id)
-    except Exception:
-        logger.warning("KG extraction failed for memory %s", mem_id, exc_info=True)
+    async with _KG_SEM:
+        try:
+            await _knowledge_graph.extract_and_store(content, source_id=mem_id)
+        except Exception:
+            logger.warning("KG extraction failed for memory %s", mem_id, exc_info=True)
 
 
 async def create_memory(data: MemoryCreate) -> Memory:

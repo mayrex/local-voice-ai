@@ -4,17 +4,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from .database import get_connection
 from .exceptions import ProjectNotFoundError
 from .models import Project, ProjectCreate, ProjectUpdate
+from .utils import _now_iso
 
 logger = logging.getLogger("brain.projects")
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _row_to_project(row) -> Project:

@@ -222,7 +222,11 @@ def init_database() -> None:
             current = row["version"] if row else 0
             if current < _SCHEMA_VERSION:
                 logger.info("migrating brain db v%d → v%d", current, _SCHEMA_VERSION)
+                # ADD ALTER TABLE / CREATE TABLE statements here before bumping _SCHEMA_VERSION
                 conn.execute("UPDATE schema_version SET version=?", (_SCHEMA_VERSION,))
                 conn.commit()
+        # Prune old activity log entries to keep the DB size bounded (shortcut: 90-day window, adjust if needed)
+        conn.execute("DELETE FROM activity_log WHERE created_at < date('now', '-90 days')")
+        conn.commit()
     finally:
         conn.close()

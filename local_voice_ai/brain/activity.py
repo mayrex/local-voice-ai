@@ -5,17 +5,14 @@ import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from .database import get_connection
 from .models import ActivityEntry, ActivityType
+from .utils import _now_iso
 
 logger = logging.getLogger("brain.activity")
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _row_to_entry(row) -> ActivityEntry:

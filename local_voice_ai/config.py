@@ -85,7 +85,7 @@ def _literal_ip(url: str) -> str:
 @dataclass
 class Config:
     # --- Web (FastAPI in the supervisor process) -------------------------
-    web_host: str = "0.0.0.0"
+    web_host: str = "127.0.0.1"  # set WEB_HOST=0.0.0.0 to expose on LAN (no auth guard)
     web_port: int = 8080
     frontend_dir: str | None = None  # path to a Next.js static export dir
     # Extra browser origins allowed to call the token and status APIs. Localhost

@@ -24,15 +24,12 @@ from .database import get_connection
 from .embeddings import embed_text, embedding_to_blob
 from .exceptions import DocumentNotFoundError, DocumentParseError
 from .models import Document, DocumentChunk, DocumentStatus
+from .utils import _now_iso
 
 logger = logging.getLogger("brain.documents")
 
 _CHUNK_SIZE = 800   # characters per chunk
 _CHUNK_OVERLAP = 100  # character overlap between chunks
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 # ---------------------------------------------------------------------------

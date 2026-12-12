@@ -10,18 +10,15 @@ import json
 import logging
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from .database import get_connection
 from .exceptions import BrainError
 from .models import GraphEntity, GraphEntityType, GraphRelationship, GraphRelationType
+from .utils import _now_iso
 
 logger = logging.getLogger("brain.knowledge_graph")
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 # ---------------------------------------------------------------------------

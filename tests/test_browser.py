@@ -411,18 +411,6 @@ class TestAgentToolRegistration:
         from local_voice_ai.agent import Assistant
 
         assert hasattr(Assistant, "search_the_web")
-        assert hasattr(Assistant, "multiply_numbers")
-
-    def test_multiply_numbers_return_type_is_str(self):
-        """multiply_numbers must return str, not dict."""
-
-        from local_voice_ai.agent import Assistant
-
-        hints = Assistant.multiply_numbers.__annotations__
-        assert hints.get("return") is str, (
-            "multiply_numbers return annotation must be str, got "
-            + repr(hints.get("return"))
-        )
 
     def test_instructions_in_italian(self):
         """The Assistant instructions must be in Italian."""
