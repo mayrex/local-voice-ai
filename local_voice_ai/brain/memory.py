@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from .database import get_connection
 from .embeddings import blob_to_embedding, embed_text, embedding_to_blob
 from .exceptions import MemoryNotFoundError
+from . import knowledge_graph as _knowledge_graph
 from .models import Memory, MemoryCategory, MemoryCreate, MemoryStatus, MemoryUpdate, MemoryVersion
 
 logger = logging.getLogger("brain.memory")
@@ -273,10 +274,25 @@ def _touch_memory_sync(memory_id: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+_KG_MIN_CONTENT_LEN = 100  # skip KG extraction for very short memories
+
+
+async def _extract_kg_if_substantial(mem_id: str, content: str) -> None:
+    """Fire KG entity extraction for a new memory. Errors are swallowed."""
+    if len(content) <= _KG_MIN_CONTENT_LEN:
+        return
+    try:
+        await _knowledge_graph.extract_and_store(content, source_id=mem_id)
+    except Exception:
+        logger.warning("KG extraction failed for memory %s", mem_id, exc_info=True)
+
+
 async def create_memory(data: MemoryCreate) -> Memory:
     """Create a new memory, optionally generating an embedding."""
     embedding = await embed_text(f"{data.title}\n{data.content}")
-    return await asyncio.to_thread(_create_memory_sync, data, embedding)
+    mem = await asyncio.to_thread(_create_memory_sync, data, embedding)
+    asyncio.create_task(_extract_kg_if_substantial(mem.id, data.content))
+    return mem
 
 
 async def get_memory(memory_id: str) -> Memory:
