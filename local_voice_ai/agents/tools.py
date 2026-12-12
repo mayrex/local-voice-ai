@@ -172,7 +172,7 @@ async def _save_to_brain_fn(title: str, content: str, category: str = "general")
             title=title,
             content=content,
             category=mem_category,
-            source_type=SourceType.DEDUCTION,
+            source_type=SourceType.AGENT,
             verified=False,
         )
         memory_obj = await brain_memory.create_memory(data)
@@ -180,6 +180,18 @@ async def _save_to_brain_fn(title: str, content: str, category: str = "general")
     except Exception as exc:  # noqa: BLE001
         logger.warning("brain create_memory failed: %s", exc)
         return f"Failed to save memory: {exc}"
+
+
+async def _get_brain_project_context_fn(project_id: str) -> str:
+    """Return project details and related memories from the Jarvis brain."""
+    try:
+        from local_voice_ai.brain import context as brain_context
+
+        result = await brain_context.build_context(project_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("brain build_context failed: %s", exc)
+        return f"Project context unavailable: {exc}"
+    return result or "No context found for this project."
 
 
 async def _read_file(path: str) -> str:  # noqa: RUF029
@@ -256,6 +268,20 @@ _registry.register_tool(
         "required": ["title", "content"],
     },
     allowed_agents=None,  # all agents can propose memories
+)
+
+_registry.register_tool(
+    name="get_brain_project_context",
+    fn=_get_brain_project_context_fn,
+    description="Retrieve project details and related memories from the Jarvis brain for a given project ID.",
+    schema={
+        "type": "object",
+        "properties": {
+            "project_id": {"type": "string", "description": "ID of the project to retrieve context for"},
+        },
+        "required": ["project_id"],
+    },
+    allowed_agents=["researcher", "analyst", "developer", "reviewer", "document_specialist", "monitor"],
 )
 
 _registry.register_tool(

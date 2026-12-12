@@ -33,6 +33,7 @@ class SourceType(str, Enum):
     CONVERSATION = "conversation"
     DOCUMENT = "document"
     DEDUCTION = "deduction"
+    AGENT = "agent"
 
 
 class Memory(BaseModel):

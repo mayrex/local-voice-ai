@@ -83,3 +83,36 @@ async def test_read_brain_memories_calls_search(monkeypatch, tmp_path):
     init_database()
     result = await tools_mod._read_brain_memories_fn("test query", limit=3)
     assert isinstance(result, str)
+
+
+@pytest.mark.asyncio
+async def test_get_brain_project_context_tool_registered():
+    """get_brain_project_context must be in the ToolRegistry."""
+    names = [t["function"]["name"] for t in _registry.get_tools_for_agent("researcher")]
+    assert "get_brain_project_context" in names
+
+
+@pytest.mark.asyncio
+async def test_get_brain_project_context_returns_string(monkeypatch, tmp_path):
+    """Calling the tool with an unknown project_id returns a non-empty string (not an exception)."""
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    from local_voice_ai.brain.database import init_database
+    init_database()
+    result = await tools_mod._get_brain_project_context_fn("nonexistent-project-id")
+    assert isinstance(result, str)
+    assert len(result) > 0
+
+
+@pytest.mark.asyncio
+async def test_save_to_brain_uses_agent_source_type(monkeypatch, tmp_path):
+    """save_to_brain must create memories with source_type=AGENT."""
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    from local_voice_ai.brain.database import init_database
+    from local_voice_ai.brain.models import SourceType
+    init_database()
+    result = await tools_mod._save_to_brain_fn("Test title", "Test content", "semantic")
+    assert result.startswith("Memory saved:")
+    # Verify source_type stored is "agent"
+    from local_voice_ai.brain import memory as brain_memory
+    memories, _ = await brain_memory.list_memories(limit=5)
+    assert any(m.source_type == SourceType.AGENT for m in memories)
