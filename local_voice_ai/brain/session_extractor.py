@@ -3,8 +3,13 @@ and saves them to the brain. Idempotent per session_id.
 """
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
+import os
+import re
 
+from . import conversations as _conversations
 from . import memory as _brain_memory
 from . import smart_memory as _smart_memory
 from .models import MemoryCategory, MemoryCreate, MemoryStatus, MemoryUpdate, SourceType
@@ -15,14 +20,62 @@ logger = logging.getLogger("brain.session_extractor")
 _processed_sessions: set[str] = set()
 
 
-async def extract_and_save(transcript: str, session_id: str) -> int:
+def _call_genai_sync(prompt: str) -> str:
+    """Call Gemini synchronously; returns raw text or raises."""
+    import google.genai as genai  # noqa: PLC0415
+
+    api_key = os.getenv("GOOGLE_API_KEY", "")
+    client = genai.Client(api_key=api_key)
+    response = client.models.generate_content(model="gemini-2.0-flash-lite", contents=prompt)
+    return response.text.strip()
+
+
+async def generate_conversation_title_summary(transcript: str) -> tuple[str, str]:
+    """Generate a short title and 2-3 sentence summary for a session transcript.
+
+    Returns ("Conversazione", "") when GOOGLE_API_KEY is absent, transcript is
+    empty, or Gemini fails.
+    """
+    if not transcript.strip() or not os.getenv("GOOGLE_API_KEY", ""):
+        return ("Conversazione", "")
+
+    prompt = f"""Leggi questa trascrizione e restituisci SOLO JSON valido:
+{{"title": "<titolo breve max 60 caratteri>", "summary": "<riepilogo 2-3 frasi in italiano>"}}
+
+TRASCRIZIONE:
+{transcript[:2000]}"""
+
+    try:
+        raw = await asyncio.to_thread(_call_genai_sync, prompt)
+        match = re.search(r"\{.*\}", raw, re.DOTALL)
+        if not match:
+            return ("Conversazione", "")
+        data = json.loads(match.group())
+        title = str(data.get("title", "Conversazione"))[:60] or "Conversazione"
+        summary = str(data.get("summary", ""))
+        return (title, summary)
+    except Exception:
+        logger.debug("generate_conversation_title_summary failed", exc_info=True)
+        return ("Conversazione", "")
+
+
+async def extract_and_save(
+    transcript: str, session_id: str, conv_id: str | None = None
+) -> int:
     """Extract memories from a session transcript and save to brain.
 
     Returns count of memories saved. Idempotent per session_id.
+    If conv_id is provided, closes the conversation with an auto-generated title/summary.
     """
     if session_id in _processed_sessions:
         return 0
     if not transcript.strip():
+        # Still close the conversation even if there's nothing to extract
+        if conv_id:
+            try:
+                await _conversations.close_conversation(conv_id, title="Conversazione", summary="")
+            except Exception:
+                logger.warning("Failed to close conversation %s in brain", conv_id)
         return 0
 
     proposals = await _smart_memory.extract_memories_from_text(
@@ -64,4 +117,12 @@ async def extract_and_save(transcript: str, session_id: str) -> int:
             )
 
     _processed_sessions.add(session_id)
+
+    if conv_id:
+        title, summary = await generate_conversation_title_summary(transcript)
+        try:
+            await _conversations.close_conversation(conv_id, title=title, summary=summary)
+        except Exception:
+            logger.warning("Failed to close conversation %s in brain", conv_id)
+
     return count
