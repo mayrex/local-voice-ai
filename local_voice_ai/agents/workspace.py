@@ -1,33 +1,71 @@
 """Shared workspace for multi-agent runs.
 
-This module is a forward stub created for Task 4.  Task 5 will replace this
-with the full implementation.
+Provides filesystem-backed artifact storage and an in-workspace SQLite registry.
+Task 4 compatibility: the synchronous ``write``/``read`` helpers are preserved.
 """
 
 from __future__ import annotations
 
+import asyncio
+import sqlite3
+import uuid
 from pathlib import Path
 from typing import Any
+
+from local_voice_ai.brain.utils import _now_iso
+
+_ARTIFACTS_SCHEMA = """
+PRAGMA journal_mode=WAL;
+
+CREATE TABLE IF NOT EXISTS run_artifacts (
+    id          TEXT PRIMARY KEY,
+    run_id      TEXT NOT NULL,
+    task_id     TEXT,
+    agent_id    TEXT,
+    name        TEXT NOT NULL,
+    file_path   TEXT NOT NULL,
+    mime_type   TEXT,
+    created_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_wa_run ON run_artifacts(run_id);
+CREATE INDEX IF NOT EXISTS idx_wa_task ON run_artifacts(run_id, task_id);
+"""
+
+
+def _open_ws_db(db_path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(db_path), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(_ARTIFACTS_SCHEMA)
+    conn.commit()
+    return conn
 
 
 class SharedWorkspace:
     """Filesystem-backed shared workspace for a single agent run.
 
-    Agents read and write artifacts here; the orchestrator coordinates access.
+    Agents read and write artifacts here; metadata is persisted to a
+    workspace-local SQLite database (``artifacts.db`` inside *base_dir*).
 
     Parameters
     ----------
     run_id:
         Unique identifier for the run this workspace belongs to.
     base_dir:
-        Root directory under which all artifacts are stored.
+        Root directory under which all artifact files are stored.
     """
 
     def __init__(self, run_id: str, base_dir: Path | str) -> None:
         self.run_id = run_id
         self.base_dir = Path(base_dir)
         self.base_dir.mkdir(parents=True, exist_ok=True)
+        self._db_path = self.base_dir / "artifacts.db"
+        # Synchronous key-value store kept for Task 4 runtime compatibility.
         self._data: dict[str, Any] = {}
+
+    # ------------------------------------------------------------------
+    # Task-4 compatibility API (synchronous)
+    # ------------------------------------------------------------------
 
     def write(self, key: str, value: Any) -> None:
         """Store *value* under *key* in the in-memory workspace."""
@@ -36,3 +74,157 @@ class SharedWorkspace:
     def read(self, key: str, default: Any = None) -> Any:
         """Retrieve the value stored under *key*, or *default* if absent."""
         return self._data.get(key, default)
+
+    # ------------------------------------------------------------------
+    # Private helpers
+    # ------------------------------------------------------------------
+
+    def _get_conn(self) -> sqlite3.Connection:
+        return _open_ws_db(self._db_path)
+
+    def _db_insert_artifact(
+        self,
+        artifact_id: str,
+        name: str,
+        file_path: str,
+        agent_id: str,
+        task_id: str | None,
+        mime_type: str,
+    ) -> None:
+        conn = self._get_conn()
+        try:
+            conn.execute(
+                """
+                INSERT INTO run_artifacts
+                    (id, run_id, task_id, agent_id, name, file_path, mime_type, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    artifact_id,
+                    self.run_id,
+                    task_id,
+                    agent_id,
+                    name,
+                    file_path,
+                    mime_type,
+                    _now_iso(),
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def _db_get_artifact_path(self, artifact_id: str) -> str | None:
+        conn = self._get_conn()
+        try:
+            row = conn.execute(
+                "SELECT file_path FROM run_artifacts WHERE id = ?",
+                (artifact_id,),
+            ).fetchone()
+            return row["file_path"] if row else None
+        finally:
+            conn.close()
+
+    def _db_list_artifacts(self, task_id: str | None) -> list[dict]:
+        conn = self._get_conn()
+        try:
+            if task_id is None:
+                rows = conn.execute(
+                    "SELECT * FROM run_artifacts WHERE run_id = ? ORDER BY created_at",
+                    (self.run_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM run_artifacts WHERE run_id = ? AND task_id = ? ORDER BY created_at",
+                    (self.run_id, task_id),
+                ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
+
+    # ------------------------------------------------------------------
+    # Async artifact API
+    # ------------------------------------------------------------------
+
+    async def write_artifact(
+        self,
+        name: str,
+        content: bytes | str,
+        agent_id: str,
+        task_id: str | None,
+        mime_type: str,
+    ) -> str:
+        """Write *content* to a file and register it in the artifact registry.
+
+        Parameters
+        ----------
+        name:
+            Human-readable artifact name (e.g. ``"report.md"``).
+        content:
+            Raw bytes or UTF-8 text to persist.
+        agent_id:
+            ID of the agent producing this artifact.
+        task_id:
+            Optional task this artifact belongs to.
+        mime_type:
+            MIME type string (e.g. ``"text/markdown"``).
+
+        Returns
+        -------
+        str
+            The newly generated ``artifact_id`` (UUID4).
+        """
+        if isinstance(content, str):
+            content = content.encode("utf-8")
+
+        artifact_id = str(uuid.uuid4())
+        file_path = self.base_dir / artifact_id
+
+        def _write() -> None:
+            file_path.write_bytes(content)  # type: ignore[arg-type]
+            self._db_insert_artifact(
+                artifact_id=artifact_id,
+                name=name,
+                file_path=str(file_path),
+                agent_id=agent_id,
+                task_id=task_id,
+                mime_type=mime_type,
+            )
+
+        await asyncio.to_thread(_write)
+        return artifact_id
+
+    async def read_artifact(self, artifact_id: str) -> bytes:
+        """Return the raw bytes of a previously written artifact.
+
+        Raises
+        ------
+        KeyError
+            If no artifact with *artifact_id* is registered for this run.
+        FileNotFoundError
+            If the backing file is missing from the workspace directory.
+        """
+
+        def _read() -> bytes:
+            path_str = self._db_get_artifact_path(artifact_id)
+            if path_str is None:
+                raise KeyError(f"Artifact {artifact_id!r} not found in run {self.run_id!r}")
+            return Path(path_str).read_bytes()
+
+        return await asyncio.to_thread(_read)
+
+    async def list_artifacts(self, task_id: str | None = None) -> list[dict]:
+        """Return artifact metadata records for this run.
+
+        Parameters
+        ----------
+        task_id:
+            When supplied, only artifacts belonging to that task are returned.
+
+        Returns
+        -------
+        list[dict]
+            Each dict contains: id, run_id, task_id, agent_id, name,
+            file_path, mime_type, created_at.
+        """
+        return await asyncio.to_thread(self._db_list_artifacts, task_id)

@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -173,3 +175,31 @@ async def test_runtime_tool_call_round_limit(monkeypatch, tmp_path):
     # MAX_TOOL_ROUNDS calls with tools + 1 final call without tools
     assert call_count == MAX_TOOL_ROUNDS + 1
     assert result == "stopped"
+
+
+@pytest.mark.asyncio
+async def test_workspace_write_read(tmp_path):
+    from local_voice_ai.agents.workspace import SharedWorkspace
+    ws = SharedWorkspace(run_id="r1", base_dir=tmp_path)
+    art_id = await ws.write_artifact("report.md", "# Report", "researcher",
+                                     "t1", "text/markdown")
+    assert art_id
+    content = await ws.read_artifact(art_id)
+    assert b"# Report" in content
+
+
+@pytest.mark.asyncio
+async def test_message_bus_pubsub():
+    from local_voice_ai.agents.messaging import MessageBus
+    from local_voice_ai.agents.models import AgentMessage, MessageType
+    from local_voice_ai.brain.utils import _now_iso
+    bus = MessageBus(run_id="r1")
+    q = await bus.subscribe("developer")
+    msg = AgentMessage(id="m1", run_id="r1", task_id="t1",
+                       sender_id="researcher", recipient_id="developer",
+                       msg_type=MessageType.INFO_RESPONSE,
+                       content="Found 3 libraries",
+                       artifact_ids=[], timestamp=_now_iso())
+    await bus.publish(msg)
+    received = await asyncio.wait_for(q.get(), timeout=1.0)
+    assert received.content == "Found 3 libraries"
