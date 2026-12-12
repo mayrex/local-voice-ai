@@ -23,10 +23,11 @@ from livekit.agents import (
 from livekit.plugins import google
 
 from .brain import get_brain_system
+from .brain import conversations as _conversations
 from .brain import memory as _brain_memory
 from .brain import search as _brain_search
 from .brain.capabilities import get_all_capabilities
-from .brain.models import MemoryCategory, MemoryCreate, MemoryUpdate
+from .brain.models import ConversationCreate, MemoryCategory, MemoryCreate, MessageCreate, MemoryUpdate
 from .browser import controller as _browser_ctrl
 from .browser import google_maps as _gmaps
 from .browser import youtube as _youtube
@@ -1591,6 +1592,26 @@ _idle_processes = os.getenv("AGENT_IDLE_PROCESSES")
 server = AgentServer(**({"num_idle_processes": int(_idle_processes)} if _idle_processes else {}))
 
 
+async def _create_session_conversation(session_id: str) -> str | None:
+    """Create a conversation record in the brain. Returns conv_id or None on error."""
+    try:
+        conv = await _conversations.create_conversation(
+            ConversationCreate(session_id=session_id)
+        )
+        return conv.id
+    except Exception:
+        logger.warning("Failed to create brain conversation record")
+        return None
+
+
+async def _save_brain_message(conv_id: str, role: str, content: str) -> None:
+    """Append a message to the brain conversation. Fire-and-forget safe."""
+    try:
+        await _conversations.add_message(conv_id, MessageCreate(role=role, content=content))
+    except Exception:
+        logger.debug("Failed to save message to brain conversation %s", conv_id)
+
+
 @server.rtc_session()
 async def my_agent(ctx: JobContext) -> None:
     ctx.log_context_fields = {"room": ctx.room.name}
@@ -1644,17 +1665,23 @@ async def my_agent(ctx: JobContext) -> None:
         # video_input is handled manually below via _DesktopCaptureVideoInput
     )
 
+    conv_id: str | None = await _create_session_conversation(session_id)
+
     @session.on("user_speech_committed")
     def _on_user_speech(ev):
         text = getattr(ev, "transcript", "") or getattr(ev, "text", "")
         if text:
             assistant._append_turn("user", text)
+            if conv_id:
+                asyncio.create_task(_save_brain_message(conv_id, "user", text))
 
     @session.on("agent_speech_committed")
     def _on_agent_speech(ev):
         text = getattr(ev, "transcript", "") or getattr(ev, "text", "")
         if text:
             assistant._append_turn("assistant", text)
+            if conv_id:
+                asyncio.create_task(_save_brain_message(conv_id, "assistant", text))
 
     @ctx.room.on("disconnected")
     def _on_disconnect(*_):
@@ -1662,12 +1689,12 @@ async def my_agent(ctx: JobContext) -> None:
             f"{t['role'].upper()}: {t['content']}"
             for t in assistant._transcript_buffer
         )
-        asyncio.create_task(_run_extraction(transcript, session_id))
+        asyncio.create_task(_run_extraction(transcript, session_id, conv_id))
 
-    async def _run_extraction(transcript: str, sid: str) -> None:
+    async def _run_extraction(transcript: str, sid: str, conv_id: str | None = None) -> None:
         from .brain.session_extractor import extract_and_save
         try:
-            n = await extract_and_save(transcript, sid)
+            n = await extract_and_save(transcript, sid, conv_id=conv_id)
             logger.info("Extracted %d memories from session %s", n, sid)
         except Exception:
             logger.exception("Post-session extraction failed")
