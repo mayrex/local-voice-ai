@@ -398,6 +398,13 @@ async def _serve(cfg: Config) -> int:
     except Exception as _exc:  # noqa: BLE001
         logger.warning("agent recovery failed (non-fatal): %s", _exc)
 
+    if cfg.web_host != "127.0.0.1" and cfg.livekit_api_secret == "secret":
+        raise SystemExit(
+            "ERROR: LIVEKIT_API_SECRET is still the default 'secret' but "
+            f"WEB_HOST={cfg.web_host!r} exposes the server on the network. "
+            "Set LIVEKIT_API_SECRET to a strong random value in .env.local before exposing on LAN."
+        )
+
     specs = _build_specs(cfg)
     supervisor = Supervisor(specs, sequential_startup=cfg.sequential_startup)
 

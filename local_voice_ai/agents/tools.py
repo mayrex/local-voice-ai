@@ -194,14 +194,6 @@ async def _get_brain_project_context_fn(project_id: str) -> str:
     return result or "No context found for this project."
 
 
-async def _read_file(path: str) -> str:  # noqa: RUF029
-    return f"[read_file: placeholder - path={path!r}]"
-
-
-async def _write_file(path: str, content: str) -> str:  # noqa: RUF029
-    return f"[write_file: placeholder - path={path!r}, content_len={len(content)}]"
-
-
 # ---------------------------------------------------------------------------
 # Initial tool registrations
 # ---------------------------------------------------------------------------
@@ -284,31 +276,3 @@ _registry.register_tool(
     allowed_agents=["researcher", "analyst", "developer", "reviewer", "document_specialist", "monitor"],
 )
 
-_registry.register_tool(
-    name="read_file",
-    fn=_read_file,
-    description="Read the contents of a file from the workspace.",
-    schema={
-        "type": "object",
-        "properties": {
-            "path": {"type": "string", "description": "Absolute or workspace-relative file path"},
-        },
-        "required": ["path"],
-    },
-    allowed_agents=["developer", "reviewer", "analyst", "document_specialist"],
-)
-
-_registry.register_tool(
-    name="write_file",
-    fn=_write_file,
-    description="Write content to a file in the workspace.",
-    schema={
-        "type": "object",
-        "properties": {
-            "path": {"type": "string", "description": "File path to write"},
-            "content": {"type": "string", "description": "Content to write"},
-        },
-        "required": ["path", "content"],
-    },
-    allowed_agents=["developer"],
-)

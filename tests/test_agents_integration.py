@@ -166,6 +166,16 @@ async def test_C_agent_communication_message_bus(tmp_path, monkeypatch):
     init_database()
     init_agents_schema()
 
+    # FK constraints are now enforced — create the parent run first
+    from local_voice_ai.agents.database import get_connection
+    conn = get_connection()
+    conn.execute(
+        "INSERT OR IGNORE INTO agent_runs (id, title, status, created_at) VALUES (?,?,?,?)",
+        ("run-c1", "test run C", "RUNNING", _now_iso()),
+    )
+    conn.commit()
+    conn.close()
+
     bus = MessageBus(run_id="run-c1")
 
     # Subscribe analyst to receive messages
@@ -336,14 +346,12 @@ async def test_F_voice_delegate_task_returns_run_id(tmp_path, monkeypatch):
 
     # delegate_task does `from local_voice_ai.agents.orchestrator import get_manager`
     # inside the method body, so patch the function in the orchestrator module.
+    mock_manager._launch_run = MagicMock(return_value=MagicMock())
     with patch("local_voice_ai.agents.orchestrator.get_manager", return_value=mock_manager):
-        with patch("asyncio.create_task") as mock_ct:
-            # The @function_tool decorator wraps the method; call it directly
-            # via the underlying coroutine by calling through the class method
-            context = MagicMock()
-            result = await assistant.delegate_task(
-                context, description="Analyze the quarterly report"
-            )
+        context = MagicMock()
+        result = await assistant.delegate_task(
+            context, description="Analyze the quarterly report"
+        )
 
     # Result must be a string
     assert isinstance(result, str)
@@ -351,8 +359,8 @@ async def test_F_voice_delegate_task_returns_run_id(tmp_path, monkeypatch):
     assert known_run_id in result
     # Must be Italian (contains common Italian words from the template)
     assert "avviato" in result or "run_id" in result
-    # asyncio.create_task must have been called (background execution)
-    mock_ct.assert_called_once()
+    # _launch_run must have been called (tracked background execution)
+    mock_manager._launch_run.assert_called_once_with(known_run_id)
     # start_run must have been called with the description
     mock_manager.start_run.assert_awaited_once()
 

@@ -64,7 +64,7 @@ class SharedWorkspace:
         conn = get_connection()
         # Disable FK checks so tests that don't create a matching agent_runs
         # row still work without errors.
-        conn.execute("PRAGMA foreign_keys=OFF")
+    
         try:
             conn.execute(
                 """
@@ -89,7 +89,7 @@ class SharedWorkspace:
 
     def _db_get_artifact_path(self, artifact_id: str) -> str | None:
         conn = get_connection()
-        conn.execute("PRAGMA foreign_keys=OFF")
+    
         try:
             row = conn.execute(
                 "SELECT file_path FROM run_artifacts WHERE id = ?",
@@ -101,7 +101,7 @@ class SharedWorkspace:
 
     def _db_list_artifacts(self, task_id: str | None) -> list[RunArtifact]:
         conn = get_connection()
-        conn.execute("PRAGMA foreign_keys=OFF")
+    
         try:
             if task_id is None:
                 rows = conn.execute(

@@ -98,8 +98,8 @@ class TestConnectionDetails:
     def test_token_has_expiry(self, client: TestClient) -> None:
         r = client.post("/api/connection-details", json={})
         payload = _decode_jwt_payload(r.json()["participantToken"])
-        # 15-minute TTL → exp - nbf should be 900s.
-        assert payload["exp"] - payload["nbf"] == 900
+        # 2-hour TTL (extended to avoid expiry before delayed page loads) → exp - nbf should be 7200s.
+        assert payload["exp"] - payload["nbf"] == 7200
 
     def test_agent_dispatch_included_when_requested(self, client: TestClient) -> None:
         r = client.post(

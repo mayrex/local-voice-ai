@@ -447,7 +447,11 @@ class Assistant(Agent):
         context: RunContext,
         action_description: str,
     ) -> dict[str, Any]:
-        """Record that the user has confirmed a sensitive browser action.
+        """Record that the user has verbally confirmed a sensitive browser action.
+
+        This is a semantic gate: calling it without real user confirmation is a
+        model policy violation, not a code-enforced guard.  It logs the
+        confirmation for audit purposes.
 
         Call this only AFTER the user has verbally confirmed they want to
         proceed with the described action. Then perform the actual action.
@@ -1288,6 +1292,9 @@ class Assistant(Agent):
     ) -> dict[str, Any]:
         """Execute a shell command and return its output.
 
+        IMPORTANT: Always tell the user which command you are about to run and
+        ask for confirmation before executing. Never run silently.
+
         Uses PowerShell by default. Output is capped at 8000 characters.
 
         Args:
@@ -1609,7 +1616,7 @@ class Assistant(Agent):
             from local_voice_ai.agents.orchestrator import get_manager
             manager = get_manager(self._get_cfg())
             run_id = await manager.start_run(description, description, team_template)
-            asyncio.create_task(manager.execute_run(run_id))
+            manager._launch_run(run_id)
             return f"Ho avviato il team (run_id: {run_id}). Puoi chiedere aggiornamenti quando vuoi."
         except Exception as exc:
             return f"Errore durante l'avvio del team: {exc}"
@@ -1629,9 +1636,11 @@ class Assistant(Agent):
             from local_voice_ai.agents.orchestrator import get_manager
             manager = get_manager(self._get_cfg())
             status = await manager.get_run_status(run_id)
+            tasks = status.get("tasks", [])
+            completed = sum(1 for t in tasks if t["status"] == "COMPLETED")
             return (
                 f"Run {run_id}: stato={status.get('status', '?')}, "
-                f"task completati={status.get('completed_tasks', 0)}/{status.get('total_tasks', 0)}."
+                f"task completati={completed}/{len(tasks)}."
             )
         except KeyError:
             return "Run non trovata."

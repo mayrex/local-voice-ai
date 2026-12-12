@@ -178,7 +178,18 @@ async def test_runtime_tool_call_round_limit(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_workspace_write_read(tmp_path):
+async def test_workspace_write_read(tmp_path, monkeypatch):
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    from local_voice_ai.agents.database import get_connection, init_agents_schema
+    from local_voice_ai.brain.utils import _now_iso
+    init_agents_schema()
+    conn = get_connection()
+    conn.execute(
+        "INSERT OR IGNORE INTO agent_runs (id, title, status, created_at) VALUES (?,?,?,?)",
+        ("r1", "test run", "RUNNING", _now_iso()),
+    )
+    conn.commit()
+    conn.close()
     from local_voice_ai.agents.workspace import SharedWorkspace
     ws = SharedWorkspace(run_id="r1", base_dir=tmp_path)
     art_id = await ws.write_artifact("report.md", "# Report", "researcher",

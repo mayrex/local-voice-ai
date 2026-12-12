@@ -24,7 +24,6 @@ from .brain import projects as _projects
 from .brain import search as _search
 from .brain import smart_memory as _smart
 from .brain.capabilities import get_all_capabilities
-from .brain.database import get_db_path
 from .brain.embeddings import embeddings_available
 from .brain.exceptions import (
     ConversationNotFoundError,
@@ -94,7 +93,6 @@ async def get_stats() -> JSONResponse:
     return JSONResponse({
         **counts,
         "embeddings_enabled": embeddings_available(),
-        "db_path": get_db_path(),
     })
 
 

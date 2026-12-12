@@ -112,7 +112,7 @@ def get_ready_tasks(tasks: list[TaskSpec], completed_ids: set[str]) -> list[Task
 
 def _insert_run_sync(run_id: str, title: str, description: str, team_template: str | None) -> None:
     conn = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         conn.execute(
             """
@@ -128,7 +128,7 @@ def _insert_run_sync(run_id: str, title: str, description: str, team_template: s
 
 def _insert_tasks_sync(tasks: list[TaskSpec]) -> None:
     conn = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         for t in tasks:
             conn.execute(
@@ -164,7 +164,7 @@ def _insert_tasks_sync(tasks: list[TaskSpec]) -> None:
 
 def _load_tasks_sync(run_id: str) -> list[TaskSpec]:
     conn = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         rows = conn.execute(
             "SELECT * FROM run_tasks WHERE run_id = ? ORDER BY priority DESC, created_at",
@@ -209,7 +209,7 @@ def _update_task_status_sync(
     task_id: str, status: TaskStatus, output: str | None = None, error: str | None = None
 ) -> None:
     conn = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         completed_at = _now_iso() if status in (TaskStatus.COMPLETED, TaskStatus.FAILED) else None
         conn.execute(
@@ -229,7 +229,7 @@ def _update_run_status_sync(
     run_id: str, status: TaskStatus, final_output: str | None = None
 ) -> None:
     conn = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         completed_at = _now_iso() if status in (TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED) else None
         conn.execute(
@@ -248,7 +248,7 @@ def _update_run_status_sync(
 def _get_run_description_sync(run_id: str) -> str:
     """Return the description (or title fallback) for a run from brain.db."""
     conn = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         row = conn.execute(
             "SELECT title, description FROM agent_runs WHERE id = ?", (run_id,)
@@ -266,7 +266,7 @@ def _recover_runs_sync() -> list[str]:
     Returns the list of run_ids that need to be re-queued.
     """
     conn = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         rows = conn.execute(
             """
@@ -291,10 +291,10 @@ def _recover_runs_sync() -> list[str]:
 
 def _get_run_status_sync(run_id: str) -> dict[str, Any]:
     conn = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         run_row = conn.execute(
-            "SELECT id, status FROM agent_runs WHERE id = ?", (run_id,)
+            "SELECT id, status, final_output FROM agent_runs WHERE id = ?", (run_id,)
         ).fetchone()
         task_rows = conn.execute(
             "SELECT id, title, status, agent_id FROM run_tasks WHERE run_id = ? ORDER BY created_at",
@@ -307,6 +307,7 @@ def _get_run_status_sync(run_id: str) -> dict[str, Any]:
     return {
         "run_id": run_id,
         "status": run_status,
+        "final_output": run_row["final_output"] if run_row else None,
         "tasks": [
             {
                 "id": r["id"],
@@ -477,8 +478,12 @@ class JarvisManager:
                     agent_def = registry.get("researcher")
 
                 runtime = AgentRuntime(agent_def=agent_def, cfg=self._cfg)
+                _TASK_TIMEOUT_S = 600  # 10 min hard cap; shortcut: make configurable if tasks regularly exceed this
                 try:
-                    result = await runtime.execute(task, context={}, workspace=workspace)
+                    result = await asyncio.wait_for(
+                        runtime.execute(task, context={}, workspace=workspace),
+                        timeout=_TASK_TIMEOUT_S,
+                    )
                 except Exception as exc:
                     logger.error("Task %s failed: %s", task.id, exc)
                     results[task.id] = f"ERROR: {exc}"

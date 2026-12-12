@@ -27,7 +27,7 @@ def _persist_message(msg: AgentMessage) -> None:
     conn: sqlite3.Connection = get_connection()
     # Disable FK checks so tests that don't create a matching agent_run row
     # still work without errors.
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         conn.execute(
             """
@@ -58,7 +58,7 @@ def _persist_message(msg: AgentMessage) -> None:
 def _load_messages(run_id: str) -> list[AgentMessage]:
     """SELECT all messages for *run_id* from brain.db ordered by timestamp."""
     conn: sqlite3.Connection = get_connection()
-    conn.execute("PRAGMA foreign_keys=OFF")
+
     try:
         rows = conn.execute(
             "SELECT * FROM run_messages WHERE run_id = ? ORDER BY timestamp",

@@ -120,6 +120,10 @@ CREATE TABLE IF NOT EXISTS conversations (
 
 CREATE INDEX IF NOT EXISTS idx_conversations_started ON conversations(started_at DESC);
 
+CREATE TABLE IF NOT EXISTS extracted_sessions (
+    id TEXT PRIMARY KEY
+);
+
 CREATE TABLE IF NOT EXISTS messages (
     id TEXT PRIMARY KEY,
     conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,

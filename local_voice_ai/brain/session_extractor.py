@@ -8,16 +8,41 @@ import json
 import logging
 import os
 import re
+import sqlite3
 
 from . import conversations as _conversations
 from . import memory as _brain_memory
 from . import smart_memory as _smart_memory
+from .database import get_db_path
 from .models import MemoryCategory, MemoryCreate, MemoryStatus, MemoryUpdate, SourceType
 
 logger = logging.getLogger("brain.session_extractor")
 
-# Guard: each session_id is processed at most once per process lifetime
-_processed_sessions: set[str] = set()
+
+def _is_session_extracted(session_id: str) -> bool:
+    conn = sqlite3.connect(get_db_path())
+    try:
+        row = conn.execute(
+            "SELECT id FROM extracted_sessions WHERE id = ?", (session_id,)
+        ).fetchone()
+        return row is not None
+    except sqlite3.OperationalError:
+        return False  # table not yet created; safe to re-run
+    finally:
+        conn.close()
+
+
+def _mark_session_extracted(session_id: str) -> None:
+    conn = sqlite3.connect(get_db_path())
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO extracted_sessions (id) VALUES (?)", (session_id,)
+        )
+        conn.commit()
+    except sqlite3.OperationalError:
+        logger.debug("extracted_sessions table missing; idempotency guard skipped")
+    finally:
+        conn.close()
 
 
 def _call_genai_sync(prompt: str) -> str:
@@ -67,7 +92,7 @@ async def extract_and_save(
     Returns count of memories saved. Idempotent per session_id.
     If conv_id is provided, closes the conversation with an auto-generated title/summary.
     """
-    if session_id in _processed_sessions:
+    if await asyncio.to_thread(_is_session_extracted, session_id):
         return 0
     if not transcript.strip():
         # Still close the conversation even if there's nothing to extract
@@ -116,7 +141,7 @@ async def extract_and_save(
                 "Failed to save extracted memory proposal: %s", proposal.get("title")
             )
 
-    _processed_sessions.add(session_id)
+    await asyncio.to_thread(_mark_session_extracted, session_id)
 
     if conv_id:
         title, summary = await generate_conversation_title_summary(transcript)

@@ -301,8 +301,13 @@ async def api_upload_photo(
     entry = get_entry(entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Entry not found")
+    if not (file.content_type or "").startswith("image/"):
+        raise HTTPException(status_code=400, detail="Only image files are accepted")
 
-    data = await file.read()
+    _MAX_PHOTO_BYTES = 20 * 1024 * 1024  # 20 MB
+    data = await file.read(_MAX_PHOTO_BYTES + 1)
+    if len(data) > _MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=413, detail="Image too large (max 20 MB)")
     try:
         from PIL import Image  # type: ignore
 

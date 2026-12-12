@@ -295,7 +295,6 @@ class BrainStats(BaseModel):
     activity_count: int = 0
     total_chunks: int = 0
     embeddings_enabled: bool = False
-    db_path: str = ""
     pending_review_count: int = 0
 
 
