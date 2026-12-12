@@ -144,3 +144,18 @@ async def test_api_agents_list_returns_builtin_agents(tmp_path, monkeypatch):
     agents = resp.json()
     ids = [a["id"] for a in agents]
     assert "researcher" in ids
+
+
+def test_agent_has_delegate_task_tool():
+    from local_voice_ai.agent import Assistant
+    assert hasattr(Assistant, "delegate_task")
+    assert hasattr(Assistant, "list_calendar_events")
+    assert hasattr(Assistant, "create_calendar_event")
+    assert hasattr(Assistant, "update_calendar_event")
+
+
+def test_delegate_task_returns_string():
+    import inspect
+    from local_voice_ai.agent import Assistant
+    sig = inspect.signature(Assistant.delegate_task)
+    assert sig.return_annotation is str
