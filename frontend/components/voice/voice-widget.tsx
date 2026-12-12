@@ -16,7 +16,7 @@ type AgentState =
 const DOT_COLOR: Partial<Record<AgentState, string>> = {
   listening: '#7c6af7',
   thinking: '#f59e0b',
-  speaking: '#06b6d4',
+  speaking: '#8b5cf6',
 };
 
 function ConnectedState() {

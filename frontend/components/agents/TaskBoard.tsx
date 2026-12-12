@@ -19,7 +19,7 @@ function statusColor(status: Run['status']): string {
     case 'PENDING':
       return 'text-yellow-500';
     case 'RUNNING':
-      return 'text-cyan-400 animate-pulse';
+      return 'text-violet-400 animate-pulse';
     case 'REVIEW':
       return 'text-blue-400';
     case 'COMPLETED':
@@ -36,7 +36,7 @@ function columnBorderColor(status: Run['status']): string {
     case 'PENDING':
       return 'border-yellow-500/30';
     case 'RUNNING':
-      return 'border-cyan-400/30';
+      return 'border-violet-400/30';
     case 'REVIEW':
       return 'border-blue-400/30';
     case 'COMPLETED':

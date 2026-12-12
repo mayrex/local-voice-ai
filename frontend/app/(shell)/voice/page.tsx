@@ -41,9 +41,13 @@ function VoiceInner() {
     <SessionProvider session={session}>
       <VoiceSetup />
       <div
-        className="flex items-center justify-center"
+        className="flex flex-col items-center justify-center gap-6"
         style={{ height: 'calc(100vh - var(--topbar-height))' }}
       >
+        <div className="text-center">
+          <h1 className="text-4xl font-bold text-violet-300">Ciao, Annalisa.</h1>
+          <p className="mt-2 text-lg text-slate-400">Jarvis è qui per te.</p>
+        </div>
         <ViewController appConfig={appConfig} />
       </div>
       <StartAudio label="Start Audio" />

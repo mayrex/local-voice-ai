@@ -25,7 +25,7 @@ function statusColor(status: string): string {
     case 'IDLE':
       return 'text-gray-500';
     case 'WORKING':
-      return 'text-cyan-400';
+      return 'text-violet-400';
     case 'COMPLETED':
       return 'text-green-500';
     case 'ERROR':

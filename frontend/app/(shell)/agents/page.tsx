@@ -132,7 +132,7 @@ export default function AgentsPage() {
                         onClick={() => setSelectedRun(run.id)}
                         className="flex w-full items-start gap-2 rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-3 text-left transition-colors hover:border-[var(--brain-accent)]"
                       >
-                        <span className="mt-0.5 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-cyan-400" />
+                        <span className="mt-0.5 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-violet-400" />
                         <div>
                           <p className="text-sm font-medium text-[var(--color-foreground)]">
                             {run.title}

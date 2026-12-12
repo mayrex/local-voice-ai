@@ -19,7 +19,7 @@ function statusColor(status: Agent['status']): string {
     case 'IDLE':
       return 'text-gray-500';
     case 'WORKING':
-      return 'text-cyan-400 animate-pulse';
+      return 'text-violet-400 animate-pulse';
     case 'COMPLETED':
       return 'text-green-500';
     case 'ERROR':

@@ -30,7 +30,7 @@ const NODE_COLORS: Record<string, string> = {
   person: '#10e09a',
   project: '#f59e0b',
   document: '#ec4899',
-  conversation: '#06b6d4',
+  conversation: '#8b5cf6',
   decision: '#ef4444',
   procedure: '#84cc16',
   application: '#f97316',

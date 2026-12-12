@@ -16,7 +16,7 @@ function statusColor(status: string): string {
     case 'PENDING':
       return 'text-yellow-500';
     case 'RUNNING':
-      return 'text-cyan-400 animate-pulse';
+      return 'text-violet-400 animate-pulse';
     case 'REVIEW':
       return 'text-blue-400';
     case 'COMPLETED':
@@ -134,7 +134,9 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
                       className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] p-2"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-medium text-cyan-400">{step.agent}</span>
+                        <span className="text-[10px] font-medium text-violet-400">
+                          {step.agent}
+                        </span>
                         <span className="text-[10px] text-[var(--color-muted-foreground)]">
                           {new Date(step.timestamp).toLocaleTimeString('it-IT')}
                         </span>
