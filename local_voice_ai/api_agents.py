@@ -251,7 +251,9 @@ async def create_run(request: Request) -> JSONResponse:
         raise HTTPException(status_code=400, detail="Invalid JSON body") from exc
 
     title = body.get("title", "Untitled Run")
-    description = body.get("description", "")
+    # user_request is the explicit instruction for the planner; fall back to description
+    user_request = body.get("user_request", "")
+    description = user_request or body.get("description", "")
     team_template = body.get("team_template")
 
     # We need a Config to build the manager — read it from app state if available,
@@ -331,11 +333,13 @@ async def list_run_artifacts(run_id: str) -> JSONResponse:
 
 
 # ---------------------------------------------------------------------------
-# WebSocket endpoint
+# WebSocket endpoint (separate router — no prefix so it mounts at /ws/agents)
 # ---------------------------------------------------------------------------
 
+ws_router = APIRouter()
 
-@agents_router.websocket("/ws/agents")
+
+@ws_router.websocket("/ws/agents")
 async def ws_agents(websocket: WebSocket) -> None:
     """WebSocket endpoint for real-time agent run/task status events."""
     await websocket.accept()
