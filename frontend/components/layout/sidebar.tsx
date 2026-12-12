@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   BookOpen,
   Brain,
+  CalendarBlank,
   ChatCircle,
   FolderOpen,
   Gear,
@@ -13,6 +14,7 @@ import {
   Lightning,
   Microphone,
   Pulse,
+  Rocket,
 } from '@phosphor-icons/react';
 
 function usePendingCount(): number {
@@ -46,6 +48,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/projects', label: 'Progetti', icon: FolderOpen },
   { href: '/skills', label: 'Capacità', icon: Lightning },
   { href: '/activity', label: 'Attività', icon: Pulse },
+  { href: '/agents', label: 'Agenti', icon: Rocket },
+  { href: '/calendar', label: 'Calendario', icon: CalendarBlank },
   { href: '/settings', label: 'Impostazioni', icon: Gear },
 ];
 
