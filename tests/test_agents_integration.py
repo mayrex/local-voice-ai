@@ -368,10 +368,8 @@ async def test_F_voice_delegate_task_returns_run_id(tmp_path, monkeypatch):
 )
 def test_G_frontend_build_exits_zero():
     """pnpm --dir frontend build must exit 0 (no type/lint errors)."""
-    worktree = (
-        "C:/Users/Negrero/Documents/LiveKit - Jarvis/local-voice-ai"
-        "/.claude/worktrees/feat/multi-agent-ecosystem"
-    )
+    import pathlib
+    worktree = str(pathlib.Path(__file__).resolve().parents[1])
     # On Windows pnpm is a .cmd script; shell=True ensures it is found.
     # encoding="utf-8" + errors="replace" avoids cp1252 decode failures on
     # Windows when pnpm output contains non-ASCII bytes.

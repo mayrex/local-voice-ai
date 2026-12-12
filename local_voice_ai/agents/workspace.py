@@ -15,9 +15,6 @@ from typing import Any
 from local_voice_ai.brain.database import get_connection
 from local_voice_ai.brain.utils import _now_iso
 from local_voice_ai.agents.models import RunArtifact
-from local_voice_ai.agents.database import init_agents_schema
-
-
 class SharedWorkspace:
     """Filesystem-backed shared workspace for a single agent run.
 
@@ -36,8 +33,6 @@ class SharedWorkspace:
         self.run_id = run_id
         self.base_dir = Path(base_dir)
         self.base_dir.mkdir(parents=True, exist_ok=True)
-        # Ensure agent tables exist in brain.db (idempotent).
-        init_agents_schema()
         # Synchronous key-value store kept for Task 4 runtime compatibility.
         self._data: dict[str, Any] = {}
 

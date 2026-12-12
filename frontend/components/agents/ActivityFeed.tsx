@@ -25,7 +25,8 @@ export function ActivityFeed() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const wsUrl = `ws://${window.location.host}/ws/agents`;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws/agents`;
     let ws: WebSocket;
     let closed = false;
 

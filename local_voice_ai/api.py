@@ -228,7 +228,7 @@ def build_app(
         CORSMiddleware,
         allow_origins=list(cfg.client_origins),
         allow_origin_regex=_LOCAL_CLIENT_ORIGIN,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-Sandbox-Id"],
     )
 

@@ -345,6 +345,7 @@ class JarvisManager:
 
     def __init__(self, cfg: "Config") -> None:
         self._cfg = cfg
+        self._active_runs: dict[str, asyncio.Task[str]] = {}
 
     # ------------------------------------------------------------------
     # Public API
@@ -360,6 +361,12 @@ class JarvisManager:
         run_id = str(uuid.uuid4())
         await asyncio.to_thread(_insert_run_sync, run_id, title, description, team_template)
         return run_id
+
+    def _launch_run(self, run_id: str) -> asyncio.Task[str]:
+        """Create a background task for *run_id* and register it in ``_active_runs``."""
+        task: asyncio.Task[str] = asyncio.create_task(self.execute_run(run_id))
+        self._active_runs[run_id] = task
+        return task
 
     async def plan(self, run_id: str, user_request: str) -> list[TaskSpec]:
         """Use AI to decompose *user_request* into :class:`TaskSpec` objects.
@@ -573,7 +580,7 @@ class JarvisManager:
         run_ids = await asyncio.to_thread(_recover_runs_sync)
         for run_id in run_ids:
             logger.info("recovering interrupted run %s", run_id)
-            asyncio.create_task(self.execute_run(run_id))
+            self._launch_run(run_id)
         return len(run_ids)
 
     async def get_run_status(self, run_id: str) -> dict[str, Any]:
@@ -581,7 +588,9 @@ class JarvisManager:
         return await asyncio.to_thread(_get_run_status_sync, run_id)
 
     async def cancel_run(self, run_id: str) -> None:
-        """Mark a run as CANCELLED in the database."""
+        """Cancel the in-flight asyncio task (if any) and mark a run as CANCELLED in the database."""
+        if run_id in self._active_runs:
+            self._active_runs.pop(run_id).cancel()
         await asyncio.to_thread(_update_run_status_sync, run_id, TaskStatus.CANCELLED)
 
     # ------------------------------------------------------------------

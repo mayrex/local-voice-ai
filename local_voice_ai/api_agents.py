@@ -273,7 +273,7 @@ async def create_run(request: Request) -> JSONResponse:
     run_id = await manager.start_run(title, description, team_template)
 
     # Non-blocking background execution
-    asyncio.create_task(manager.execute_run(run_id))
+    manager._launch_run(run_id)
 
     await broadcast({"event": "run_started", "run_id": run_id, "title": title})
     return JSONResponse({"run_id": run_id}, status_code=201)
