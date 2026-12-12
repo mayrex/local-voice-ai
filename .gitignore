@@ -14,3 +14,4 @@ inference/llama/models/
 
 # Packaging metadata from editable installs (pip install -e / uv sync)
 *.egg-info/
+.claude/worktrees/
