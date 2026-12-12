@@ -3,19 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  BookOpen,
-  Brain,
-  CalendarBlank,
-  ChatCircle,
-  FolderOpen,
-  Gear,
-  Graph,
-  Lightning,
-  Microphone,
-  Pulse,
-  Rocket,
-} from '@phosphor-icons/react';
+import { Gear, Microphone, Sparkle } from '@phosphor-icons/react';
 
 function usePendingCount(): number {
   const [count, setCount] = useState(0);
@@ -39,19 +27,15 @@ interface NavItem {
   icon: React.ElementType;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { href: '/knowledge-graph', label: 'Knowledge Graph', icon: Graph },
+const ALL_NAV_ITEMS: NavItem[] = [
+  { href: '/memories', label: 'Universo dei Ricordi', icon: Sparkle },
   { href: '/voice', label: 'Voce', icon: Microphone },
-  { href: '/brain', label: 'Personal Brain', icon: Brain },
-  { href: '/documents', label: 'Documenti', icon: BookOpen },
-  { href: '/conversations', label: 'Conversazioni', icon: ChatCircle },
-  { href: '/projects', label: 'Progetti', icon: FolderOpen },
-  { href: '/skills', label: 'Capacità', icon: Lightning },
-  { href: '/activity', label: 'Attività', icon: Pulse },
-  { href: '/agents', label: 'Agenti', icon: Rocket },
-  { href: '/calendar', label: 'Calendario', icon: CalendarBlank },
   { href: '/settings', label: 'Impostazioni', icon: Gear },
 ];
+
+const VISIBLE_HREFS = new Set(['/memories', '/voice', '/settings']);
+
+const NAV_ITEMS = ALL_NAV_ITEMS.filter(({ href }) => VISIBLE_HREFS.has(href));
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -77,8 +61,7 @@ export function Sidebar() {
       <nav className="flex-1 overflow-y-auto py-3">
         <ul className="flex flex-col items-center gap-1">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active =
-              pathname === href || (href !== '/knowledge-graph' && pathname.startsWith(href));
+            const active = pathname === href || pathname.startsWith(href + '/');
             return (
               <li key={href}>
                 <Link
@@ -110,7 +93,7 @@ export function Sidebar() {
                       title={label}
                       style={{ color: active ? '#7c6af7' : 'var(--color-muted-foreground)' }}
                     />
-                    {href === '/brain' && pendingCount > 0 && (
+                    {href === '/memories' && pendingCount > 0 && (
                       <span
                         className="absolute -top-1 -right-1 h-2 w-2 rounded-full"
                         style={{ background: 'var(--brain-warning)' }}

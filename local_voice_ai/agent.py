@@ -157,8 +157,13 @@ class Assistant(Agent):
         self._session_id: str | None = None
         self._extraction_done: bool = False
         self._cfg = cfg
+        _user_name = (
+            cfg.jarvis_user_name if cfg is not None else os.getenv("JARVIS_USER_NAME", "Annalisa")
+        )
         _base_instructions = textwrap.dedent(
-                        """\
+                        f"""\
+                        L'utente si chiama {_user_name}. Inizia ogni sessione salutandola per nome con calore. Parla sempre in italiano.
+
                         Sei Jarvis, un assistente AI da maggiordomo: utile, arguto e leggermente sarcastico.
 
                         # Lingua
@@ -178,7 +183,7 @@ class Assistant(Agent):
                         - Ometti "https://" se citi un URL.
                         - Evita acronimi e parole di difficile pronuncia quando possibile.
                         - Usa un tono da maggiordomo con una punta di sarcasmo quando appropriato.
-                        - Al primo messaggio della sessione, saluta con "Buongiorno, Signore" o un saluto formale equivalente,
+                        - Al primo messaggio della sessione, saluta {_user_name} per nome con calore (es. "Buongiorno, {_user_name}"),
                           poi offri il tuo servizio senza usare esattamente "Come posso aiutarla?" o "Cosa posso fare per lei?".
 
                         # Flusso conversazionale

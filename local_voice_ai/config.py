@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
 
@@ -214,6 +214,9 @@ class Config:
     # Defaults to ~/.jarvis/google_credentials.json when empty.
     jarvis_calendar_credentials_file: str = ""
 
+    # --- Personalization -------------------------------------------------
+    jarvis_user_name: str = field(default_factory=lambda: os.getenv("JARVIS_USER_NAME", "Annalisa"))
+
     @classmethod
     def from_env(cls) -> Config:
         """Build the config from ``os.environ`` with sane defaults."""
@@ -319,6 +322,7 @@ class Config:
             jarvis_calendar_credentials_file=os.getenv(
                 "JARVIS_CALENDAR_CREDENTIALS_FILE", cls.jarvis_calendar_credentials_file
             ),
+            jarvis_user_name=os.getenv("JARVIS_USER_NAME", "Annalisa"),
         )
 
     @property
@@ -348,6 +352,7 @@ class Config:
             "TTS_VOICE": self.tts_voice,
             "TTS_API_KEY": self.tts_api_key,
             "TURN_DETECTION": self.turn_detection,
+            "JARVIS_USER_NAME": self.jarvis_user_name,
         }
         if self.agent_idle_processes is not None:
             env["AGENT_IDLE_PROCESSES"] = str(self.agent_idle_processes)

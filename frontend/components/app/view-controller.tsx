@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSessionContext } from '@livekit/components-react';
 import type { AppConfig } from '@/app-config';
@@ -35,6 +36,14 @@ interface ViewControllerProps {
 export function ViewController({ appConfig }: ViewControllerProps) {
   const { isConnected, start } = useSessionContext();
   const stackStatus = useStackStatus();
+  const autoStarted = useRef(false);
+
+  useEffect(() => {
+    if (!autoStarted.current && stackStatus.ready && !isConnected) {
+      autoStarted.current = true;
+      start();
+    }
+  }, [stackStatus.ready, isConnected, start]);
 
   return (
     <AnimatePresence mode="wait">
