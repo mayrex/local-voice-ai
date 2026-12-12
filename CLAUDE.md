@@ -43,9 +43,10 @@ python3 run.py start --profile auto --yes   # non-interactive
 
 ### Tests
 ```bash
-.venv/bin/python -m pytest -q           # all tests
-.venv/bin/python -m pytest tests/test_profiles.py -q   # single file
-.venv/bin/python -m pytest -q -k "test_resolve_profile"  # by keyword
+.venv/Scripts/python -m pytest -q           # all tests
+.venv/Scripts/python -m pytest tests/ --ignore=tests/test_wakeword.py --ignore=tests/test_main.py -q  # skip binary-dependent tests
+.venv/Scripts/python -m pytest tests/test_profiles.py -q   # single file
+.venv/Scripts/python -m pytest -q -k "test_resolve_profile"  # by keyword
 pnpm --dir frontend build               # frontend type/build check
 ```
 
@@ -165,3 +166,25 @@ Register specific routes (`/memories/pending`, `/memories/pending/count`) BEFORE
 - `forceAtlas2.assign(graph, { iterations, settings })` — NOT `assignLayout`
 - Type `sigma` as `any` when using dynamic imports; event API not fully typed
 - `useMaybeRoomContext()` from `@livekit/components-react` returns `Room | undefined` without throwing outside RoomProvider
+
+### SQLite FK enforcement
+
+`PRAGMA foreign_keys=ON` is set by `get_connection()`. Do NOT add `PRAGMA foreign_keys=OFF` anywhere. Tests that insert into FK-constrained tables (e.g. `run_artifacts`, `agent_messages` → `agent_runs`) must insert the parent row first:
+```python
+from local_voice_ai.agents.database import get_connection, init_agents_schema
+from local_voice_ai.brain.utils import _now_iso
+init_agents_schema()
+conn = get_connection()
+conn.execute("INSERT OR IGNORE INTO agent_runs (id, title, status, created_at) VALUES (?,?,?,?)", ("run-id", "title", "RUNNING", _now_iso()))
+conn.commit(); conn.close()
+```
+
+### Brain DB schema notes
+
+- `extracted_sessions (id TEXT PRIMARY KEY)` — idempotency guard for `session_extractor.py`; sessions inserted here are skipped on re-run.
+- `/api/brain/stats` does NOT return `db_path` (removed — filesystem path leak). `BrainStats` model has no `db_path` field.
+- `agents/tools.py` ToolRegistry has no `read_file`/`write_file` tools — they were placeholders and have been removed.
+
+### LiveKit token TTL
+
+Token TTL is **2 hours** (`with_ttl(timedelta(hours=2))` in `api.py`). 15 min caused failures when pages loaded after the token was minted. Token is only validated at room join, not mid-session.
