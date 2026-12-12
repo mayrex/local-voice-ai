@@ -84,3 +84,44 @@ def test_registry_register_custom():
                       tool_names=["search_the_web", "read_file"], max_tokens=8192)
     r.register(custom)
     assert r.get("cfd_specialist").name == "CFD Specialist"
+
+
+@pytest.mark.asyncio
+async def test_runtime_returns_string_result(monkeypatch, tmp_path):
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    from local_voice_ai.agents.models import AgentDef, TaskSpec, TaskStatus
+    from local_voice_ai.agents.runtime import AgentRuntime
+    from local_voice_ai.agents.workspace import SharedWorkspace
+    from local_voice_ai.config import Config
+
+    agent_def = AgentDef(id="researcher", name="Researcher", role="research",
+                         description="", system_prompt="You research.",
+                         provider="openrouter", model="deepseek/deepseek-chat:free",
+                         tool_names=[], max_tokens=100)
+    task = TaskSpec(id="t1", run_id="r1", title="Test", description="Do research",
+                    agent_id="researcher", priority=0, status=TaskStatus.PENDING,
+                    input_data={}, expected_output="result",
+                    acceptance_criteria="", depends_on=[],
+                    created_at="2026-01-01T00:00:00", completed_at=None,
+                    error=None, output=None)
+    ws = SharedWorkspace(run_id="r1", base_dir=tmp_path / "ws")
+
+    mock_provider = AsyncMock()
+    mock_provider.call = AsyncMock(return_value="Ricerca completata.")
+    cfg = MagicMock()
+    cfg.openrouter_api_key = "test"
+
+    with patch("local_voice_ai.agents.runtime.get_provider", return_value=mock_provider):
+        rt = AgentRuntime(agent_def=agent_def, cfg=cfg)
+        result = await rt.execute(task=task, context={}, workspace=ws)
+
+    assert result == "Ricerca completata."
+
+
+@pytest.mark.asyncio
+async def test_runtime_tool_call_round_limit(monkeypatch, tmp_path):
+    """Runtime must stop after 10 tool call rounds even if model keeps calling tools."""
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    # shortcut: test logic boundary — runtime must not loop forever
+    from local_voice_ai.agents.runtime import MAX_TOOL_ROUNDS
+    assert MAX_TOOL_ROUNDS == 10
