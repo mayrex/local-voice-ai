@@ -54,11 +54,13 @@ async def test_parallel_execution_runs_concurrent_tasks(tmp_path, monkeypatch):
         TaskSpec("t2", "r1", "B", "B", "analyst", 0, TaskStatus.PENDING, {}, "", "", [], "2026-01-01", None, None, None),
     ]
     with patch("local_voice_ai.agents.orchestrator.AgentRuntime") as MockRT:
-        MockRT.return_value.execute = mock_execute
-        cfg = MagicMock()
-        cfg.jarvis_max_agents = 5
-        mgr = JarvisManager(cfg=cfg)
-        await mgr._run_tasks_parallel(run_id="r1", tasks=tasks, workspace=MagicMock())
+        with patch("local_voice_ai.agents.orchestrator.get_registry") as MockReg:
+            MockReg.return_value.get.return_value = MagicMock()
+            MockRT.return_value.execute = mock_execute
+            cfg = MagicMock()
+            cfg.jarvis_max_agents = 5
+            mgr = JarvisManager(cfg=cfg)
+            await mgr._run_tasks_parallel(run_id="r1", tasks=tasks, workspace=MagicMock())
 
     assert len(start_times) == 2
     assert abs(start_times[1] - start_times[0]) < 0.5  # started concurrently

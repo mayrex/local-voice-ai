@@ -244,6 +244,21 @@ def _update_run_status_sync(
         conn.close()
 
 
+def _get_run_description_sync(run_id: str) -> str:
+    """Return the description (or title fallback) for a run from brain.db."""
+    conn = get_connection()
+    conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        row = conn.execute(
+            "SELECT title, description FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return run_id
+    return row["description"] or row["title"] or run_id
+
+
 def _get_run_status_sync(run_id: str) -> dict[str, Any]:
     conn = get_connection()
     conn.execute("PRAGMA foreign_keys=OFF")
@@ -484,17 +499,8 @@ class JarvisManager:
         tasks = await asyncio.to_thread(_load_tasks_sync, run_id)
 
         if not tasks:
-            # We need a user_request; use the run title as a fallback
-            conn = get_connection()
-            conn.execute("PRAGMA foreign_keys=OFF")
-            try:
-                row = conn.execute(
-                    "SELECT title, description FROM agent_runs WHERE id = ?", (run_id,)
-                ).fetchone()
-            finally:
-                conn.close()
-
-            user_request = (row["description"] or row["title"]) if row else run_id
+            # We need a user_request; use the run title/description as a fallback
+            user_request = await asyncio.to_thread(_get_run_description_sync, run_id)
             tasks = await self.plan(run_id, user_request)
 
         workspace_dir = Path.home() / ".jarvis" / "workspaces" / run_id
