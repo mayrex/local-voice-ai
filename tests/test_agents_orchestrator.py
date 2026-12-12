@@ -116,3 +116,31 @@ async def test_save_to_brain_uses_agent_source_type(monkeypatch, tmp_path):
     from local_voice_ai.brain import memory as brain_memory
     memories, _ = await brain_memory.list_memories(limit=5)
     assert any(m.source_type == SourceType.AGENT for m in memories)
+
+
+@pytest.mark.asyncio
+async def test_api_agents_list_returns_builtin_agents(tmp_path, monkeypatch):
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    from local_voice_ai.agents.database import init_agents_schema
+    init_agents_schema()
+    from fastapi.testclient import TestClient
+    from local_voice_ai.config import Config
+    from local_voice_ai.api import build_app
+    cfg = Config.__new__(Config)
+    cfg.gateway = False
+    cfg.frontend_dir = None
+    cfg.client_origins = set()
+    cfg.livekit_api_key = "k"
+    cfg.livekit_api_secret = "s"
+    cfg.livekit_url = "ws://localhost:7880"
+    cfg.livekit_public_url = ""
+    cfg.wake_word = None
+    cfg.openrouter_api_key = ""
+    cfg.jarvis_max_agents = 2
+    app = build_app(cfg)
+    with TestClient(app) as client:
+        resp = client.get("/api/agents")
+    assert resp.status_code == 200
+    agents = resp.json()
+    ids = [a["id"] for a in agents]
+    assert "researcher" in ids
