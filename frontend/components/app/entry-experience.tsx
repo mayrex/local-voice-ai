@@ -74,6 +74,40 @@ export function EntryExperience() {
         delay: 2,
       });
 
+      // --- Continuous star twinkling (starts after mount fade-in) ---
+      gsap.to('.star', {
+        opacity: (i: number, el: Element) => {
+          const base = parseFloat(el.getAttribute('opacity') ?? '0.5');
+          return Math.max(0.05, base + (Math.random() - 0.5) * 0.45);
+        },
+        duration: () => 1.5 + Math.random() * 2.5,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        stagger: { each: 0.07, from: 'random' as const },
+        delay: 1.5,
+      });
+
+      // --- Continuous slow star drift ---
+      gsap.to('.star', {
+        attr: {
+          cx: (i: number, el: Element) => {
+            const cx = parseFloat(el.getAttribute('cx') ?? '50');
+            return `${cx + (Math.random() - 0.5) * 3}%`;
+          },
+          cy: (i: number, el: Element) => {
+            const cy = parseFloat(el.getAttribute('cy') ?? '50');
+            return `${cy + (Math.random() - 0.5) * 3}%`;
+          },
+        },
+        duration: () => 5 + Math.random() * 6,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        stagger: { each: 0.18, from: 'random' as const },
+        delay: 2,
+      });
+
       // --- Initial state for black hole elements ---
       gsap.set(diskRef.current, { scale: 0, transformOrigin: '50% 50%' });
       gsap.set(coreRef.current, { scale: 0, transformOrigin: '50% 50%' });
@@ -113,6 +147,7 @@ export function EntryExperience() {
           },
           ease: 'none',
           duration: 0.3,
+          overwrite: 'auto',
         },
         0
       );
@@ -137,6 +172,7 @@ export function EntryExperience() {
           ease: 'power2.in',
           stagger: { each: 0.002, from: 'random' as const },
           duration: 0.25,
+          overwrite: 'auto',
         },
         0.6
       );
