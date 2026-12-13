@@ -28,6 +28,8 @@ const STARS = Array.from({ length: STAR_COUNT }, (_, i) => {
 
 export function EntryExperience() {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const scrollHintRef = useRef<HTMLDivElement>(null);
 
   const prefersReduced =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,7 +37,28 @@ export function EntryExperience() {
   useGSAP(
     () => {
       if (prefersReduced) return;
+
+      // Stars fade in
       gsap.from('.star', { opacity: 0, duration: 1.5, stagger: 0.01, ease: 'power2.out' });
+
+      // Splash text appears after stars
+      gsap.from(textRef.current, {
+        opacity: 0,
+        y: 30,
+        duration: 1.2,
+        delay: 0.8,
+        ease: 'power2.out',
+      });
+
+      // Scroll hint bounce loop
+      gsap.to(scrollHintRef.current, {
+        y: 8,
+        duration: 1,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: -1,
+        delay: 2,
+      });
     },
     { scope: wrapperRef }
   );
@@ -74,6 +97,55 @@ export function EntryExperience() {
             />
           ))}
         </svg>
+
+        {/* Splash text */}
+        <div
+          ref={textRef}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '1rem',
+            textAlign: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          <h1
+            style={{
+              fontSize: 'clamp(2.5rem, 7vw, 5rem)',
+              fontWeight: 700,
+              color: '#a78bfa',
+              margin: 0,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Ciao, Annalisa.
+          </h1>
+          <p
+            style={{
+              fontSize: 'clamp(1rem, 2vw, 1.25rem)',
+              color: '#94a3b8',
+              margin: 0,
+            }}
+          >
+            Il tuo universo personale ti aspetta.
+          </p>
+          <div
+            ref={scrollHintRef}
+            style={{
+              marginTop: '2rem',
+              color: '#475569',
+              fontSize: '0.75rem',
+              letterSpacing: '0.15em',
+              textTransform: 'uppercase',
+            }}
+          >
+            ↓ scorri per esplorare
+          </div>
+        </div>
       </div>
     </div>
   );
