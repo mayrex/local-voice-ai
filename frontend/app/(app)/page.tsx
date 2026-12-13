@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import { EntryExperience } from '@/components/app/entry-experience';
 
 export default function Page() {
-  redirect('/overview');
+  return <EntryExperience />;
 }
