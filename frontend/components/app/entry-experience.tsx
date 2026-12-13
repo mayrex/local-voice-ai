@@ -81,19 +81,11 @@ export function EntryExperience() {
   const idleTextRef = useRef<HTMLDivElement>(null);
   const scrollHintRef = useRef<HTMLDivElement>(null);
 
-  // Black hole SVG elements
-  const diskRef = useRef<SVGCircleElement>(null);
-  const coronaRef = useRef<SVGCircleElement>(null);
-  const coreRef = useRef<SVGCircleElement>(null);
-  const ringRef = useRef<SVGEllipseElement>(null);
-  const ring2Ref = useRef<SVGEllipseElement>(null);
-
-  // Black overlay inside BH layer (for suck-in phase 4)
-  const suckOverlayRef = useRef<HTMLDivElement>(null);
+  // Live canvas black hole
+  const bhCanvasRef = useRef<HTMLCanvasElement>(null);
 
   // Section triggers
   const idleSectionRef = useRef<HTMLDivElement>(null);
-  const suckSectionRef = useRef<HTMLDivElement>(null);
 
   // Cominciamo overlay
   const commenceRef = useRef<HTMLDivElement>(null);
@@ -118,6 +110,201 @@ export function EntryExperience() {
     const onResize = () => ScrollTrigger.refresh();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Canvas black hole animation loop
+  useEffect(() => {
+    const canvas = bhCanvasRef.current as HTMLCanvasElement;
+    if (!canvas) return;
+
+    const TAU = Math.PI * 2;
+    const TILT = 0.36; // vertical compression simulates perspective
+
+    function mkRng(seed: number) {
+      let s = seed;
+      return () => {
+        s ^= s << 13;
+        s ^= s >> 17;
+        s ^= s << 5;
+        return (s >>> 0) / 0x100000000;
+      };
+    }
+
+    const R0 = mkRng(42);
+    const SS = Array.from({ length: 70 }, () => ({
+      x: R0(),
+      y: R0(),
+      r: 0.8 + R0() * 1.4,
+      op: 0.2 + R0() * 0.5,
+    }));
+    const ST = Array.from({ length: 15 }, () => ({
+      x: R0(),
+      y: R0(),
+      r: 1.5 + R0() * 1.5,
+      op: 0.35 + R0() * 0.4,
+      freq: (1 + Math.round(R0() * 3)) / 10,
+      ph: R0() * TAU,
+    }));
+
+    function mkBoil(sv: number, R: number, n = 80): [number, number][] {
+      const rr = mkRng(sv);
+      return Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * TAU;
+        const d = (rr() - 0.5) * 2.5;
+        return [Math.cos(a) * (R + d), Math.sin(a) * (R + d)] as [number, number];
+      });
+    }
+
+    let boilPts: [number, number][][] = [];
+    let boilR = 0;
+
+    function resize() {
+      const c = bhCanvasRef.current;
+      if (!c) return;
+      c.width = window.innerWidth;
+      c.height = window.innerHeight;
+      boilR = 0;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const ctx = canvas.getContext('2d')!;
+    let rafId: number;
+    let t0 = 0;
+
+    // Draw an elliptical annulus sector (tilted disk)
+    const diskSlice = (rx: number, a0: number, a1: number, fill: string, alpha: number) => {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, rx * TILT, 0, a0, a1);
+      ctx.ellipse(0, 0, rx * 0.46, rx * 0.46 * TILT, 0, a1, a0, true);
+      ctx.closePath();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    };
+
+    function frame(ts: number) {
+      if (!t0) t0 = ts;
+      const t = (ts - t0) / 1000;
+      const W = canvas.width;
+      const H = canvas.height;
+      const sc = Math.min(W / 1920, H / 1080);
+      const BHR = 150 * sc;
+      const cx = W / 2;
+      const cy = H / 2;
+      const puls = 0.88 + 0.12 * Math.sin((TAU * t) / 8);
+      const dOuter = BHR * 2.5;
+
+      if (Math.abs(BHR - boilR) > 1) {
+        boilR = BHR;
+        boilPts = [mkBoil(11, BHR), mkBoil(37, BHR), mkBoil(73, BHR)];
+      }
+      const bp = boilPts[Math.floor(t * 12) % 3] ?? boilPts[0];
+
+      // 1. Background
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, H);
+
+      // 2. Stars
+      for (const s of SS) {
+        const sx = s.x * W;
+        const sy = s.y * H;
+        if (Math.hypot(sx - cx, sy - cy) < BHR + 15) continue;
+        ctx.globalAlpha = s.op;
+        ctx.fillStyle = '#e0d7ff';
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r, 0, TAU);
+        ctx.fill();
+      }
+      for (const s of ST) {
+        const sx = s.x * W;
+        const sy = s.y * H;
+        if (Math.hypot(sx - cx, sy - cy) < BHR + 20) continue;
+        ctx.globalAlpha = s.op * (0.5 + 0.5 * Math.sin(TAU * s.freq * t + s.ph));
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 3. Outer glow (soft purple haze)
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = '#1e0a4a';
+      ctx.beginPath();
+      ctx.arc(cx, cy, BHR + 220 * sc, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = '#2d0a6e';
+      ctx.beginPath();
+      ctx.arc(cx, cy, BHR + 90 * sc, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#3b0066';
+      ctx.beginPath();
+      ctx.arc(cx, cy, BHR + 35 * sc, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // 4. Back of disk (top half of tilted ellipse = far side, behind BH)
+      ctx.save();
+      ctx.translate(cx, cy);
+      diskSlice(dOuter, Math.PI, TAU, '#3b0f72', 0.48 * puls);
+      diskSlice(dOuter * 0.78, Math.PI * 1.1, TAU * 0.95, '#5b21b6', 0.22 * puls);
+      ctx.restore();
+
+      // 5. BH black circle (covers back of disk)
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(cx, cy, BHR, 0, TAU);
+      ctx.fill();
+
+      // 6. Photon ring — thin bright ellipse just outside BH shadow
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.globalAlpha = 0.75 * puls;
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, BHR + 2 * sc, (BHR + 2 * sc) * TILT, 0, 0, TAU);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      // 7. Front of disk (bottom half = near side, in front of BH)
+      ctx.save();
+      ctx.translate(cx, cy);
+      // Base front disk
+      diskSlice(dOuter, 0, Math.PI, '#7c3aed', 0.62 * puls);
+      // Bright Doppler crescent (left-bottom = approaching material)
+      diskSlice(dOuter * 0.72, Math.PI * 0.55, Math.PI * 0.9, '#a855f7', 0.72 * puls);
+      // Hotspot
+      diskSlice(dOuter * 0.58, Math.PI * 0.6, Math.PI * 0.82, '#d946ef', 0.78 * puls);
+      // Peak — white-hot core
+      diskSlice(dOuter * 0.52, Math.PI * 0.63, Math.PI * 0.78, '#f0d0ff', 0.6 * puls);
+      ctx.restore();
+
+      // 8. BH boiling outline
+      if (bp) {
+        ctx.strokeStyle = '#1a0030';
+        ctx.lineWidth = 6 * sc;
+        ctx.beginPath();
+        ctx.moveTo(cx + bp[0][0], cy + bp[0][1]);
+        for (let i = 1; i < bp.length; i++) ctx.lineTo(cx + bp[i][0], cy + bp[i][1]);
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      rafId = requestAnimationFrame(frame);
+    }
+
+    rafId = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
   }, []);
 
   useGSAP(
@@ -158,21 +345,7 @@ export function EntryExperience() {
         delay: 2,
       });
 
-      // Ring rotation loops
-      gsap.to(ringRef.current, {
-        rotation: 360,
-        duration: 8,
-        ease: 'none',
-        repeat: -1,
-        transformOrigin: '50% 50%',
-      });
-      gsap.to(ring2Ref.current, {
-        rotation: -360,
-        duration: 12,
-        ease: 'none',
-        repeat: -1,
-        transformOrigin: '50% 50%',
-      });
+      // Video loops continuously — camera zoom is pure CSS transform via GSAP
 
       // Splash beats — scroll-driven Wrapped style
       splashSectionRefs.current.forEach((el, i) => {
@@ -193,7 +366,8 @@ export function EntryExperience() {
           });
       });
 
-      // Idle ScrollTrigger — pins the spacer div for 800px; reveals BH on enter
+      // Idle ScrollTrigger — pins for 800px; reveals BH and starts slow zoom-in
+      let idleZoomTween: gsap.core.Tween | null = null;
       ScrollTrigger.create({
         trigger: idleSectionRef.current,
         start: 'top top',
@@ -206,12 +380,23 @@ export function EntryExperience() {
             duration: 0.6,
             delay: 0.4,
           });
+          // Slow continuous zoom while idling — gives the feeling of drifting closer
+          idleZoomTween = gsap.to(blackHoleLayerRef.current, {
+            scale: 1.08,
+            duration: 6,
+            ease: 'sine.inOut',
+            yoyo: true,
+            repeat: -1,
+          });
         },
         onLeaveBack: () => {
-          gsap.to(blackHoleLayerRef.current, { opacity: 0, duration: 0.4 });
+          idleZoomTween?.kill();
+          gsap.to(blackHoleLayerRef.current, { opacity: 0, scale: 1, duration: 0.4 });
           gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 0, duration: 0.3 });
         },
         onLeave: () => {
+          idleZoomTween?.kill();
+          gsap.set(blackHoleLayerRef.current, { scale: 1 });
           gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 0, duration: 0.4 });
         },
         onEnterBack: () => {
@@ -219,8 +404,9 @@ export function EntryExperience() {
         },
       });
 
-      // Station ScrollTriggers — approach beacon → dissolve to photo
+      // Station ScrollTriggers — background zooms toward beacon → photo dissolves in
       STATIONS.forEach((_, i) => {
+        const bp = BEACON_POSITIONS[i];
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: stationSectionRefs.current[i],
@@ -231,76 +417,49 @@ export function EntryExperience() {
           },
         });
 
-        // Phase A (0 → 0.4): beacon zooms toward viewer and fades out
+        // Phase A (0 → 0.5): entire BH layer zooms toward beacon position
         tl.to(
-          beaconRefs.current[i],
-          { scale: 28, opacity: 0, ease: 'power2.in', duration: 0.4, transformOrigin: '50% 50%' },
+          blackHoleLayerRef.current,
+          { scale: 2.5, transformOrigin: `${bp.cx} ${bp.cy}`, ease: 'power2.in', duration: 0.5 },
           0
         );
+        // beacon fades as you "arrive"
+        tl.to(beaconRefs.current[i], { opacity: 0, ease: 'power2.in', duration: 0.3 }, 0.2);
 
-        // Phase B (0.3 → 0.6): photo + text dissolve in
+        // Phase B (0.4 → 0.7): photo + text dissolve in
         tl.fromTo(
           stationPhotoRefs.current[i],
           { opacity: 0 },
           { opacity: 1, ease: 'power2.out', duration: 0.3 },
-          0.3
+          0.4
         ).fromTo(
           stationTextRefs.current[i],
-          { opacity: 0, y: 15 },
-          { opacity: 1, y: 0, ease: 'power2.out', duration: 0.25 },
-          0.42
+          { y: 15 },
+          { y: 0, ease: 'power2.out', duration: 0.25 },
+          0.52
         );
 
-        // Phase C (0.55 → 0.65): hold
+        // Phase C: hold
         tl.to({}, { duration: 0.1 });
 
-        // Phase D (0.65 → 1.0): fade out photo + text, restore beacon
+        // Phase D: fade out photo + text, zoom back out, restore beacon
         tl.to([stationPhotoRefs.current[i], stationTextRefs.current[i]], {
           opacity: 0,
           ease: 'power2.in',
           duration: 0.3,
-        }).to(
-          beaconRefs.current[i],
-          { scale: 1, opacity: 1, ease: 'power2.out', duration: 0.2 },
-          '<0.1'
-        );
+        })
+          .to(blackHoleLayerRef.current, { scale: 1, ease: 'power2.out', duration: 0.3 }, '<0.1')
+          .to(beaconRefs.current[i], { opacity: 1, ease: 'power2.out', duration: 0.2 }, '<0.1');
       });
 
-      // Suck-in timeline
-      const suckTl = gsap.timeline({
-        onComplete: () => setShowStart(true),
-        scrollTrigger: {
-          trigger: suckSectionRef.current,
-          start: 'top top',
-          end: '+=1000',
-          pin: true,
-          scrub: 1,
-        },
+      // After the last station, trigger the finale overlay
+      ScrollTrigger.create({
+        trigger: stationSectionRefs.current[STATIONS.length - 1],
+        start: 'top top',
+        end: '+=1200',
+        onLeave: () => setShowStart(true),
+        once: true,
       });
-
-      // Kill ring loops so suck-in timeline controls the rings cleanly
-      suckTl.add(() => {
-        gsap.killTweensOf(ringRef.current, 'rotation');
-        gsap.killTweensOf(ring2Ref.current, 'rotation');
-      }, 0);
-
-      // 0 → 0.3: stars converge to center (overwrite: true kills drift loops)
-      suckTl.to(
-        stars,
-        { attr: { cx: '50%', cy: '50%' }, ease: 'power2.in', duration: 0.3, overwrite: true },
-        0
-      );
-
-      // 0.3 → 0.55: stars vanish (overwrite: 'auto' kills twinkling loop)
-      suckTl.to(stars, { opacity: 0, ease: 'power2.in', duration: 0.25, overwrite: 'auto' }, 0.3);
-
-      // 0.55 → 0.9: corona + disk fill screen
-      suckTl
-        .to(coronaRef.current, { scale: 15, ease: 'power4.in', transformOrigin: '50% 50%' }, 0.55)
-        .to(diskRef.current, { scale: 10, ease: 'power4.in', transformOrigin: '50% 50%' }, 0.6);
-
-      // 0.85 → 1.0: overlay fades in
-      suckTl.to(suckOverlayRef.current, { opacity: 1, ease: 'power2.in', duration: 0.1 }, 0.85);
     },
     { scope: wrapperRef }
   );
@@ -328,7 +487,7 @@ export function EntryExperience() {
             position: 'fixed',
             inset: 0,
             zIndex: 1,
-            background: '#0a0a12',
+            background: '#000',
             overflow: 'hidden',
             opacity: 0,
           }}
@@ -357,7 +516,19 @@ export function EntryExperience() {
             ))}
           </svg>
 
-          {/* Black hole SVG layer */}
+          {/* Live canvas black hole */}
+          <canvas
+            ref={bhCanvasRef}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+            }}
+          />
+
+          {/* Station beacons — overlay on top of video */}
           <svg
             style={{
               position: 'absolute',
@@ -368,19 +539,6 @@ export function EntryExperience() {
               overflow: 'visible',
             }}
           >
-            <defs>
-              <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#7c6af7" stopOpacity="0.9" />
-                <stop offset="50%" stopColor="#f97316" stopOpacity="1" />
-                <stop offset="100%" stopColor="#7c6af7" stopOpacity="0.9" />
-              </linearGradient>
-              <linearGradient id="ring2Gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.5" />
-                <stop offset="50%" stopColor="#818cf8" stopOpacity="0.7" />
-                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.5" />
-              </linearGradient>
-            </defs>
-            {/* Station beacons — bright destination points */}
             {BEACON_POSITIONS.map((bp, i) => (
               <g
                 key={i}
@@ -407,58 +565,6 @@ export function EntryExperience() {
                 <circle cx={bp.cx} cy={bp.cy} r="2.5" fill="#e0d7ff" opacity="1" />
               </g>
             ))}
-
-            {/* Outer corona */}
-            <circle
-              ref={coronaRef}
-              cx="50%"
-              cy="50%"
-              r="300"
-              fill="#1e1b4b"
-              style={{ filter: 'blur(70px)' }}
-            />
-            {/* Outer glow disk */}
-            <circle
-              ref={diskRef}
-              cx="50%"
-              cy="50%"
-              r="180"
-              fill="#5b21b6"
-              style={{ filter: 'blur(28px)' }}
-            />
-            {/* Inner bright halo */}
-            <circle
-              cx="50%"
-              cy="50%"
-              r="90"
-              fill="#7c3aed"
-              className="inner-halo"
-              style={{ filter: 'blur(14px)' }}
-            />
-            {/* Outer accretion ring */}
-            <ellipse
-              ref={ring2Ref}
-              cx="50%"
-              cy="50%"
-              rx="210"
-              ry="52"
-              fill="none"
-              stroke="url(#ring2Gradient)"
-              strokeWidth="3"
-            />
-            {/* Primary accretion ring */}
-            <ellipse
-              ref={ringRef}
-              cx="50%"
-              cy="50%"
-              rx="155"
-              ry="39"
-              fill="none"
-              stroke="url(#ringGradient)"
-              strokeWidth="8"
-            />
-            {/* Black core */}
-            <circle ref={coreRef} cx="50%" cy="50%" r="50" fill="#000000" />
           </svg>
 
           {/* Idle text */}
@@ -502,7 +608,7 @@ export function EntryExperience() {
               ref={scrollHintRef}
               style={{
                 marginTop: '2rem',
-                color: '#475569',
+                color: '#64748b',
                 fontSize: '0.75rem',
                 letterSpacing: '0.15em',
                 textTransform: 'uppercase',
@@ -512,18 +618,6 @@ export function EntryExperience() {
               ↓ scorri per esplorare
             </div>
           </div>
-
-          {/* Suck-in black overlay */}
-          <div
-            ref={suckOverlayRef}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: '#000',
-              opacity: 0,
-              pointerEvents: 'none',
-            }}
-          />
         </div>
 
         {/* Splash beats — Wrapped style */}
@@ -535,7 +629,7 @@ export function EntryExperience() {
             }}
             style={{
               height: '100vh',
-              background: '#0a0a12',
+              background: '#000',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -611,9 +705,9 @@ export function EntryExperience() {
                 <Image
                   src={station.photo}
                   alt={station.title}
-                  width={380}
-                  height={250}
-                  style={{ objectFit: 'cover', display: 'block' }}
+                  width={180}
+                  height={120}
+                  style={{ objectFit: 'cover', display: 'block', width: '180px', height: '120px' }}
                 />
               </div>
               {/* Text below photo */}
@@ -621,7 +715,7 @@ export function EntryExperience() {
                 ref={(el) => {
                   stationTextRefs.current[i] = el;
                 }}
-                style={{ marginTop: '1.5rem', textAlign: 'center', opacity: 0 }}
+                style={{ marginTop: '1.5rem', textAlign: 'center' }}
               >
                 <div
                   style={{
@@ -662,9 +756,6 @@ export function EntryExperience() {
             </div>
           </div>
         ))}
-
-        {/* Suck-in trigger — transparent (BH visible through, z-index 0) */}
-        <div ref={suckSectionRef} style={{ height: '100vh', position: 'relative', zIndex: 0 }} />
       </div>
 
       {showStart && (
