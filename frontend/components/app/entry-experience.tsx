@@ -101,9 +101,158 @@ export function EntryExperience() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  useGSAP(() => {}, { scope: wrapperRef });
+  useGSAP(
+    () => {
+      // Mount fade-in
+      gsap.from('.star', { opacity: 0, duration: 1.5, stagger: 0.01, ease: 'power2.out' });
 
-  useEffect(() => {}, [showStart]);
+      // Twinkling loop — starts after mount (delay 1.5s)
+      gsap.to('.star', {
+        opacity: (i: number, el: Element) => {
+          const base = parseFloat(el.getAttribute('opacity') ?? '0.5');
+          return Math.max(0.05, base + (Math.random() - 0.5) * 0.45);
+        },
+        duration: () => 1.5 + Math.random() * 2.5,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        stagger: { each: 0.07, from: 'random' as const },
+        delay: 1.5,
+      });
+
+      // Drift loop — starts after mount (delay 2s)
+      gsap.to('.star', {
+        attr: {
+          cx: (i: number, el: Element) =>
+            `${parseFloat(el.getAttribute('cx') ?? '50') + (Math.random() - 0.5) * 3}%`,
+          cy: (i: number, el: Element) =>
+            `${parseFloat(el.getAttribute('cy') ?? '50') + (Math.random() - 0.5) * 3}%`,
+        },
+        duration: () => 5 + Math.random() * 6,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        stagger: { each: 0.18, from: 'random' as const },
+        delay: 2,
+      });
+
+      // Ring rotation loops
+      gsap.to(ringRef.current, {
+        rotation: 360,
+        duration: 8,
+        ease: 'none',
+        repeat: -1,
+        transformOrigin: '50% 50%',
+      });
+      gsap.to(ring2Ref.current, {
+        rotation: -360,
+        duration: 12,
+        ease: 'none',
+        repeat: -1,
+        transformOrigin: '50% 50%',
+      });
+
+      // Idle ScrollTrigger — pins the spacer div for 800px
+      ScrollTrigger.create({
+        trigger: idleSectionRef.current,
+        start: 'top top',
+        end: '+=800',
+        pin: true,
+        onLeave: () => {
+          gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 0, duration: 0.4 });
+        },
+        onEnterBack: () => {
+          gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 1, duration: 0.4 });
+        },
+      });
+
+      // Station ScrollTriggers
+      STATIONS.forEach((_, i) => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: stationSectionRefs.current[i],
+            start: 'top top',
+            end: '+=1200',
+            pin: true,
+            scrub: 1,
+          },
+        });
+
+        // Phase A (0 → 0.4): zoom in + text appear
+        tl.fromTo(
+          stationPhotoRefs.current[i],
+          { scale: 0.3, opacity: 0 },
+          { scale: 1, opacity: 1, ease: 'power2.out', duration: 0.4 }
+        ).fromTo(
+          stationTextRefs.current[i],
+          { opacity: 0, y: 20 },
+          { opacity: 1, y: 0, ease: 'power2.out', duration: 0.3 },
+          '<0.2'
+        );
+
+        // Phase B (0.4 → 0.6): hold
+        tl.to({}, { duration: 0.2 });
+
+        // Phase C (0.6 → 1.0): zoom out + text fade
+        tl.to(stationPhotoRefs.current[i], {
+          scale: 0.3,
+          opacity: 0,
+          ease: 'power2.in',
+          duration: 0.4,
+        }).to(stationTextRefs.current[i], { opacity: 0, duration: 0.2 }, '<');
+      });
+
+      // Suck-in timeline
+      const suckTl = gsap.timeline({
+        onComplete: () => setShowStart(true),
+        scrollTrigger: {
+          trigger: suckSectionRef.current,
+          start: 'top top',
+          end: '+=1000',
+          pin: true,
+          scrub: 1,
+        },
+      });
+
+      // Kill ring loops so suck-in timeline controls the rings cleanly
+      suckTl.add(() => {
+        gsap.killTweensOf(ringRef.current, 'rotation');
+        gsap.killTweensOf(ring2Ref.current, 'rotation');
+      }, 0);
+
+      // 0 → 0.3: stars converge to center (overwrite: true kills drift loops)
+      suckTl.to(
+        '.star',
+        { attr: { cx: '50%', cy: '50%' }, ease: 'power2.in', duration: 0.3, overwrite: true },
+        0
+      );
+
+      // 0.3 → 0.55: stars vanish (overwrite: 'auto' kills twinkling loop)
+      suckTl.to('.star', { opacity: 0, ease: 'power2.in', duration: 0.25, overwrite: 'auto' }, 0.3);
+
+      // 0.55 → 0.9: corona + disk fill screen
+      suckTl
+        .to(coronaRef.current, { scale: 15, ease: 'power4.in', transformOrigin: '50% 50%' }, 0.55)
+        .to(diskRef.current, { scale: 10, ease: 'power4.in', transformOrigin: '50% 50%' }, 0.6);
+
+      // 0.85 → 1.0: overlay fades in
+      suckTl.to(suckOverlayRef.current, { opacity: 1, ease: 'power2.in', duration: 0.1 }, 0.85);
+    },
+    { scope: wrapperRef }
+  );
+
+  useEffect(() => {
+    if (!showStart || !commenceRef.current) return;
+    gsap.from(commenceRef.current, { opacity: 0, duration: 1, ease: 'power2.out' });
+    gsap.from('.cominciamo-child', {
+      opacity: 0,
+      y: 20,
+      duration: 0.8,
+      stagger: 0.2,
+      delay: 0.3,
+      ease: 'power2.out',
+    });
+  }, [showStart]);
 
   return (
     <>
