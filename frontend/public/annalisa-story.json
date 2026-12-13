@@ -1,0 +1,119 @@
+{
+  "scenes": [
+    {
+      "id": "ch01", "chapter": 1,
+      "title": "Ogni storia ha un inizio.",
+      "subtitle": "Capitolo 01",
+      "copy": "Alcune cose non si pianificano. Semplicemente, accadono. E restano.",
+      "accent": "#c084fc",
+      "photos": [
+        { "src": "/experience/photos/photo_1_2026-12-13_10-16-43.jpg", "caption": "Il primo giorno.", "role": "hero" }
+      ]
+    },
+    {
+      "id": "ch02", "chapter": 2,
+      "title": "Sono le piccole cose.",
+      "subtitle": "Capitolo 02",
+      "copy": "Non i grandi momenti. Le pause, i dettagli, le cose che noti solo dopo.",
+      "accent": "#f9a8d4",
+      "photos": [
+        { "src": "/experience/photos/photo_1_2026-12-13_10-16-43.jpg", "caption": "Un momento qualunque.", "role": "hero" },
+        { "src": "/experience/photos/photo_2_2026-12-13_10-16-43.jpg", "caption": "Un altro.", "role": "secondary" },
+        { "src": "/experience/photos/photo_3_2026-12-13_10-16-43.jpg", "caption": "E un altro ancora.", "role": "tertiary" }
+      ]
+    },
+    {
+      "id": "ch03", "chapter": 3,
+      "title": "Ci sono momenti che restano.",
+      "subtitle": "Capitolo 03",
+      "copy": "Non perché siano perfetti. Ma perché erano veri.",
+      "accent": "#67e8f9",
+      "photos": [
+        { "src": "/experience/photos/photo_2_2026-12-13_10-16-43.jpg", "caption": "Uno di quelli.", "role": "hero" }
+      ]
+    },
+    {
+      "id": "ch04", "chapter": 4,
+      "title": "E poi ci sono quelli che fanno sorridere.",
+      "subtitle": "Capitolo 04",
+      "copy": "Quelli a cui non riesci a non pensare senza sorridere, anche adesso.",
+      "accent": "#fbbf24",
+      "photos": [
+        { "src": "/experience/photos/photo_3_2026-12-13_10-16-43.jpg", "caption": "Questo, per esempio.", "role": "hero" },
+        { "src": "/experience/photos/photo_1_2026-12-13_10-16-43.jpg", "caption": "E anche questo.", "role": "secondary" }
+      ]
+    },
+    {
+      "id": "ch05", "chapter": 5,
+      "title": "Un piccolo universo di ricordi.",
+      "subtitle": "Capitolo 05",
+      "copy": "Ogni foto è un frammento. Insieme, raccontano qualcosa di più grande.",
+      "accent": "#a3e635",
+      "photos": [
+        { "src": "/experience/photos/photo_1_2026-12-13_10-16-43.jpg", "caption": "2026", "role": "hero" },
+        { "src": "/experience/photos/photo_2_2026-12-13_10-16-43.jpg", "caption": "2026", "role": "secondary" },
+        { "src": "/experience/photos/photo_3_2026-12-13_10-16-43.jpg", "caption": "2026", "role": "tertiary" }
+      ]
+    },
+    {
+      "id": "ch06", "chapter": 6,
+      "title": "Perché sono i dettagli a fare la differenza.",
+      "subtitle": "Capitolo 06",
+      "copy": "Quello che hai notato. Quello che hai tenuto. Quello che non hai dimenticato.",
+      "accent": "#e2e8f0",
+      "photos": [
+        { "src": "/experience/photos/photo_3_2026-12-13_10-16-43.jpg", "caption": "Un dettaglio.", "role": "hero" }
+      ]
+    },
+    {
+      "id": "ch07", "chapter": 7,
+      "title": "Le cose più belle non sempre si pianificano.",
+      "subtitle": "Capitolo 07",
+      "copy": "A volte basta una direzione. Il resto viene da sé.",
+      "accent": "#fb923c",
+      "photos": [
+        { "src": "/experience/photos/photo_1_2026-12-13_10-16-43.jpg", "caption": "Punto A.", "role": "hero" },
+        { "src": "/experience/photos/photo_2_2026-12-13_10-16-43.jpg", "caption": "Punto B.", "role": "secondary" },
+        { "src": "/experience/photos/photo_3_2026-12-13_10-16-43.jpg", "caption": "Punto C.", "role": "tertiary" }
+      ]
+    },
+    {
+      "id": "ch08", "chapter": 8,
+      "title": "Tutti questi momenti, insieme.",
+      "subtitle": "Capitolo 08",
+      "copy": "Una parete. Tanti momenti. Clicca per ingrandire.",
+      "accent": "#818cf8",
+      "photos": [
+        { "src": "/experience/photos/photo_1_2026-12-13_10-16-43.jpg", "caption": "Momento 1.", "role": "hero" },
+        { "src": "/experience/photos/photo_2_2026-12-13_10-16-43.jpg", "caption": "Momento 2.", "role": "secondary" },
+        { "src": "/experience/photos/photo_3_2026-12-13_10-16-43.jpg", "caption": "Momento 3.", "role": "tertiary" },
+        { "src": "/experience/photos/photo_1_2026-12-13_10-16-43.jpg", "caption": "Momento 4.", "role": "accent" },
+        { "src": "/experience/photos/photo_2_2026-12-13_10-16-43.jpg", "caption": "Momento 5.", "role": "accent" }
+      ]
+    },
+    {
+      "id": "ch09", "chapter": 9,
+      "title": "Alcune cose sono belle anche solo da ricordare.",
+      "subtitle": "Capitolo 09",
+      "copy": "Non serve parole. Basta questo.",
+      "accent": "#94a3b8",
+      "photos": [
+        { "src": "/experience/photos/photo_2_2026-12-13_10-16-43.jpg", "caption": "", "role": "hero" }
+      ]
+    },
+    {
+      "id": "ch10", "chapter": 10,
+      "title": "E questo è soltanto un capitolo.",
+      "subtitle": "Capitolo 10",
+      "copy": "Ce ne sono ancora tanti da scrivere. Il prossimo ti aspetta.",
+      "accent": "#c084fc",
+      "photos": [
+        { "src": "/experience/photos/photo_1_2026-12-13_10-16-43.jpg", "caption": "Sempre.", "role": "hero" },
+        { "src": "/experience/photos/photo_2_2026-12-13_10-16-43.jpg", "caption": "Ancora.", "role": "secondary" },
+        { "src": "/experience/photos/photo_3_2026-12-13_10-16-43.jpg", "caption": "Di più.", "role": "tertiary" }
+      ]
+    }
+  ],
+  "finalMessage": "Il prossimo capitolo ti aspetta.",
+  "ctaLabel": "Parla con Jarvis"
+}
