@@ -27,6 +27,8 @@ const STARS = Array.from({ length: STAR_COUNT }, (_, i) => {
   };
 });
 
+const SPLASH_BEATS = ['2026.', 'Ciao, Annalisa.', 'Benvenuta nel tuo universo personale.'];
+
 const STATIONS = [
   {
     id: 1,
@@ -97,6 +99,10 @@ export function EntryExperience() {
   // Star field SVG — direct ref bypasses scope/fixed-positioning selector issue
   const starSvgRef = useRef<SVGSVGElement>(null);
 
+  // Splash beats
+  const splashSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+  const splashTextRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+
   // Refresh ScrollTrigger on resize
   useEffect(() => {
     const onResize = () => ScrollTrigger.refresh();
@@ -158,12 +164,43 @@ export function EntryExperience() {
         transformOrigin: '50% 50%',
       });
 
-      // Idle ScrollTrigger — pins the spacer div for 800px
+      // Splash beats — scroll-driven Wrapped style
+      splashSectionRefs.current.forEach((el, i) => {
+        const tl = gsap.timeline({
+          scrollTrigger: { trigger: el, start: 'top top', end: '+=400', pin: true, scrub: 1 },
+        });
+        tl.fromTo(
+          splashTextRefs.current[i],
+          { opacity: 0, scale: 0.8 },
+          { opacity: 1, scale: 1, ease: 'power2.out', duration: 0.3 }
+        )
+          .to({}, { duration: 0.4 })
+          .to(splashTextRefs.current[i], {
+            opacity: 0,
+            scale: 1.1,
+            ease: 'power2.in',
+            duration: 0.3,
+          });
+      });
+
+      // Idle ScrollTrigger — pins the spacer div for 800px; reveals BH on enter
       ScrollTrigger.create({
         trigger: idleSectionRef.current,
         start: 'top top',
         end: '+=800',
         pin: true,
+        onEnter: () => {
+          gsap.to(blackHoleLayerRef.current, { opacity: 1, duration: 0.8, ease: 'power2.out' });
+          gsap.to([idleTextRef.current, scrollHintRef.current], {
+            opacity: 1,
+            duration: 0.6,
+            delay: 0.4,
+          });
+        },
+        onLeaveBack: () => {
+          gsap.to(blackHoleLayerRef.current, { opacity: 0, duration: 0.4 });
+          gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 0, duration: 0.3 });
+        },
         onLeave: () => {
           gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 0, duration: 0.4 });
         },
@@ -439,6 +476,45 @@ export function EntryExperience() {
             }}
           />
         </div>
+
+        {/* Splash beats — Wrapped style */}
+        {SPLASH_BEATS.map((text, i) => (
+          <div
+            key={i}
+            ref={(el) => {
+              splashSectionRefs.current[i] = el;
+            }}
+            style={{
+              height: '100vh',
+              background: '#0a0a12',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+              zIndex: 3,
+            }}
+          >
+            <div
+              ref={(el) => {
+                splashTextRefs.current[i] = el;
+              }}
+              style={{ opacity: 0, textAlign: 'center', padding: '0 2rem' }}
+            >
+              <p
+                style={{
+                  fontFamily: 'monospace',
+                  color: '#a78bfa',
+                  fontSize: 'clamp(2rem, 6vw, 4.5rem)',
+                  fontWeight: 700,
+                  margin: 0,
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                {text}
+              </p>
+            </div>
+          </div>
+        ))}
 
         {/* Idle trigger — transparent spacer, pin holds user at BH view */}
         <div ref={idleSectionRef} style={{ height: '100vh' }} />
