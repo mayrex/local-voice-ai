@@ -528,12 +528,13 @@ export function EntryExperience() {
             }}
             style={{
               height: '100vh',
-              background: '#000',
+              background: 'transparent',
               position: 'relative',
               zIndex: 2,
               display: 'flex',
-              alignItems: 'center',
+              alignItems: 'flex-start',
               justifyContent: 'center',
+              paddingTop: '12vh',
             }}
           >
             {/* Photo + text container */}
@@ -563,8 +564,8 @@ export function EntryExperience() {
                 <Image
                   src={station.photo}
                   alt={station.title}
-                  width={600}
-                  height={400}
+                  width={500}
+                  height={330}
                   style={{ objectFit: 'cover', display: 'block' }}
                 />
               </div>
