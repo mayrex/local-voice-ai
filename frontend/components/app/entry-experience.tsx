@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { StoryJourney } from '@/components/app/story-journey';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -88,7 +89,6 @@ export function EntryExperience() {
   const idleSectionRef = useRef<HTMLDivElement>(null);
 
   // Cominciamo overlay
-  const commenceRef = useRef<HTMLDivElement>(null);
 
   // Station refs (array, populated via callback refs in JSX)
   const stationSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
@@ -464,19 +464,6 @@ export function EntryExperience() {
     { scope: wrapperRef }
   );
 
-  useEffect(() => {
-    if (!showStart || !commenceRef.current) return;
-    gsap.from(commenceRef.current, { opacity: 0, duration: 1, ease: 'power2.out' });
-    gsap.from('.cominciamo-child', {
-      opacity: 0,
-      y: 20,
-      duration: 0.8,
-      stagger: 0.2,
-      delay: 0.3,
-      ease: 'power2.out',
-    });
-  }, [showStart]);
-
   return (
     <>
       <div ref={wrapperRef}>
@@ -758,64 +745,7 @@ export function EntryExperience() {
         ))}
       </div>
 
-      {showStart && (
-        <div
-          ref={commenceRef}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 100,
-            background: '#000',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '1.5rem',
-          }}
-        >
-          <h1
-            className="cominciamo-child"
-            style={{
-              fontSize: 'clamp(2.5rem, 7vw, 5rem)',
-              color: '#a78bfa',
-              fontFamily: 'monospace',
-              fontWeight: 700,
-              margin: 0,
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Cominciamo dall&apos;inizio.
-          </h1>
-          <p
-            className="cominciamo-child"
-            style={{
-              color: '#94a3b8',
-              fontFamily: 'monospace',
-              margin: 0,
-              fontSize: 'clamp(1rem, 2vw, 1.25rem)',
-            }}
-          >
-            Il tuo universo ti attende.
-          </p>
-          <button
-            className="cominciamo-child"
-            onClick={() => router.push('/knowledge-graph')}
-            style={{
-              marginTop: '1rem',
-              border: '1px solid #7c3aed',
-              background: 'transparent',
-              color: '#a78bfa',
-              fontFamily: 'monospace',
-              fontSize: '1rem',
-              letterSpacing: '0.15em',
-              padding: '0.75rem 2.5rem',
-              cursor: 'pointer',
-            }}
-          >
-            [ INIZIA ]
-          </button>
-        </div>
-      )}
+      {showStart && <StoryJourney onComplete={() => router.push('/voice')} />}
     </>
   );
 }
