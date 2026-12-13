@@ -27,7 +27,14 @@ const STARS = Array.from({ length: STAR_COUNT }, (_, i) => {
   };
 });
 
-const SPLASH_BEATS = ['2026.', 'Ciao, Annalisa.', 'Benvenuta nel tuo universo personale.'];
+const SPLASH_BEATS = ['Ciao, Annalisa.', 'Benvenuta nel tuo universo personale.'];
+
+const BEACON_POSITIONS = [
+  { cx: '25%', cy: '32%' },
+  { cx: '72%', cy: '20%' },
+  { cx: '18%', cy: '68%' },
+  { cx: '74%', cy: '66%' },
+];
 
 const STATIONS = [
   {
@@ -100,8 +107,11 @@ export function EntryExperience() {
   const starSvgRef = useRef<SVGSVGElement>(null);
 
   // Splash beats
-  const splashSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
-  const splashTextRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
+  const splashSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
+  const splashTextRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
+
+  // Station beacons — bright points in the BH space
+  const beaconRefs = useRef<(SVGGElement | null)[]>([null, null, null, null]);
 
   // Refresh ScrollTrigger on resize
   useEffect(() => {
@@ -209,7 +219,7 @@ export function EntryExperience() {
         },
       });
 
-      // Station ScrollTriggers
+      // Station ScrollTriggers — approach beacon → dissolve to photo
       STATIONS.forEach((_, i) => {
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -221,28 +231,39 @@ export function EntryExperience() {
           },
         });
 
-        // Phase A (0 → 0.4): zoom in + text appear
-        tl.fromTo(
-          stationPhotoRefs.current[i],
-          { scale: 0.3, opacity: 0 },
-          { scale: 1, opacity: 1, ease: 'power2.out', duration: 0.4 }
-        ).fromTo(
-          stationTextRefs.current[i],
-          { opacity: 0, y: 20 },
-          { opacity: 1, y: 0, ease: 'power2.out', duration: 0.3 },
-          '<0.2'
+        // Phase A (0 → 0.4): beacon zooms toward viewer and fades out
+        tl.to(
+          beaconRefs.current[i],
+          { scale: 28, opacity: 0, ease: 'power2.in', duration: 0.4, transformOrigin: '50% 50%' },
+          0
         );
 
-        // Phase B (0.4 → 0.6): hold
-        tl.to({}, { duration: 0.2 });
+        // Phase B (0.3 → 0.6): photo + text dissolve in
+        tl.fromTo(
+          stationPhotoRefs.current[i],
+          { opacity: 0 },
+          { opacity: 1, ease: 'power2.out', duration: 0.3 },
+          0.3
+        ).fromTo(
+          stationTextRefs.current[i],
+          { opacity: 0, y: 15 },
+          { opacity: 1, y: 0, ease: 'power2.out', duration: 0.25 },
+          0.42
+        );
 
-        // Phase C (0.6 → 1.0): zoom out + text fade
-        tl.to(stationPhotoRefs.current[i], {
-          scale: 0.3,
+        // Phase C (0.55 → 0.65): hold
+        tl.to({}, { duration: 0.1 });
+
+        // Phase D (0.65 → 1.0): fade out photo + text, restore beacon
+        tl.to([stationPhotoRefs.current[i], stationTextRefs.current[i]], {
           opacity: 0,
           ease: 'power2.in',
-          duration: 0.4,
-        }).to(stationTextRefs.current[i], { opacity: 0, duration: 0.2 }, '<');
+          duration: 0.3,
+        }).to(
+          beaconRefs.current[i],
+          { scale: 1, opacity: 1, ease: 'power2.out', duration: 0.2 },
+          '<0.1'
+        );
       });
 
       // Suck-in timeline
@@ -359,6 +380,34 @@ export function EntryExperience() {
                 <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.5" />
               </linearGradient>
             </defs>
+            {/* Station beacons — bright destination points */}
+            {BEACON_POSITIONS.map((bp, i) => (
+              <g
+                key={i}
+                ref={(el) => {
+                  beaconRefs.current[i] = el;
+                }}
+              >
+                <circle
+                  cx={bp.cx}
+                  cy={bp.cy}
+                  r="18"
+                  fill="white"
+                  opacity="0.08"
+                  style={{ filter: 'blur(10px)' }}
+                />
+                <circle
+                  cx={bp.cx}
+                  cy={bp.cy}
+                  r="6"
+                  fill="white"
+                  opacity="0.6"
+                  style={{ filter: 'blur(2px)' }}
+                />
+                <circle cx={bp.cx} cy={bp.cy} r="2.5" fill="#e0d7ff" opacity="1" />
+              </g>
+            ))}
+
             {/* Outer corona */}
             <circle
               ref={coronaRef}
@@ -531,24 +580,22 @@ export function EntryExperience() {
               background: 'transparent',
               position: 'relative',
               zIndex: 2,
-              display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'center',
-              paddingTop: '12vh',
             }}
           >
-            {/* Photo + text container */}
+            {/* Photo + text container — absolutely positioned in upper area */}
             <div
               ref={(el) => {
                 stationPhotoRefs.current[i] = el;
               }}
               style={{
+                position: 'absolute',
+                top: '8vh',
+                left: 0,
+                right: 0,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 opacity: 0,
-                transform: 'scale(0.3)',
-                transformOrigin: 'center center',
               }}
             >
               {/* Photo frame */}
@@ -564,8 +611,8 @@ export function EntryExperience() {
                 <Image
                   src={station.photo}
                   alt={station.title}
-                  width={500}
-                  height={330}
+                  width={380}
+                  height={250}
                   style={{ objectFit: 'cover', display: 'block' }}
                 />
               </div>
