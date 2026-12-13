@@ -33,8 +33,10 @@ export function EntryExperience() {
   const textRef = useRef<HTMLDivElement>(null);
   const scrollHintRef = useRef<HTMLDivElement>(null);
   const diskRef = useRef<SVGCircleElement>(null);
+  const coronaRef = useRef<SVGCircleElement>(null);
   const coreRef = useRef<SVGCircleElement>(null);
   const ringRef = useRef<SVGEllipseElement>(null);
+  const ring2Ref = useRef<SVGEllipseElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const navigated = useRef(false);
 
@@ -109,9 +111,12 @@ export function EntryExperience() {
       });
 
       // --- Initial state for black hole elements ---
+      gsap.set(coronaRef.current, { scale: 0, transformOrigin: '50% 50%' });
       gsap.set(diskRef.current, { scale: 0, transformOrigin: '50% 50%' });
+      gsap.set('.inner-halo', { scale: 0, transformOrigin: '50% 50%' });
       gsap.set(coreRef.current, { scale: 0, transformOrigin: '50% 50%' });
       gsap.set(ringRef.current, { opacity: 0, transformOrigin: '50% 50%' });
+      gsap.set(ring2Ref.current, { opacity: 0, transformOrigin: '50% 50%' });
       gsap.set(overlayRef.current, { opacity: 0 });
 
       // --- ScrollTrigger scrub timeline ---
@@ -152,33 +157,42 @@ export function EntryExperience() {
         0
       );
 
-      // Phase 2 (0.3 → 0.6): black hole materializes
-      tl.to(
-        diskRef.current,
-        { scale: 1, ease: 'elastic.out(1,0.5)', transformOrigin: '50% 50%' },
-        0.3
-      ).to(coreRef.current, { scale: 1, ease: 'back.out(2)', transformOrigin: '50% 50%' }, 0.4);
+      // Phase 2 (0.25 → 0.65): black hole materializes — corona first, then disk, halo, core
+      tl.to(coronaRef.current, { scale: 1, ease: 'power2.out', transformOrigin: '50% 50%' }, 0.25)
+        .to(
+          diskRef.current,
+          { scale: 1, ease: 'elastic.out(1,0.5)', transformOrigin: '50% 50%' },
+          0.3
+        )
+        .to('.inner-halo', { scale: 1, ease: 'back.out(2)', transformOrigin: '50% 50%' }, 0.38)
+        .to(coreRef.current, { scale: 1, ease: 'back.out(2)', transformOrigin: '50% 50%' }, 0.42);
 
-      // Phase 3 (0.6 → 0.85): accretion ring + stars spiral in
+      // Phase 3 (0.6 → 0.85): dual rings materialize + counter-rotate; stars spiral in
       tl.to(
         ringRef.current,
         { opacity: 1, rotation: 360, ease: 'none', transformOrigin: '50% 50%' },
         0.6
-      ).to(
-        '.star',
-        {
-          opacity: 0,
-          attr: { cx: '50%', cy: '50%' },
-          ease: 'power2.in',
-          stagger: { each: 0.002, from: 'random' as const },
-          duration: 0.25,
-          overwrite: 'auto',
-        },
-        0.6
-      );
+      )
+        .to(
+          ring2Ref.current,
+          { opacity: 0.65, rotation: -360, ease: 'none', transformOrigin: '50% 50%' },
+          0.6
+        )
+        .to(
+          '.star',
+          {
+            opacity: 0,
+            attr: { cx: '50%', cy: '50%' },
+            ease: 'power2.in',
+            stagger: { each: 0.002, from: 'random' as const },
+            duration: 0.25,
+            overwrite: 'auto',
+          },
+          0.6
+        );
 
       // Phase 4 (0.85 → 1.0): black hole fills screen, fade to black
-      tl.to(diskRef.current, { scale: 20, ease: 'power4.in', transformOrigin: '50% 50%' }, 0.85).to(
+      tl.to(diskRef.current, { scale: 10, ease: 'power4.in', transformOrigin: '50% 50%' }, 0.85).to(
         overlayRef.current,
         { opacity: 1, ease: 'power2.in', duration: 0.1 },
         0.9
@@ -236,33 +250,67 @@ export function EntryExperience() {
         >
           <defs>
             <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#7c6af7" stopOpacity="0.8" />
+              <stop offset="0%" stopColor="#7c6af7" stopOpacity="0.9" />
               <stop offset="50%" stopColor="#f97316" stopOpacity="1" />
-              <stop offset="100%" stopColor="#7c6af7" stopOpacity="0.8" />
+              <stop offset="100%" stopColor="#7c6af7" stopOpacity="0.9" />
+            </linearGradient>
+            <linearGradient id="ring2Gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.5" />
+              <stop offset="50%" stopColor="#818cf8" stopOpacity="0.7" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.5" />
             </linearGradient>
           </defs>
-          {/* Accretion ring */}
-          <ellipse
-            ref={ringRef}
+          {/* Outer corona */}
+          <circle
+            ref={coronaRef}
             cx="50%"
             cy="50%"
-            rx="120"
-            ry="30"
-            fill="none"
-            stroke="url(#ringGradient)"
-            strokeWidth="6"
+            r="300"
+            fill="#1e1b4b"
+            style={{ filter: 'blur(70px)' }}
           />
           {/* Outer glow disk */}
           <circle
             ref={diskRef}
             cx="50%"
             cy="50%"
-            r="80"
-            fill="#4c1d95"
-            style={{ filter: 'blur(18px)' }}
+            r="180"
+            fill="#5b21b6"
+            style={{ filter: 'blur(28px)' }}
+          />
+          {/* Inner bright halo */}
+          <circle
+            cx="50%"
+            cy="50%"
+            r="90"
+            fill="#7c3aed"
+            className="inner-halo"
+            style={{ filter: 'blur(14px)' }}
+          />
+          {/* Outer accretion ring */}
+          <ellipse
+            ref={ring2Ref}
+            cx="50%"
+            cy="50%"
+            rx="210"
+            ry="52"
+            fill="none"
+            stroke="url(#ring2Gradient)"
+            strokeWidth="3"
+          />
+          {/* Primary accretion ring */}
+          <ellipse
+            ref={ringRef}
+            cx="50%"
+            cy="50%"
+            rx="155"
+            ry="39"
+            fill="none"
+            stroke="url(#ringGradient)"
+            strokeWidth="8"
           />
           {/* Black core */}
-          <circle ref={coreRef} cx="50%" cy="50%" r="30" fill="#000000" />
+          <circle ref={coreRef} cx="50%" cy="50%" r="50" fill="#000000" />
         </svg>
 
         {/* Splash text */}
