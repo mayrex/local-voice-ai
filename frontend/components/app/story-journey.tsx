@@ -3,9 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { gsap } from 'gsap';
-import { useGSAP } from '@gsap/react';
-
-gsap.registerPlugin(useGSAP);
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -987,10 +984,10 @@ function Scene07({ cfg }: { cfg: SceneConfig }) {
             <polygon points="0 0, 6 3, 0 6" fill={cfg.accent} opacity="0.5" />
           </marker>
         </defs>
-        {/* Dashed path A→B→C (approximate centers of photos) */}
+        {/* Dashed path A→B→C — pixel coords matching photo positions */}
         <polyline
           className="sj-map-path"
-          points="22%,22% 68%,45% 34%,70%"
+          points="270,210 820,340 400,500"
           fill="none"
           stroke={cfg.accent}
           strokeWidth="1.5"
