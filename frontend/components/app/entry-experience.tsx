@@ -94,6 +94,9 @@ export function EntryExperience() {
   const stationPhotoRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
   const stationTextRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
 
+  // Star field SVG — direct ref bypasses scope/fixed-positioning selector issue
+  const starSvgRef = useRef<SVGSVGElement>(null);
+
   // Refresh ScrollTrigger on resize
   useEffect(() => {
     const onResize = () => ScrollTrigger.refresh();
@@ -103,11 +106,14 @@ export function EntryExperience() {
 
   useGSAP(
     () => {
+      const stars = Array.from(starSvgRef.current?.querySelectorAll('circle') ?? []);
+      gsap.set([idleTextRef.current, scrollHintRef.current], { opacity: 0 });
+
       // Mount fade-in
-      gsap.from('.star', { opacity: 0, duration: 1.5, stagger: 0.01, ease: 'power2.out' });
+      gsap.from(stars, { opacity: 0, duration: 1.5, stagger: 0.01, ease: 'power2.out' });
 
       // Twinkling loop — starts after mount (delay 1.5s)
-      gsap.to('.star', {
+      gsap.to(stars, {
         opacity: (i: number, el: Element) => {
           const base = parseFloat(el.getAttribute('opacity') ?? '0.5');
           return Math.max(0.05, base + (Math.random() - 0.5) * 0.45);
@@ -121,7 +127,7 @@ export function EntryExperience() {
       });
 
       // Drift loop — starts after mount (delay 2s)
-      gsap.to('.star', {
+      gsap.to(stars, {
         attr: {
           cx: (i: number, el: Element) =>
             `${parseFloat(el.getAttribute('cx') ?? '50') + (Math.random() - 0.5) * 3}%`,
@@ -222,13 +228,13 @@ export function EntryExperience() {
 
       // 0 → 0.3: stars converge to center (overwrite: true kills drift loops)
       suckTl.to(
-        '.star',
+        stars,
         { attr: { cx: '50%', cy: '50%' }, ease: 'power2.in', duration: 0.3, overwrite: true },
         0
       );
 
       // 0.3 → 0.55: stars vanish (overwrite: 'auto' kills twinkling loop)
-      suckTl.to('.star', { opacity: 0, ease: 'power2.in', duration: 0.25, overwrite: 'auto' }, 0.3);
+      suckTl.to(stars, { opacity: 0, ease: 'power2.in', duration: 0.25, overwrite: 'auto' }, 0.3);
 
       // 0.55 → 0.9: corona + disk fill screen
       suckTl
@@ -266,10 +272,12 @@ export function EntryExperience() {
             zIndex: 1,
             background: '#0a0a12',
             overflow: 'hidden',
+            opacity: 0,
           }}
         >
           {/* Stars SVG */}
           <svg
+            ref={starSvgRef}
             style={{
               position: 'absolute',
               inset: 0,
