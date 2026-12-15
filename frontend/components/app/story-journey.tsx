@@ -173,28 +173,33 @@ function SceneIntro({ onNext }: { onNext: () => void }) {
       >
         Il viaggio inizia da qui
       </p>
-      <p
+      <button
         className="sj-hint"
         style={{
           position: 'absolute',
-          bottom: '2rem',
+          bottom: '2.5rem',
           left: '50%',
           transform: 'translateX(-50%)',
           fontFamily: 'monospace',
-          color: '#475569',
-          fontSize: '0.75rem',
+          fontSize: 'clamp(0.85rem,1.5vw,1rem)',
+          fontWeight: 400,
+          color: '#a78bfa',
+          background: 'transparent',
+          border: '1px solid #a78bfa',
+          padding: '0.75rem 2rem',
+          cursor: 'pointer',
           letterSpacing: '0.15em',
-          textTransform: 'uppercase',
+          whiteSpace: 'nowrap',
         }}
       >
-        ↓ scorri per iniziare
-      </p>
+        COMINCIAMO →
+      </button>
     </div>
   );
 }
 
 const ROW_COLORS = ['#a78bfa', '#e879f9', '#38bdf8', '#ffffff', '#a78bfa', '#e879f9', '#38bdf8'];
-const ROW_SCROLL_DURATIONS = [2, 2.5, 3.5, 5, 3.5, 2.5, 2];
+const ROW_SCROLL_DURATIONS = [1.2, 1.5, 2, 3, 2, 1.5, 1.2];
 const ROW_COUNT = 7;
 
 function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () => void }) {
@@ -220,16 +225,16 @@ function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () =>
         }
       });
 
-      // Phase 2 (t=2.5..3s): rows converge toward center and fade out
+      // Phase 2 (t=1.5..2s): rows converge toward center and fade out
       rowWrapperRefs.current.forEach((el, i) => {
         if (!el) return;
         const deltaY = ((3 - i) * H) / 8;
-        tl.to(el, { y: deltaY, opacity: 0, duration: 0.5, ease: 'power2.in' }, 2.5);
+        tl.to(el, { y: deltaY, opacity: 0, duration: 0.4, ease: 'power2.in' }, 1.5);
       });
 
-      // Final centered text fades in (t=2.7)
+      // Final centered text fades in (t=1.7)
       if (finalTextRef.current) {
-        tl.to(finalTextRef.current, { opacity: 1, duration: 0.4, ease: 'power2.out' }, 2.7);
+        tl.to(finalTextRef.current, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 1.7);
       }
     }, containerRef);
     return () => ctx.revert();

@@ -71,7 +71,6 @@ const STATIONS = [
 export function EntryExperience() {
   const router = useRouter();
   const [showStart, setShowStart] = useState(false);
-  const [showCominciamo, setShowCominciamo] = useState(false);
 
   // Container
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -88,9 +87,6 @@ export function EntryExperience() {
 
   // Section triggers
   const idleSectionRef = useRef<HTMLDivElement>(null);
-
-  // Cominciamo overlay
-  const overlayRef = useRef<HTMLDivElement>(null);
 
   // Station refs (array, populated via callback refs in JSX)
   const stationSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
@@ -459,22 +455,12 @@ export function EntryExperience() {
         trigger: stationSectionRefs.current[STATIONS.length - 1],
         start: 'top top',
         end: '+=1200',
-        onLeave: () => setShowCominciamo(true),
+        onLeave: () => setShowStart(true),
         once: true,
       });
     },
     { scope: wrapperRef }
   );
-
-  const handleCominciamo = () => {
-    if (!overlayRef.current) return;
-    gsap.to(overlayRef.current, {
-      backgroundColor: '#000',
-      duration: 0.4,
-      ease: 'power2.inOut',
-      onComplete: () => setShowStart(true),
-    });
-  };
 
   return (
     <>
@@ -757,37 +743,6 @@ export function EntryExperience() {
         ))}
       </div>
 
-      {showCominciamo && !showStart && (
-        <div
-          ref={overlayRef}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 100,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(0,0,0,0)',
-          }}
-        >
-          <button
-            onClick={handleCominciamo}
-            style={{
-              fontFamily: 'monospace',
-              fontSize: 'clamp(1rem,2.5vw,1.5rem)',
-              fontWeight: 400,
-              color: '#a78bfa',
-              background: 'transparent',
-              border: '1px solid #a78bfa',
-              padding: '1rem 2.5rem',
-              cursor: 'pointer',
-              letterSpacing: '0.15em',
-            }}
-          >
-            COMINCIAMO →
-          </button>
-        </div>
-      )}
       {showStart && <StoryJourney onComplete={() => router.push('/voice')} />}
     </>
   );
