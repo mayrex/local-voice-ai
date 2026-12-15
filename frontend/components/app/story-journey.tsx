@@ -136,7 +136,6 @@ function SceneIntro({ onNext }: { onNext: () => void }) {
   return (
     <div
       data-scene="-1"
-      onClick={onNext}
       style={{
         position: 'absolute',
         inset: 0,
@@ -146,7 +145,6 @@ function SceneIntro({ onNext }: { onNext: () => void }) {
         justifyContent: 'center',
         textAlign: 'center',
         padding: '2rem',
-        cursor: 'pointer',
       }}
     >
       <h1
@@ -175,6 +173,7 @@ function SceneIntro({ onNext }: { onNext: () => void }) {
       </p>
       <button
         className="sj-hint"
+        onClick={onNext}
         style={{
           position: 'absolute',
           bottom: '2.5rem',
@@ -225,16 +224,22 @@ function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () =>
         }
       });
 
-      // Phase 2 (t=1.5..2s): rows converge toward center and fade out
+      // Phase 2 (t=1.5..1.9s): rows physically converge toward center, fully visible
       rowWrapperRefs.current.forEach((el, i) => {
         if (!el) return;
         const deltaY = ((3 - i) * H) / 8;
-        tl.to(el, { y: deltaY, opacity: 0, duration: 0.4, ease: 'power2.in' }, 1.5);
+        tl.to(el, { y: deltaY, duration: 0.4, ease: 'power2.in' }, 1.5);
       });
 
-      // Final centered text fades in (t=1.7)
+      // t=1.9: all rows flash out together once converged
+      rowWrapperRefs.current.forEach((el) => {
+        if (!el) return;
+        tl.to(el, { opacity: 0, duration: 0.08, ease: 'none' }, 1.9);
+      });
+
+      // Final centered text fades in as rows disappear (t=1.85)
       if (finalTextRef.current) {
-        tl.to(finalTextRef.current, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 1.7);
+        tl.to(finalTextRef.current, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 1.85);
       }
     }, containerRef);
     return () => ctx.revert();
