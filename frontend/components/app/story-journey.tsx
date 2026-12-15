@@ -70,6 +70,13 @@ function slideLeft(el: Element | null, delay = 0) {
   );
 }
 
+// ─── Transition config ───────────────────────────────────────────────────────
+
+type TransitionConfig = { text: string; accent: string };
+const TRANSITIONS: Record<string, TransitionConfig> = {
+  t0: { text: 'Ogni storia ha un suo inizio', accent: '#a78bfa' },
+};
+
 // ─── Lightbox ────────────────────────────────────────────────────────────────
 
 function LightboxOverlay({ src, onClose }: { src: string; onClose: () => void }) {
@@ -181,6 +188,83 @@ function SceneIntro({ onNext }: { onNext: () => void }) {
         }}
       >
         ↓ scorri per iniziare
+      </p>
+    </div>
+  );
+}
+
+function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () => void }) {
+  const lastSpace = cfg.text.lastIndexOf(' ');
+  const line1 = lastSpace === -1 ? cfg.text : cfg.text.slice(0, lastSpace);
+  const line2 = lastSpace === -1 ? '' : cfg.text.slice(lastSpace + 1);
+  return (
+    <div
+      onClick={onNext}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        cursor: 'pointer',
+        background: '#000',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        textAlign: 'center',
+        padding: '2rem',
+      }}
+    >
+      {/* Accent bar */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '4px',
+          background: cfg.accent,
+        }}
+      />
+      <p
+        className="sj-trans-line1"
+        style={{
+          fontFamily: 'monospace',
+          fontSize: 'clamp(3rem,8vw,6rem)',
+          fontWeight: 700,
+          textTransform: 'uppercase',
+          color: cfg.accent,
+          margin: 0,
+          opacity: 0,
+        }}
+      >
+        {line1}
+      </p>
+      <p
+        className="sj-trans-line2"
+        style={{
+          fontFamily: 'monospace',
+          fontSize: 'clamp(2rem,5vw,4rem)',
+          fontWeight: 700,
+          textTransform: 'uppercase',
+          color: cfg.accent,
+          margin: 0,
+          opacity: 0,
+        }}
+      >
+        {line2}
+      </p>
+      <p
+        className="sj-trans-hint"
+        style={{
+          position: 'absolute',
+          bottom: '2rem',
+          fontFamily: 'monospace',
+          fontSize: '0.75rem',
+          textTransform: 'uppercase',
+          color: '#475569',
+          opacity: 0,
+        }}
+      >
+        ↓ scorri per continuare
       </p>
     </div>
   );
@@ -1402,7 +1486,7 @@ function Scene10({
 
 // ─── Enter transitions ────────────────────────────────────────────────────────
 
-function enterTransition(scene: number, el: Element) {
+function enterTransition(scene: number | string, el: Element) {
   switch (scene) {
     case -1: {
       // INTRO
@@ -1501,8 +1585,18 @@ function enterTransition(scene: number, el: Element) {
       slideUp(card, 0.3);
       break;
     }
-    default:
+    default: {
+      if (typeof scene === 'string') {
+        const line1 = el.querySelector('.sj-trans-line1');
+        const line2 = el.querySelector('.sj-trans-line2');
+        const hint = el.querySelector('.sj-trans-hint');
+        slideUp(line1, 0);
+        slideUp(line2, 0.15);
+        fadeIn(hint, 0.5);
+        return;
+      }
       fadeIn(el, 0);
+    }
   }
 }
 
@@ -1603,8 +1697,7 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
       opacity: 1,
       duration: 0.15,
       onComplete: () => {
-        // TODO(task-2): remove cast once enterTransition accepts number | string
-        if (sceneRef.current) enterTransition(scene as number, sceneRef.current);
+        if (sceneRef.current) enterTransition(scene, sceneRef.current);
       },
     });
   }, [scene]);
@@ -1654,6 +1747,11 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
     }
 
     if (scene === -1) return <SceneIntro onNext={() => navigate('forward')} />;
+    if (typeof scene === 'string') {
+      const cfg = TRANSITIONS[scene];
+      if (!cfg) return null;
+      return <SceneTransition cfg={cfg} onNext={() => navigate('forward')} />;
+    }
     if (!currentSceneCfg) return null;
 
     switch (scene) {
@@ -1739,7 +1837,7 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
                 zIndex: 10,
               }}
             >
-              {String(scene + 1).padStart(2, '0')} / 10
+              {String((scene as number) + 1).padStart(2, '0')} / 10
             </div>
 
             {/* Progress dots — right edge */}
