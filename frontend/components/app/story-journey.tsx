@@ -238,20 +238,22 @@ function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () =>
       >
         {line1}
       </p>
-      <p
-        className="sj-trans-line2"
-        style={{
-          fontFamily: 'monospace',
-          fontSize: 'clamp(2rem,5vw,4rem)',
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          color: cfg.accent,
-          margin: 0,
-          opacity: 0,
-        }}
-      >
-        {line2}
-      </p>
+      {line2 && (
+        <p
+          className="sj-trans-line2"
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(2rem,5vw,4rem)',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            color: cfg.accent,
+            margin: 0,
+            opacity: 0,
+          }}
+        >
+          {line2}
+        </p>
+      )}
       <p
         className="sj-trans-hint"
         style={{
@@ -1691,15 +1693,17 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
   // Animate scene on change
   useEffect(() => {
     if (!sceneRef.current) return;
-    // Reset container opacity then animate in
-    gsap.set(sceneRef.current, { opacity: 0 });
-    gsap.to(sceneRef.current, {
-      opacity: 1,
-      duration: 0.15,
-      onComplete: () => {
-        if (sceneRef.current) enterTransition(scene, sceneRef.current);
-      },
-    });
+    const ctx = gsap.context(() => {
+      gsap.set(sceneRef.current!, { opacity: 0 });
+      gsap.to(sceneRef.current!, {
+        opacity: 1,
+        duration: 0.15,
+        onComplete: () => {
+          if (sceneRef.current) enterTransition(scene, sceneRef.current);
+        },
+      });
+    }, sceneRef);
+    return () => ctx.revert();
   }, [scene]);
 
   // END state auto-redirect
@@ -1800,7 +1804,7 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
         }}
       >
         {/* Loading state */}
-        {!config && scene !== 10 && (
+        {!config && scene !== 10 && typeof scene === 'number' && (
           <div
             style={{
               position: 'absolute',
