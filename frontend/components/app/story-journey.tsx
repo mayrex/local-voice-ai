@@ -194,32 +194,43 @@ function SceneIntro({ onNext }: { onNext: () => void }) {
 }
 
 const ROW_COLORS = ['#a78bfa', '#e879f9', '#38bdf8', '#ffffff', '#a78bfa', '#e879f9', '#38bdf8'];
-const ROW_SPEEDS = [14, 12, 16, 13, 15, 11, 14];
+const ROW_SCROLL_DURATIONS = [2, 2.5, 3.5, 5, 3.5, 2.5, 2];
 const ROW_COUNT = 7;
 
 function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const rowWrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const finalTextRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
+      const tl = gsap.timeline();
+      const H = containerRef.current?.clientHeight ?? 0;
+
+      // Phase 1 (t=0..~2.5s): scroll rows at varying speeds
       rowRefs.current.forEach((el, i) => {
         if (!el) return;
         const halfW = el.scrollWidth / 2;
+        const dur = ROW_SCROLL_DURATIONS[i];
         if (i % 2 === 0) {
-          gsap.fromTo(
-            el,
-            { x: 0 },
-            { x: -halfW, duration: ROW_SPEEDS[i], repeat: -1, ease: 'none' }
-          );
+          tl.fromTo(el, { x: 0 }, { x: -halfW, duration: dur, ease: 'none' }, 0);
         } else {
-          gsap.fromTo(
-            el,
-            { x: -halfW },
-            { x: 0, duration: ROW_SPEEDS[i], repeat: -1, ease: 'none' }
-          );
+          tl.fromTo(el, { x: -halfW }, { x: 0, duration: dur, ease: 'none' }, 0);
         }
       });
+
+      // Phase 2 (t=2.5..3s): rows converge toward center and fade out
+      rowWrapperRefs.current.forEach((el, i) => {
+        if (!el) return;
+        const deltaY = ((3 - i) * H) / 8;
+        tl.to(el, { y: deltaY, opacity: 0, duration: 0.5, ease: 'power2.in' }, 2.5);
+      });
+
+      // Final centered text fades in (t=2.7)
+      if (finalTextRef.current) {
+        tl.to(finalTextRef.current, { opacity: 1, duration: 0.4, ease: 'power2.out' }, 2.7);
+      }
     }, containerRef);
     return () => ctx.revert();
   }, []);
@@ -242,6 +253,9 @@ function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () =>
       {Array.from({ length: ROW_COUNT }, (_, i) => (
         <div
           key={i}
+          ref={(el) => {
+            rowWrapperRefs.current[i] = el;
+          }}
           style={{
             overflow: 'hidden',
             display: 'flex',
@@ -266,6 +280,44 @@ function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () =>
           </div>
         </div>
       ))}
+      {/* Final centered text — fades in during convergence */}
+      <div
+        ref={finalTextRef}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: 0,
+          pointerEvents: 'none',
+          gap: '1.5rem',
+        }}
+      >
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(3rem,8vw,6rem)',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            color: ROW_COLORS[3],
+            textAlign: 'center',
+          }}
+        >
+          {cfg.text}
+        </div>
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontSize: '0.9rem',
+            color: 'rgba(255,255,255,0.4)',
+            letterSpacing: '0.1em',
+          }}
+        >
+          ↓ scorri per continuare
+        </div>
+      </div>
     </div>
   );
 }
