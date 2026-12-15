@@ -256,10 +256,9 @@ function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () =>
               whiteSpace: 'nowrap',
               display: 'inline-block',
               fontFamily: 'monospace',
-              fontSize: 'clamp(1.5rem,4vw,3rem)',
+              fontSize: 'clamp(2.5rem,5vw,4rem)',
               fontWeight: 700,
               textTransform: 'uppercase',
-              letterSpacing: '0.05em',
               color: ROW_COLORS[i],
             }}
           >
