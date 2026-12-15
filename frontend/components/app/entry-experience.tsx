@@ -28,7 +28,7 @@ const STARS = Array.from({ length: STAR_COUNT }, (_, i) => {
   };
 });
 
-const SPLASH_BEATS = ['Ciao, Annalisa.', 'Benvenuta nel tuo universo personale.'];
+const SPLASH_BEATS = ['Ciao, Annalisa.', 'Benvenuta in JARVIS'];
 
 const BEACON_POSITIONS = [
   { cx: '25%', cy: '32%' },
@@ -42,28 +42,28 @@ const STATIONS = [
     id: 1,
     label: '> SCHEDA 01',
     title: 'I RICORDI',
-    text: 'Ogni momento vissuto è un dato che il tuo universo custodisce. Annalisa, la tua storia è qui.',
+    text: 'Quando ci siamo conosciuti eravamo shy baka, tutti rincoglioniti',
     photo: '/experience/photos/photo_1_2026-12-13_10-16-43.jpg',
   },
   {
     id: 2,
     label: '> SCHEDA 02',
     title: 'LE CONNESSIONI',
-    text: 'Le persone che hai incontrato, i legami che hai creato. Jarvis li conosce tutti.',
+    text: 'Abbiamo conosciuto tante persone, tra cui il nostro fantastico gruppi di amici',
     photo: '/experience/photos/photo_2_2026-12-13_10-16-43.jpg',
   },
   {
     id: 3,
     label: '> SCHEDA 03',
     title: 'I PROGETTI',
-    text: 'Le idee che stai costruendo prendono forma. Il futuro si pianifica adesso.',
+    text: 'Siamo i piu forti afammock',
     photo: '/experience/photos/photo_3_2026-12-13_10-16-43.jpg',
   },
   {
     id: 4,
     label: '> SCHEDA 04',
     title: 'IL FUTURO',
-    text: 'Quello che verrà dipende da quello che sai. Sei pronta a esplorare?',
+    text: 'Aspiranti ingegneri in ferrari',
     photo: '/experience/photos/photo_4_2026-12-13_10-16-43.jpg',
   },
 ];
@@ -589,7 +589,7 @@ export function EntryExperience() {
                 fontFamily: 'monospace',
               }}
             >
-              Il tuo universo personale ti aspetta.
+              Jarvis ti aspetta
             </p>
             <div
               ref={scrollHintRef}
