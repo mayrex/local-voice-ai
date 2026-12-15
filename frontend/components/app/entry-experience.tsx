@@ -42,7 +42,7 @@ const STATIONS = [
     id: 1,
     label: '> SCHEDA 01',
     title: 'I RICORDI',
-    text: 'Quando ci siamo conosciuti eravamo shy baka, tutti rincoglioniti',
+    text: 'Quando ci siamo conosciuti eravamo molto shy baka...',
     photo: '/experience/photos/photo_1_2026-12-13_10-16-43.jpg',
   },
   {
@@ -56,14 +56,14 @@ const STATIONS = [
     id: 3,
     label: '> SCHEDA 03',
     title: 'I PROGETTI',
-    text: 'Siamo i piu forti afammock',
+    text: 'Negli anni abbiamo fatto tante cose. Siamo i piu forti afammock',
     photo: '/experience/photos/photo_3_2026-12-13_10-16-43.jpg',
   },
   {
     id: 4,
     label: '> SCHEDA 04',
     title: 'IL FUTURO',
-    text: 'Aspiranti ingegneri in ferrari',
+    text: 'In futuro saremo ingegneri che lavoreranno in F1 (te aerodinamica io struttura) CALMA',
     photo: '/experience/photos/photo_4_2026-12-13_10-16-43.jpg',
   },
 ];
@@ -71,6 +71,7 @@ const STATIONS = [
 export function EntryExperience() {
   const router = useRouter();
   const [showStart, setShowStart] = useState(false);
+  const [showCominciamo, setShowCominciamo] = useState(false);
 
   // Container
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -89,6 +90,7 @@ export function EntryExperience() {
   const idleSectionRef = useRef<HTMLDivElement>(null);
 
   // Cominciamo overlay
+  const overlayRef = useRef<HTMLDivElement>(null);
 
   // Station refs (array, populated via callback refs in JSX)
   const stationSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
@@ -457,12 +459,22 @@ export function EntryExperience() {
         trigger: stationSectionRefs.current[STATIONS.length - 1],
         start: 'top top',
         end: '+=1200',
-        onLeave: () => setShowStart(true),
+        onLeave: () => setShowCominciamo(true),
         once: true,
       });
     },
     { scope: wrapperRef }
   );
+
+  const handleCominciamo = () => {
+    if (!overlayRef.current) return;
+    gsap.to(overlayRef.current, {
+      backgroundColor: '#000',
+      duration: 0.4,
+      ease: 'power2.inOut',
+      onComplete: () => setShowStart(true),
+    });
+  };
 
   return (
     <>
@@ -745,6 +757,37 @@ export function EntryExperience() {
         ))}
       </div>
 
+      {showCominciamo && !showStart && (
+        <div
+          ref={overlayRef}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(0,0,0,0)',
+          }}
+        >
+          <button
+            onClick={handleCominciamo}
+            style={{
+              fontFamily: 'monospace',
+              fontSize: 'clamp(1rem,2.5vw,1.5rem)',
+              fontWeight: 400,
+              color: '#a78bfa',
+              background: 'transparent',
+              border: '1px solid #a78bfa',
+              padding: '1rem 2.5rem',
+              cursor: 'pointer',
+              letterSpacing: '0.15em',
+            }}
+          >
+            COMINCIAMO →
+          </button>
+        </div>
+      )}
       {showStart && <StoryJourney onComplete={() => router.push('/voice')} />}
     </>
   );
