@@ -16,3 +16,4 @@ inference/llama/models/
 *.egg-info/
 .claude/worktrees/
 .superpowers/
+.superpowers/sdd/
