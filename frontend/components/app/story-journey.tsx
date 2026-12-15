@@ -193,81 +193,80 @@ function SceneIntro({ onNext }: { onNext: () => void }) {
   );
 }
 
+const ROW_COLORS = ['#a78bfa', '#e879f9', '#38bdf8', '#ffffff', '#a78bfa', '#e879f9', '#38bdf8'];
+const ROW_SPEEDS = [14, 12, 16, 13, 15, 11, 14];
+const ROW_COUNT = 7;
+
 function SceneTransition({ cfg, onNext }: { cfg: TransitionConfig; onNext: () => void }) {
-  const lastSpace = cfg.text.lastIndexOf(' ');
-  const line1 = lastSpace === -1 ? cfg.text : cfg.text.slice(0, lastSpace);
-  const line2 = lastSpace === -1 ? '' : cfg.text.slice(lastSpace + 1);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      rowRefs.current.forEach((el, i) => {
+        if (!el) return;
+        const halfW = el.scrollWidth / 2;
+        if (i % 2 === 0) {
+          gsap.fromTo(
+            el,
+            { x: 0 },
+            { x: -halfW, duration: ROW_SPEEDS[i], repeat: -1, ease: 'none' }
+          );
+        } else {
+          gsap.fromTo(
+            el,
+            { x: -halfW },
+            { x: 0, duration: ROW_SPEEDS[i], repeat: -1, ease: 'none' }
+          );
+        }
+      });
+    }, containerRef);
+    return () => ctx.revert();
+  }, []);
+
   return (
     <div
+      ref={containerRef}
       onClick={onNext}
       style={{
         position: 'absolute',
         inset: 0,
-        cursor: 'pointer',
         background: '#000',
+        overflow: 'hidden',
+        cursor: 'pointer',
         display: 'flex',
         flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        textAlign: 'center',
-        padding: '2rem',
+        justifyContent: 'space-evenly',
       }}
     >
-      {/* Accent bar */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '4px',
-          background: cfg.accent,
-        }}
-      />
-      <p
-        className="sj-trans-line1"
-        style={{
-          fontFamily: 'monospace',
-          fontSize: 'clamp(3rem,8vw,6rem)',
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          color: cfg.accent,
-          margin: 0,
-          opacity: 0,
-        }}
-      >
-        {line1}
-      </p>
-      {line2 && (
-        <p
-          className="sj-trans-line2"
+      {Array.from({ length: ROW_COUNT }, (_, i) => (
+        <div
+          key={i}
           style={{
-            fontFamily: 'monospace',
-            fontSize: 'clamp(2rem,5vw,4rem)',
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            color: cfg.accent,
-            margin: 0,
-            opacity: 0,
+            overflow: 'hidden',
+            display: 'flex',
+            alignItems: 'center',
           }}
         >
-          {line2}
-        </p>
-      )}
-      <p
-        className="sj-trans-hint"
-        style={{
-          position: 'absolute',
-          bottom: '2rem',
-          fontFamily: 'monospace',
-          fontSize: '0.75rem',
-          textTransform: 'uppercase',
-          color: '#475569',
-          opacity: 0,
-        }}
-      >
-        ↓ scorri per continuare
-      </p>
+          <div
+            ref={(el) => {
+              rowRefs.current[i] = el;
+            }}
+            style={{
+              whiteSpace: 'nowrap',
+              display: 'inline-block',
+              fontFamily: 'monospace',
+              fontSize: 'clamp(1.5rem,4vw,3rem)',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              color: ROW_COLORS[i],
+            }}
+          >
+            {`${cfg.text} · `.repeat(8)}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -1588,15 +1587,7 @@ function enterTransition(scene: number | string, el: Element) {
       break;
     }
     default: {
-      if (typeof scene === 'string') {
-        const line1 = el.querySelector('.sj-trans-line1');
-        const line2 = el.querySelector('.sj-trans-line2');
-        const hint = el.querySelector('.sj-trans-hint');
-        slideUp(line1, 0);
-        slideUp(line2, 0.15);
-        fadeIn(hint, 0.5);
-        return;
-      }
+      if (typeof scene === 'string') return;
       fadeIn(el, 0);
     }
   }
