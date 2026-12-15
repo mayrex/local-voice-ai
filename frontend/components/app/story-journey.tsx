@@ -125,10 +125,11 @@ function LightboxOverlay({ src, onClose }: { src: string; onClose: () => void })
 
 // ─── Scene renders ───────────────────────────────────────────────────────────
 
-function SceneIntro() {
+function SceneIntro({ onNext }: { onNext: () => void }) {
   return (
     <div
       data-scene="-1"
+      onClick={onNext}
       style={{
         position: 'absolute',
         inset: 0,
@@ -138,6 +139,7 @@ function SceneIntro() {
         justifyContent: 'center',
         textAlign: 'center',
         padding: '2rem',
+        cursor: 'pointer',
       }}
     >
       <h1
@@ -1646,7 +1648,7 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
       );
     }
 
-    if (scene === -1) return <SceneIntro />;
+    if (scene === -1) return <SceneIntro onNext={() => navigate('forward')} />;
     if (!currentSceneCfg) return null;
 
     switch (scene) {
