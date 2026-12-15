@@ -164,7 +164,7 @@ function SceneIntro({ onNext }: { onNext: () => void }) {
           margin: '1.5rem 0 0',
         }}
       >
-        Il tuo universo ti attende.
+        Il viaggio inizia da qui
       </p>
       <p
         className="sj-hint"
@@ -1506,6 +1506,10 @@ function enterTransition(scene: number, el: Element) {
   }
 }
 
+// ─── Scene sequence ───────────────────────────────────────────────────────────
+
+export const SCENE_SEQUENCE: (number | string)[] = [-1, 't0', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function StoryJourney({ onComplete }: { onComplete: () => void }) {
@@ -1513,7 +1517,7 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
   const endTextRef = useRef<HTMLParagraphElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
 
-  const [scene, setScene] = useState<number>(-1);
+  const [scene, setScene] = useState<number | string>(-1);
   const [config, setConfig] = useState<StoryConfig | null>(null);
   const [transitioning, setTransitioning] = useState(false);
   const [lightbox, setLightbox] = useState<string | null>(null);
@@ -1531,10 +1535,10 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
     (dir: 'forward' | 'back') => {
       if (transitioning) return;
       if (lightbox) return;
-      const next = dir === 'forward' ? scene + 1 : scene - 1;
-      if (next < -1) return;
-      if (next > 10) {
-        onComplete();
+      const idx = SCENE_SEQUENCE.indexOf(scene);
+      const next = SCENE_SEQUENCE[dir === 'forward' ? idx + 1 : idx - 1];
+      if (next === undefined) {
+        if (dir === 'forward') onComplete();
         return;
       }
       setTransitioning(true);
@@ -1599,7 +1603,8 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
       opacity: 1,
       duration: 0.15,
       onComplete: () => {
-        if (sceneRef.current) enterTransition(scene, sceneRef.current);
+        // TODO(task-2): remove cast once enterTransition accepts number | string
+        if (sceneRef.current) enterTransition(scene as number, sceneRef.current);
       },
     });
   }, [scene]);
@@ -1616,8 +1621,8 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
     return () => clearTimeout(t);
   }, [scene, onComplete]);
 
-  const currentSceneCfg = config?.scenes[scene] ?? null;
-  const showChrome = scene >= 0 && scene <= 9;
+  const currentSceneCfg = typeof scene === 'number' ? (config?.scenes[scene] ?? null) : null;
+  const showChrome = typeof scene === 'number' && scene >= 0 && scene <= 9;
 
   const renderScene = () => {
     if (scene === 10) {
@@ -1770,7 +1775,7 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
         )}
 
         {/* Back button — bottom left */}
-        {scene > -1 && (
+        {SCENE_SEQUENCE.indexOf(scene) > 0 && (
           <button
             onClick={() => navigate('back')}
             style={{
