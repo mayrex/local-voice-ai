@@ -7,6 +7,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { StoryJourney } from '@/components/app/story-journey';
+import { startAudio } from '@/lib/audio-manager';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -102,6 +103,20 @@ export function EntryExperience() {
 
   // Station beacons — bright points in the BH space
   const beaconRefs = useRef<(SVGGElement | null)[]>([null, null, null, null]);
+
+  // Start audio on first real user-activation event. No `once` — if play()
+  // is blocked the listener must stay alive for the next gesture.
+  useEffect(() => {
+    const tryStart = () => startAudio('/music/milk-cassette-x.mp3');
+    document.addEventListener('click', tryStart);
+    document.addEventListener('keydown', tryStart);
+    document.addEventListener('touchstart', tryStart);
+    return () => {
+      document.removeEventListener('click', tryStart);
+      document.removeEventListener('keydown', tryStart);
+      document.removeEventListener('touchstart', tryStart);
+    };
+  }, []);
 
   // Refresh ScrollTrigger on resize
   useEffect(() => {
@@ -464,7 +479,7 @@ export function EntryExperience() {
 
   return (
     <>
-      <div ref={wrapperRef}>
+      <div ref={wrapperRef} onClick={() => startAudio('/music/milk-cassette-x.mp3')}>
         {/* Fixed BH layer — always in viewport */}
         <div
           ref={blackHoleLayerRef}

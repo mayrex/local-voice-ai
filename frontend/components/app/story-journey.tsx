@@ -75,6 +75,7 @@ function slideLeft(el: Element | null, delay = 0) {
 type TransitionConfig = { text: string; accent: string };
 const TRANSITIONS: Record<string, TransitionConfig> = {
   t0: { text: 'Ogni storia ha un suo inizio', accent: '#a78bfa' },
+  wintro: { text: 'la nostra era', accent: '#e879f9' },
 };
 
 // ─── Lightbox ────────────────────────────────────────────────────────────────
@@ -1546,6 +1547,775 @@ function Scene10({
   );
 }
 
+// ─── Chat Wrapped — real stats from parse_chat.py ────────────────────────────
+
+const WRAPPED = {
+  totalMsgs: 127682,
+  domenico: 76771,
+  domenicoPct: 60,
+  annalisa: 50911,
+  annalisaPct: 40,
+  peakDate: '20 giu 2024',
+  peakCount: 1243,
+  nightMsgs: 24470,
+  media: 14442,
+  puahaha: 1294,
+  skull: 1045,
+  bro: 1562,
+  vabbia: 2068,
+  cazzo: 2591,
+};
+
+// ─── Wrapped Page 1 — Numbers ────────────────────────────────────────────────
+
+function WrappedPage1() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const counterRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      const obj = { val: 0 };
+      gsap.to(obj, {
+        val: WRAPPED.totalMsgs,
+        duration: 1.6,
+        ease: 'power2.out',
+        delay: 0.4,
+        onUpdate() {
+          if (counterRef.current)
+            counterRef.current.textContent = Math.round(obj.val).toLocaleString('it-IT');
+        },
+      });
+      gsap.from('.w-header', { opacity: 0, y: -24, duration: 0.5 });
+      gsap.from('.w-tagline', { opacity: 0, duration: 0.6, delay: 1.2 });
+      gsap.from('.w-stat', {
+        opacity: 0,
+        x: -40,
+        stagger: 0.1,
+        duration: 0.5,
+        delay: 1.6,
+        ease: 'power3.out',
+      });
+    }, containerRef);
+    return () => ctx.revert();
+  }, []);
+
+  const stats = [
+    { label: 'domenico ha scritto', value: '76.771', note: '60%', accent: '#e879f9' },
+    { label: 'annalisa ha scritto', value: '50.911', note: '40%', accent: '#38bdf8' },
+    { label: 'giornata più intensa', value: '1.243 msg', note: '20 giu 2024', accent: '#a78bfa' },
+    { label: 'messaggi notturni', value: '24.470', note: 'dopo le 23', accent: '#e879f9' },
+    { label: 'media e sticker', value: '14.442', note: '😭', accent: '#38bdf8' },
+  ];
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        background: '#000',
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        padding: 'clamp(1.5rem, 4vw, 3rem)',
+      }}
+    >
+      {/* Radial glow */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '-20%',
+          right: '-10%',
+          width: '50vw',
+          height: '50vw',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, #e879f922 0%, transparent 70%)',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Header row */}
+      <div
+        className="w-header"
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '0.5rem',
+        }}
+      >
+        <span
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(0.6rem, 1.2vw, 0.8rem)',
+            letterSpacing: '0.2em',
+            color: '#e879f9',
+            textTransform: 'uppercase',
+          }}
+        >
+          CHAT WRAPPED
+        </span>
+        <span
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(0.6rem, 1.2vw, 0.8rem)',
+            color: 'rgba(255,255,255,0.3)',
+            letterSpacing: '0.1em',
+          }}
+        >
+          set 2021 → dic 2026
+        </span>
+      </div>
+
+      {/* Main counter + stats */}
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          gap: '0.5rem',
+        }}
+      >
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontWeight: 700,
+            fontSize: 'clamp(4rem, 14vw, 9rem)',
+            color: '#fff',
+            lineHeight: 0.9,
+            letterSpacing: '-0.03em',
+          }}
+        >
+          <span ref={counterRef}>0</span>
+        </div>
+        <div
+          className="w-tagline"
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(0.85rem, 2vw, 1.2rem)',
+            color: '#e879f9',
+            letterSpacing: '0.08em',
+            marginBottom: 'clamp(1.5rem, 4vh, 3rem)',
+          }}
+        >
+          messaggi in 5 anni.
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.75rem',
+            borderTop: '1px solid rgba(255,255,255,0.08)',
+            paddingTop: '1.5rem',
+          }}
+        >
+          {stats.map((stat, i) => (
+            <div
+              key={i}
+              className="w-stat"
+              style={{ display: 'flex', alignItems: 'baseline', gap: '0.75rem' }}
+            >
+              <span
+                style={{
+                  fontFamily: 'monospace',
+                  fontSize: 'clamp(0.65rem, 1.3vw, 0.8rem)',
+                  color: 'rgba(255,255,255,0.4)',
+                  minWidth: '12ch',
+                  flexShrink: 0,
+                }}
+              >
+                {stat.label}
+              </span>
+              <div
+                style={{
+                  flex: 1,
+                  height: '1px',
+                  background: 'rgba(255,255,255,0.08)',
+                  marginBottom: '2px',
+                }}
+              />
+              <span
+                style={{
+                  fontFamily: 'monospace',
+                  fontSize: 'clamp(0.85rem, 1.8vw, 1.1rem)',
+                  fontWeight: 700,
+                  color: stat.accent,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {stat.value}
+              </span>
+              <span
+                style={{
+                  fontFamily: 'monospace',
+                  fontSize: 'clamp(0.6rem, 1vw, 0.72rem)',
+                  color: 'rgba(255,255,255,0.3)',
+                }}
+              >
+                {stat.note}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Page dots */}
+      <div
+        style={{
+          display: 'flex',
+          gap: '0.4rem',
+          justifyContent: 'center',
+          paddingBottom: '0.25rem',
+        }}
+      >
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            style={{
+              width: i === 0 ? '1.5rem' : '0.4rem',
+              height: '0.3rem',
+              borderRadius: '999px',
+              background: i === 0 ? '#e879f9' : 'rgba(255,255,255,0.2)',
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Wrapped Page 2 — Tormentoni ─────────────────────────────────────────────
+
+function WrappedPage2() {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.from('.w2-header', { opacity: 0, y: -20, duration: 0.4 });
+      gsap.from('.w2-skull', {
+        opacity: 0,
+        scale: 0.5,
+        duration: 0.5,
+        delay: 0.3,
+        ease: 'back.out(2)',
+      });
+      gsap.from('.w2-item', {
+        opacity: 0,
+        x: -40,
+        stagger: 0.1,
+        duration: 0.45,
+        delay: 0.5,
+        ease: 'power3.out',
+      });
+      gsap.from('.w2-quote', { opacity: 0, y: 20, duration: 0.5, delay: 1.0 });
+    }, containerRef);
+    return () => ctx.revert();
+  }, []);
+
+  const items = [
+    { word: 'PUAHAHA', count: '×1.294', note: 'ridere senza fiato', accent: '#e879f9' },
+    { word: 'bro', count: '×1.562', note: 'ma siete amici o colleghi?', accent: '#38bdf8' },
+    { word: 'vabbè', count: '×2.068', note: 'significa tutto e niente', accent: '#a78bfa' },
+    { word: 'cazzo', count: '×2.591', note: 'è italiano, dai', accent: '#e879f9' },
+  ];
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        background: '#060010',
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        padding: 'clamp(1.5rem, 4vw, 3rem)',
+      }}
+    >
+      {/* Radial glow */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: '-10%',
+          left: '-5%',
+          width: '40vw',
+          height: '40vw',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, #38bdf822 0%, transparent 70%)',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Header */}
+      <div
+        className="w2-header"
+        style={{
+          fontFamily: 'monospace',
+          fontSize: 'clamp(0.6rem, 1.2vw, 0.8rem)',
+          letterSpacing: '0.2em',
+          color: '#38bdf8',
+          textTransform: 'uppercase',
+          marginBottom: 'clamp(1rem, 3vh, 2rem)',
+        }}
+      >
+        TORMENTONI &amp; INSIDE JOKES
+      </div>
+
+      {/* Skull feature */}
+      <div
+        className="w2-skull"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '1rem',
+          marginBottom: 'clamp(1rem, 3vh, 2rem)',
+        }}
+      >
+        <span style={{ fontSize: 'clamp(2.5rem, 7vw, 4.5rem)', lineHeight: 1 }}>💀</span>
+        <div>
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontWeight: 700,
+              fontSize: 'clamp(2rem, 6vw, 3.5rem)',
+              color: '#fff',
+              lineHeight: 1,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            ×1.045
+          </div>
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontSize: 'clamp(0.65rem, 1.2vw, 0.8rem)',
+              color: 'rgba(255,255,255,0.4)',
+              marginTop: '0.2rem',
+            }}
+          >
+            l&apos;emoji di default. 1045 &ldquo;morti&rdquo; in 5 anni.
+          </div>
+        </div>
+      </div>
+
+      {/* Item rows */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.6rem',
+          borderTop: '1px solid rgba(255,255,255,0.06)',
+          paddingTop: '1rem',
+          marginBottom: 'clamp(1rem, 2.5vh, 1.5rem)',
+        }}
+      >
+        {items.map((item, i) => (
+          <div
+            key={i}
+            className="w2-item"
+            style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+          >
+            <span
+              style={{
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                fontSize: 'clamp(0.9rem, 2vw, 1.2rem)',
+                color: item.accent,
+                minWidth: '8ch',
+              }}
+            >
+              {item.word}
+            </span>
+            <span
+              style={{
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                fontSize: 'clamp(0.85rem, 1.8vw, 1.1rem)',
+                color: '#fff',
+              }}
+            >
+              {item.count}
+            </span>
+            <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.06)' }} />
+            <span
+              style={{
+                fontFamily: 'monospace',
+                fontSize: 'clamp(0.6rem, 1vw, 0.72rem)',
+                color: 'rgba(255,255,255,0.3)',
+              }}
+            >
+              {item.note}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Quote box */}
+      <div
+        className="w2-quote"
+        style={{
+          borderLeft: '2px solid #e879f9',
+          paddingLeft: '1rem',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.3rem',
+          flex: 1,
+          justifyContent: 'center',
+        }}
+      >
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(0.6rem, 1.1vw, 0.72rem)',
+            letterSpacing: '0.15em',
+            color: 'rgba(255,255,255,0.3)',
+            textTransform: 'uppercase',
+          }}
+        >
+          momento iconico — 18 set 2021
+        </div>
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(0.75rem, 1.5vw, 0.9rem)',
+            color: '#fff',
+          }}
+        >
+          &ldquo;127 anime visti&rdquo;
+        </div>
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(0.72rem, 1.3vw, 0.85rem)',
+            color: 'rgba(255,255,255,0.5)',
+            fontStyle: 'italic',
+          }}
+        >
+          Domenico: MADONNA / MI INCHINO 🙇🏻
+        </div>
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontSize: 'clamp(0.72rem, 1.3vw, 0.85rem)',
+            color: 'rgba(255,255,255,0.5)',
+            fontStyle: 'italic',
+          }}
+        >
+          Annalisa: PUAHAHAHAHAHAHAH
+        </div>
+      </div>
+
+      {/* Page dots */}
+      <div
+        style={{
+          display: 'flex',
+          gap: '0.4rem',
+          justifyContent: 'center',
+          paddingTop: 'clamp(0.75rem, 2vh, 1.5rem)',
+        }}
+      >
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            style={{
+              width: i === 1 ? '1.5rem' : '0.4rem',
+              height: '0.3rem',
+              borderRadius: '999px',
+              background: i === 1 ? '#38bdf8' : 'rgba(255,255,255,0.2)',
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Wrapped Page 3 — Archetipi + Punchline ───────────────────────────────────
+
+function WrappedPage3() {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.from('.w3-left', { opacity: 0, x: -60, duration: 0.6, ease: 'power3.out' });
+      gsap.from('.w3-right', { opacity: 0, x: 60, duration: 0.6, delay: 0.15, ease: 'power3.out' });
+      gsap.from('.w3-divider', {
+        scaleY: 0,
+        duration: 0.5,
+        delay: 0.4,
+        transformOrigin: 'top center',
+        ease: 'power2.inOut',
+      });
+      gsap.from('.w3-punch', {
+        opacity: 0,
+        scale: 0.9,
+        duration: 0.5,
+        delay: 0.8,
+        ease: 'back.out(1.4)',
+      });
+      gsap.from('.w3-exit', { opacity: 0, duration: 0.4, delay: 1.2 });
+    }, containerRef);
+    return () => ctx.revert();
+  }, []);
+
+  const leftTraits = [
+    'Spiega tutto.',
+    'Sbaglia a scrivere.',
+    'Manda sticker a caso.',
+    'Scrive tutto in MAIUSCOLO.',
+    'Suona il pianoforte la notte.',
+  ];
+  const rightTraits = [
+    '1.294 PUAHAHA.',
+    '127 anime visti.',
+    'Risponde con una parola.',
+    'Poi ride.',
+    '1.045 skull emoji.',
+  ];
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        background: '#000',
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      {/* Top split */}
+      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+        {/* Left — Domenico */}
+        <div
+          className="w3-left"
+          style={{
+            flex: 1,
+            background: '#0a0a1a',
+            padding: 'clamp(1.5rem, 4vw, 2.5rem)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            gap: '0.6rem',
+          }}
+        >
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontSize: 'clamp(0.55rem, 1vw, 0.7rem)',
+              letterSpacing: '0.2em',
+              color: '#e879f9',
+              textTransform: 'uppercase',
+            }}
+          >
+            IL VERBOSO
+          </div>
+          <div
+            style={{
+              fontFamily: 'Georgia, serif',
+              fontSize: 'clamp(1.2rem, 3vw, 1.8rem)',
+              color: '#fff',
+              fontWeight: 400,
+            }}
+          >
+            Domenico
+          </div>
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontWeight: 700,
+              fontSize: 'clamp(1.8rem, 5vw, 3rem)',
+              color: '#e879f9',
+              lineHeight: 1,
+            }}
+          >
+            60%
+          </div>
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontSize: 'clamp(0.55rem, 1vw, 0.7rem)',
+              color: 'rgba(255,255,255,0.3)',
+              letterSpacing: '0.1em',
+            }}
+          >
+            dei messaggi
+          </div>
+          <div
+            style={{
+              width: '2rem',
+              height: '1px',
+              background: 'rgba(232,121,249,0.4)',
+              margin: '0.1rem 0',
+            }}
+          />
+          {leftTraits.map((t, i) => (
+            <div
+              key={i}
+              style={{
+                fontFamily: 'monospace',
+                fontSize: 'clamp(0.65rem, 1.3vw, 0.8rem)',
+                color: 'rgba(255,255,255,0.5)',
+                lineHeight: 1.4,
+              }}
+            >
+              {t}
+            </div>
+          ))}
+        </div>
+
+        {/* Divider */}
+        <div
+          className="w3-divider"
+          style={{ width: '1px', background: 'rgba(255,255,255,0.08)', flexShrink: 0 }}
+        />
+
+        {/* Right — Annalisa */}
+        <div
+          className="w3-right"
+          style={{
+            flex: 1,
+            background: '#07001a',
+            padding: 'clamp(1.5rem, 4vw, 2.5rem)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            gap: '0.6rem',
+          }}
+        >
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontSize: 'clamp(0.55rem, 1vw, 0.7rem)',
+              letterSpacing: '0.2em',
+              color: '#38bdf8',
+              textTransform: 'uppercase',
+            }}
+          >
+            IL GENERALE
+          </div>
+          <div
+            style={{
+              fontFamily: 'Georgia, serif',
+              fontSize: 'clamp(1.2rem, 3vw, 1.8rem)',
+              color: '#fff',
+              fontWeight: 400,
+            }}
+          >
+            Annalisa
+          </div>
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontWeight: 700,
+              fontSize: 'clamp(1.8rem, 5vw, 3rem)',
+              color: '#38bdf8',
+              lineHeight: 1,
+            }}
+          >
+            40%
+          </div>
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontSize: 'clamp(0.55rem, 1vw, 0.7rem)',
+              color: 'rgba(255,255,255,0.3)',
+              letterSpacing: '0.1em',
+            }}
+          >
+            dei messaggi (che valgono il doppio)
+          </div>
+          <div
+            style={{
+              width: '2rem',
+              height: '1px',
+              background: 'rgba(56,189,248,0.4)',
+              margin: '0.1rem 0',
+            }}
+          />
+          {rightTraits.map((t, i) => (
+            <div
+              key={i}
+              style={{
+                fontFamily: 'monospace',
+                fontSize: 'clamp(0.65rem, 1.3vw, 0.8rem)',
+                color: 'rgba(255,255,255,0.5)',
+                lineHeight: 1.4,
+              }}
+            >
+              {t}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Punchline */}
+      <div
+        className="w3-punch"
+        style={{
+          padding: 'clamp(1rem, 3vh, 1.5rem) clamp(1.5rem, 4vw, 2.5rem)',
+          textAlign: 'center',
+          borderTop: '1px solid rgba(255,255,255,0.08)',
+          background: '#050005',
+        }}
+      >
+        <p
+          style={{
+            fontFamily: 'Georgia, serif',
+            fontSize: 'clamp(0.85rem, 2vw, 1.15rem)',
+            fontStyle: 'italic',
+            color: '#f8fafc',
+            margin: 0,
+            lineHeight: 1.6,
+          }}
+        >
+          &ldquo;60% delle parole: sue. 100% della roba importante: tua.&rdquo;
+        </p>
+      </div>
+
+      {/* Page dots + exit hint */}
+      <div
+        className="w3-exit"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '0.4rem',
+          padding: '0.75rem',
+          background: '#050005',
+        }}
+      >
+        <div style={{ display: 'flex', gap: '0.4rem' }}>
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              style={{
+                width: i === 2 ? '1.5rem' : '0.4rem',
+                height: '0.3rem',
+                borderRadius: '999px',
+                background: i === 2 ? '#a78bfa' : 'rgba(255,255,255,0.2)',
+              }}
+            />
+          ))}
+        </div>
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontSize: '0.65rem',
+            color: 'rgba(255,255,255,0.2)',
+            letterSpacing: '0.1em',
+          }}
+        >
+          scorri per continuare
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Enter transitions ────────────────────────────────────────────────────────
 
 function enterTransition(scene: number | string, el: Element) {
@@ -1656,7 +2426,24 @@ function enterTransition(scene: number | string, el: Element) {
 
 // ─── Scene sequence ───────────────────────────────────────────────────────────
 
-export const SCENE_SEQUENCE: (number | string)[] = [-1, 't0', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+export const SCENE_SEQUENCE: (number | string)[] = [
+  -1,
+  't0',
+  0,
+  1,
+  2,
+  'wintro',
+  'w0',
+  'w1',
+  'w2',
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+];
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
@@ -1804,6 +2591,9 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
 
     if (scene === -1) return <SceneIntro onNext={() => navigate('forward')} />;
     if (typeof scene === 'string') {
+      if (scene === 'w0') return <WrappedPage1 />;
+      if (scene === 'w1') return <WrappedPage2 />;
+      if (scene === 'w2') return <WrappedPage3 />;
       const cfg = TRANSITIONS[scene];
       if (!cfg) return null;
       return <SceneTransition cfg={cfg} onNext={() => navigate('forward')} />;
