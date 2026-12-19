@@ -11,9 +11,7 @@ const WRAPPED = {
   annalisaPct: 40,
   domenico: 76_771,
   annalisa: 50_911,
-  peakDate: '20 GIU 2024',
   peakCount: 1_243,
-  peakHour: 0,
   peakHourMsgs: 14_494,
   nightMsgs: 24_470,
   media: 14_442,
@@ -23,7 +21,6 @@ const WRAPPED = {
   bro: 1_562,
   vabbia: 2_068,
   cazzo: 2_591,
-  range: 'set 2021 → dic 2026',
 };
 
 const HOURLY = [
@@ -105,8 +102,20 @@ function StoryProgressBar({ scene }: { scene: number | string }) {
 // ─── SceneIntro ───────────────────────────────────────────────────────────────
 
 function SceneIntro({ onNext }: { onNext: () => void }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.from('.sj-title', { opacity: 0, duration: 0.6, ease: 'power2.out' });
+      gsap.from('.sj-copy', { opacity: 0, duration: 0.6, delay: 0.2, ease: 'power2.out' });
+      gsap.from('.sj-hint', { opacity: 0, duration: 0.6, delay: 0.5, ease: 'power2.out' });
+    }, containerRef);
+    return () => ctx.revert();
+  }, []);
+
   return (
     <div
+      ref={containerRef}
       data-scene="-1"
       style={{
         position: 'absolute',
@@ -475,7 +484,7 @@ function WrappedPage1() {
             height: '4px',
             borderRadius: '999px',
             overflow: 'hidden',
-            background: 'linear-gradient(to right, #e879f9 60%, #00f0ff 60%)',
+            background: `linear-gradient(to right, #e879f9 ${WRAPPED.domenicoPct}%, #00f0ff ${WRAPPED.domenicoPct}%)`,
           }}
         />
       </div>
