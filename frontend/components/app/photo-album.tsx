@@ -3,18 +3,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 
-const ALBUM_PHOTOS = Array.from({ length: 20 }, (_, i) => {
-  const realPaths = [
-    '/experience/photos/photo_1_2026-12-13_10-16-43.jpg',
-    '/experience/photos/photo_2_2026-12-13_10-16-43.jpg',
-    '/experience/photos/photo_3_2026-12-13_10-16-43.jpg',
-    '/experience/photos/photo_4_2026-12-13_10-16-43.jpg',
-  ];
-  return { n: i + 1, src: realPaths[i] ?? null };
-});
+// Photos 05–20 are test placeholders (public/experience/photos/prova/) until the real ones are chosen.
+const ALBUM_PHOTOS = [
+  '/experience/photos/photo_1_2026-12-13_10-16-43.jpg',
+  '/experience/photos/photo_2_2026-12-13_10-16-43.jpg',
+  '/experience/photos/photo_3_2026-12-13_10-16-43.jpg',
+  '/experience/photos/photo_4_2026-12-13_10-16-43.jpg',
+  ...Array.from(
+    { length: 16 },
+    (_, i) => `/experience/photos/prova/prova_${String(i + 5).padStart(2, '0')}.jpg`
+  ),
+].map((src, i) => ({ n: i + 1, src }));
+
+// Desktop-only layout: every polaroid must fit on one screen, so card size is derived from the
+// grid box (container query units) instead of the column width.
+const COLS = 7;
+const ROWS = Math.ceil(ALBUM_PHOTOS.length / COLS);
+const GAP = 'clamp(10px, 1.6vw, 28px)';
+const POLAROID_RATIO = 0.82; // width / height, classic instant-film card
+const CARD_HEIGHT = `min((100cqh - ${ROWS - 1} * ${GAP}) / ${ROWS}, (100cqw - ${COLS - 1} * ${GAP}) / ${COLS} / ${POLAROID_RATIO})`;
+const CARD_SHADOW = '0 6px 18px rgba(0,0,0,0.55), 0 0 24px rgba(199,125,255,0.12)';
+const CARD_SHADOW_HOVER = '0 18px 40px rgba(0,0,0,0.6), 0 0 36px rgba(199,125,255,0.45)';
 
 // Deterministic rotation −3° to +3°, no Math.random() at render time
-const CARD_ROTATIONS = Array.from({ length: 20 }, (_, i) => {
+const CARD_ROTATIONS = ALBUM_PHOTOS.map((_, i) => {
   const v = ((i * 137 + 42) % 100) / 100;
   return (v - 0.5) * 6;
 });
@@ -44,11 +56,6 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
     return () => ctx.revert();
   }, []);
 
-  const openLightbox = (idx: number) => {
-    if (!ALBUM_PHOTOS[idx].src) return;
-    setLightbox(idx);
-  };
-
   return (
     <div
       ref={containerRef}
@@ -59,7 +66,8 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        padding: 'clamp(1rem,3vw,2rem) clamp(1rem,3vw,2rem) 0',
+        // Bottom padding keeps the polaroids clear of the "Continua" button
+        padding: 'clamp(1rem,3vw,2rem) clamp(1rem,3vw,2rem) clamp(5rem,11vh,7rem)',
         overflow: 'hidden',
         zIndex: 100,
       }}
@@ -126,15 +134,18 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
         </h2>
       </div>
 
-      {/* 5-column × 4-row grid */}
+      {/* Polaroid grid — sized to the remaining viewport so all photos are visible at once */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(5, 1fr)',
-          gap: 'clamp(6px,1vw,12px)',
-          width: '100%',
+          containerType: 'size',
           flex: 1,
-          paddingBottom: 'clamp(3rem,7vh,5rem)',
+          minHeight: 0,
+          width: '100%',
+          display: 'grid',
+          gridTemplateColumns: `repeat(${COLS}, auto)`,
+          gap: GAP,
+          justifyContent: 'center',
+          alignContent: 'center',
         }}
       >
         {ALBUM_PHOTOS.map(({ n, src }, i) => (
@@ -143,16 +154,16 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
             ref={(el) => {
               cardRefs.current[i] = el;
             }}
-            onClick={() => openLightbox(i)}
+            onClick={() => setLightbox(i)}
             onMouseEnter={() => {
               setHoveredCard(i);
               gsap.to(cardRefs.current[i], {
-                scale: 1.08,
+                scale: 1.12,
                 y: -10,
                 rotation: 0,
                 duration: 0.2,
                 ease: 'power2.out',
-                boxShadow: '0 8px 32px rgba(199,125,255,0.5)',
+                boxShadow: CARD_SHADOW_HOVER,
               });
             }}
             onMouseLeave={() => {
@@ -163,44 +174,37 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
                 rotation: CARD_ROTATIONS[i],
                 duration: 0.25,
                 ease: 'power2.out',
-                boxShadow: src ? '0 4px 20px rgba(199,125,255,0.2)' : '0 2px 8px rgba(0,0,0,0.4)',
+                boxShadow: CARD_SHADOW,
               });
             }}
             style={{
+              ['--h' as string]: CARD_HEIGHT,
+              height: 'var(--h)',
+              aspectRatio: String(POLAROID_RATIO),
               transform: `rotate(${CARD_ROTATIONS[i]}deg)`,
-              background: src ? 'transparent' : 'rgba(255,255,255,0.03)',
-              border: src ? '1px solid rgba(199,125,255,0.5)' : '1px solid rgba(255,255,255,0.08)',
-              boxShadow: src ? '0 4px 20px rgba(199,125,255,0.2)' : '0 2px 8px rgba(0,0,0,0.4)',
+              // Instant-film frame: thin even border, thick bottom strip (sized off card height,
+              // since % padding would resolve against the auto-sized grid column)
+              background: '#f3efe6',
+              padding: 'calc(var(--h) * 0.045) calc(var(--h) * 0.045) calc(var(--h) * 0.16)',
+              boxShadow: CARD_SHADOW,
               borderRadius: '2px',
-              overflow: 'hidden',
-              aspectRatio: '3/4',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: src ? 'zoom-in' : 'default',
+              cursor: 'zoom-in',
               position: 'relative',
               zIndex: hoveredCard === i ? 10 : 1,
             }}
           >
-            {src ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={src}
-                alt={`Foto ${n}`}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-              />
-            ) : (
-              <span
-                style={{
-                  fontFamily: 'var(--font-commit-mono)',
-                  fontSize: 'clamp(0.5rem,1.2vw,0.75rem)',
-                  color: 'rgba(255,255,255,0.15)',
-                  letterSpacing: '0.1em',
-                }}
-              >
-                {String(n).padStart(2, '0')}
-              </span>
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt={`Foto ${n}`}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+                background: '#1a1a22',
+              }}
+            />
           </div>
         ))}
       </div>
@@ -230,7 +234,7 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
       </button>
 
       {/* Lightbox */}
-      {lightbox !== null && ALBUM_PHOTOS[lightbox].src && (
+      {lightbox !== null && (
         <div
           onClick={() => setLightbox(null)}
           style={{
@@ -246,7 +250,7 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={ALBUM_PHOTOS[lightbox].src!}
+            src={ALBUM_PHOTOS[lightbox].src}
             alt={`Foto ${ALBUM_PHOTOS[lightbox].n}`}
             style={{
               maxWidth: '90vw',
