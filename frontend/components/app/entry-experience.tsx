@@ -6,28 +6,15 @@ import { useRouter } from 'next/navigation';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { PhotoAlbumExperience } from '@/components/app/photo-album';
+import { SceneIntro } from '@/components/app/story-journey';
 import { StoryJourney } from '@/components/app/story-journey';
+import { WrappedTransition } from '@/components/app/wrapped-transition';
 import { startAudio } from '@/lib/audio-manager';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-const STAR_COUNT = 90;
-
-function lcg(seed: number) {
-  return (1664525 * seed + 1013904223) % 100000;
-}
-
-const STARS = Array.from({ length: STAR_COUNT }, (_, i) => {
-  const s1 = lcg(i * 7 + 1);
-  const s2 = lcg(i * 13 + 3);
-  const s3 = lcg(i * 17 + 5);
-  return {
-    cx: `${(s1 % 1000) / 10}%`,
-    cy: `${(s2 % 1000) / 10}%`,
-    r: s3 % 3 === 0 ? 1.5 : 1,
-    opacity: 0.3 + (s3 % 60) / 100,
-  };
-});
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const SPLASH_BEATS = ['Ciao, Annalisa.', 'Benvenuta in JARVIS'];
 
@@ -71,7 +58,9 @@ const STATIONS = [
 
 export function EntryExperience() {
   const router = useRouter();
-  const [showStart, setShowStart] = useState(false);
+  const [appPhase, setAppPhase] = useState<'entry' | 'intro' | 'album' | 'transition' | 'wrapped'>(
+    'entry'
+  );
 
   // Container
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -93,9 +82,6 @@ export function EntryExperience() {
   const stationSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
   const stationPhotoRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
   const stationTextRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
-
-  // Star field SVG — direct ref bypasses scope/fixed-positioning selector issue
-  const starSvgRef = useRef<SVGSVGElement>(null);
 
   // Splash beats
   const splashSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
@@ -125,10 +111,12 @@ export function EntryExperience() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Canvas black hole animation loop
+  // Canvas black hole animation loop — runs only while the scroll home is on screen;
+  // the overlays (intro/album/wrapped) cover it, so the last frame just stays painted.
   useEffect(() => {
     const canvas = bhCanvasRef.current as HTMLCanvasElement;
-    if (!canvas) return;
+    if (!canvas || appPhase !== 'entry') return;
+    const reduceMotion = prefersReducedMotion();
 
     const TAU = Math.PI * 2;
     const TILT = 0.36; // vertical compression simulates perspective
@@ -170,19 +158,22 @@ export function EntryExperience() {
 
     let boilPts: [number, number][][] = [];
     let boilR = 0;
+    let dpr = 1;
+    let rafId = 0;
 
     function resize() {
       const c = bhCanvasRef.current;
       if (!c) return;
-      c.width = window.innerWidth;
-      c.height = window.innerHeight;
+      // Backing store at device resolution (capped at 2x for fill-rate); drawing stays in CSS px.
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = Math.round(window.innerWidth * dpr);
+      c.height = Math.round(window.innerHeight * dpr);
       boilR = 0;
+      // Resizing clears the canvas: a static (reduced-motion) frame must be repainted.
+      if (reduceMotion) rafId = requestAnimationFrame(frame);
     }
-    resize();
-    window.addEventListener('resize', resize);
 
     const ctx = canvas.getContext('2d')!;
-    let rafId: number;
     let t0 = 0;
 
     // Draw an elliptical annulus sector (tilted disk)
@@ -200,8 +191,8 @@ export function EntryExperience() {
     function frame(ts: number) {
       if (!t0) t0 = ts;
       const t = (ts - t0) / 1000;
-      const W = canvas.width;
-      const H = canvas.height;
+      const W = canvas.width / dpr;
+      const H = canvas.height / dpr;
       const sc = Math.min(W / 1920, H / 1080);
       const BHR = 150 * sc;
       const cx = W / 2;
@@ -216,7 +207,7 @@ export function EntryExperience() {
       const bp = boilPts[Math.floor(t * 12) % 3] ?? boilPts[0];
 
       // 1. Background
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, W, H);
 
@@ -310,55 +301,24 @@ export function EntryExperience() {
         ctx.stroke();
       }
 
-      rafId = requestAnimationFrame(frame);
+      // Reduced motion: one static frame, no pulsing/boiling loop.
+      if (!reduceMotion) rafId = requestAnimationFrame(frame);
     }
 
-    rafId = requestAnimationFrame(frame);
+    resize();
+    window.addEventListener('resize', resize);
+    if (!reduceMotion) rafId = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
-  }, []);
+  }, [appPhase]);
 
   useGSAP(
     () => {
-      const stars = Array.from(starSvgRef.current?.querySelectorAll('circle') ?? []);
+      // shortcut: read once at mount, a mid-visit OS toggle applies on reload; upgrade to gsap.matchMedia() if needed
+      const reduceMotion = prefersReducedMotion();
       gsap.set([idleTextRef.current, scrollHintRef.current], { opacity: 0 });
-
-      // Mount fade-in
-      gsap.from(stars, { opacity: 0, duration: 1.5, stagger: 0.01, ease: 'power2.out' });
-
-      // Twinkling loop — starts after mount (delay 1.5s)
-      gsap.to(stars, {
-        opacity: (i: number, el: Element) => {
-          const base = parseFloat(el.getAttribute('opacity') ?? '0.5');
-          return Math.max(0.05, base + (Math.random() - 0.5) * 0.45);
-        },
-        duration: () => 1.5 + Math.random() * 2.5,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        stagger: { each: 0.07, from: 'random' as const },
-        delay: 1.5,
-      });
-
-      // Drift loop — starts after mount (delay 2s)
-      gsap.to(stars, {
-        attr: {
-          cx: (i: number, el: Element) =>
-            `${parseFloat(el.getAttribute('cx') ?? '50') + (Math.random() - 0.5) * 3}%`,
-          cy: (i: number, el: Element) =>
-            `${parseFloat(el.getAttribute('cy') ?? '50') + (Math.random() - 0.5) * 3}%`,
-        },
-        duration: () => 5 + Math.random() * 6,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        stagger: { each: 0.18, from: 'random' as const },
-        delay: 2,
-      });
-
-      // Video loops continuously — camera zoom is pure CSS transform via GSAP
 
       // Splash beats — scroll-driven Wrapped style
       splashSectionRefs.current.forEach((el, i) => {
@@ -367,13 +327,13 @@ export function EntryExperience() {
         });
         tl.fromTo(
           splashTextRefs.current[i],
-          { opacity: 0, scale: 0.8 },
+          { opacity: 0, scale: reduceMotion ? 1 : 0.8 },
           { opacity: 1, scale: 1, ease: 'power2.out', duration: 0.3 }
         )
           .to({}, { duration: 0.4 })
           .to(splashTextRefs.current[i], {
             opacity: 0,
-            scale: 1.1,
+            scale: reduceMotion ? 1 : 1.1,
             ease: 'power2.in',
             duration: 0.3,
           });
@@ -394,6 +354,7 @@ export function EntryExperience() {
             delay: 0.4,
           });
           // Slow continuous zoom while idling — gives the feeling of drifting closer
+          if (reduceMotion) return;
           idleZoomTween = gsap.to(blackHoleLayerRef.current, {
             scale: 1.08,
             duration: 6,
@@ -433,7 +394,13 @@ export function EntryExperience() {
         // Phase A (0 → 0.5): entire BH layer zooms toward beacon position
         tl.to(
           blackHoleLayerRef.current,
-          { scale: 2.5, transformOrigin: `${bp.cx} ${bp.cy}`, ease: 'power2.in', duration: 0.5 },
+          {
+            // Big scroll-linked zooms are a vestibular trigger: keep the layer still under reduced motion
+            scale: reduceMotion ? 1 : 2.5,
+            transformOrigin: `${bp.cx} ${bp.cy}`,
+            ease: 'power2.in',
+            duration: 0.5,
+          },
           0
         );
         // beacon fades as you "arrive"
@@ -469,8 +436,8 @@ export function EntryExperience() {
       ScrollTrigger.create({
         trigger: stationSectionRefs.current[STATIONS.length - 1],
         start: 'top top',
-        end: '+=1200',
-        onLeave: () => setShowStart(true),
+        end: '+=2400',
+        onLeave: () => setAppPhase('intro'),
         once: true,
       });
     },
@@ -492,30 +459,6 @@ export function EntryExperience() {
             opacity: 0,
           }}
         >
-          {/* Stars SVG */}
-          <svg
-            ref={starSvgRef}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'none',
-            }}
-          >
-            {STARS.map((s, i) => (
-              <circle
-                key={i}
-                className="star"
-                cx={s.cx}
-                cy={s.cy}
-                r={s.r}
-                fill="white"
-                opacity={s.opacity}
-              />
-            ))}
-          </svg>
-
           {/* Live canvas black hole */}
           <canvas
             ref={bhCanvasRef}
@@ -576,43 +519,46 @@ export function EntryExperience() {
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'center',
-              gap: '1rem',
+              // Title above the black hole, hint below it: no text over the bright disk
+              justifyContent: 'space-between',
+              padding: 'clamp(4rem, 13vh, 9rem) 2rem clamp(2rem, 8vh, 5rem)',
               textAlign: 'center',
               pointerEvents: 'none',
+              textShadow: '0 0 24px #000, 0 0 8px #000',
             }}
           >
-            <h1
-              style={{
-                fontSize: 'clamp(2.5rem, 7vw, 5rem)',
-                fontWeight: 700,
-                color: '#a78bfa',
-                margin: 0,
-                letterSpacing: '-0.02em',
-                fontFamily: 'monospace',
-              }}
-            >
-              Ciao, Annalisa.
-            </h1>
-            <p
-              style={{
-                fontSize: 'clamp(1rem, 2vw, 1.25rem)',
-                color: '#94a3b8',
-                margin: 0,
-                fontFamily: 'monospace',
-              }}
-            >
-              Jarvis ti aspetta
-            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <h1
+                style={{
+                  fontSize: 'clamp(2.5rem, 7vw, 5rem)',
+                  fontWeight: 900,
+                  color: '#a78bfa',
+                  margin: 0,
+                  letterSpacing: '-0.02em',
+                  fontFamily: 'var(--font-public-sans)',
+                }}
+              >
+                Ciao, Annalisa.
+              </h1>
+              <p
+                style={{
+                  fontSize: 'clamp(1rem, 2vw, 1.25rem)',
+                  color: '#94a3b8',
+                  margin: 0,
+                  fontFamily: 'var(--font-public-sans)',
+                }}
+              >
+                Jarvis ti aspetta
+              </p>
+            </div>
             <div
               ref={scrollHintRef}
               style={{
-                marginTop: '2rem',
-                color: '#64748b',
+                color: '#94a3b8',
                 fontSize: '0.75rem',
                 letterSpacing: '0.15em',
                 textTransform: 'uppercase',
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-commit-mono)',
               }}
             >
               ↓ scorri per esplorare
@@ -645,7 +591,7 @@ export function EntryExperience() {
             >
               <p
                 style={{
-                  fontFamily: 'monospace',
+                  fontFamily: 'var(--font-public-sans)',
                   color: '#a78bfa',
                   fontSize: 'clamp(2rem, 6vw, 4.5rem)',
                   fontWeight: 700,
@@ -719,7 +665,7 @@ export function EntryExperience() {
               >
                 <div
                   style={{
-                    fontFamily: 'monospace',
+                    fontFamily: 'var(--font-commit-mono)',
                     color: '#38bdf8',
                     fontSize: '0.75rem',
                     letterSpacing: '0.2em',
@@ -730,7 +676,7 @@ export function EntryExperience() {
                 </div>
                 <h2
                   style={{
-                    fontFamily: 'monospace',
+                    fontFamily: 'var(--font-public-sans)',
                     color: '#a78bfa',
                     fontSize: 'clamp(1.2rem, 3vw, 2rem)',
                     fontWeight: 700,
@@ -742,7 +688,7 @@ export function EntryExperience() {
                 </h2>
                 <p
                   style={{
-                    fontFamily: 'monospace',
+                    fontFamily: 'var(--font-public-sans)',
                     color: '#94a3b8',
                     fontSize: 'clamp(0.85rem, 1.5vw, 1rem)',
                     maxWidth: '500px',
@@ -756,9 +702,18 @@ export function EntryExperience() {
             </div>
           </div>
         ))}
+
+        {/* Spacer — provides scroll room for the finale trigger (end: +=2400).
+            Without it the scroll ends ~1200px into the trigger, onLeave never fires. */}
+        <div style={{ height: '1200px', background: '#000' }} />
       </div>
 
-      {showStart && <StoryJourney onComplete={() => router.push('/voice')} />}
+      {appPhase === 'intro' && <SceneIntro onNext={() => setAppPhase('album')} />}
+      {appPhase === 'album' && (
+        <PhotoAlbumExperience onContinue={() => setAppPhase('transition')} />
+      )}
+      {appPhase === 'transition' && <WrappedTransition onComplete={() => setAppPhase('wrapped')} />}
+      {appPhase === 'wrapped' && <StoryJourney onComplete={() => router.push('/voice')} />}
     </>
   );
 }

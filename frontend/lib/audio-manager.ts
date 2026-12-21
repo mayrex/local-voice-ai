@@ -28,6 +28,17 @@ function fadeVolume(
 }
 
 let starting = false; // guard against parallel attempts while play() is in-flight
+let pending: (() => void) | null = null;
+
+function flushPending() {
+  if (!pending) return;
+  const fn = pending;
+  pending = null;
+  document.removeEventListener('click', flushPending);
+  document.removeEventListener('keydown', flushPending);
+  document.removeEventListener('touchend', flushPending);
+  fn();
+}
 
 export function startAudio(src: string, targetVolume = 0.6, fadeDuration = 2) {
   if (current || starting) return;
@@ -40,11 +51,16 @@ export function startAudio(src: string, targetVolume = 0.6, fadeDuration = 2) {
     .then(() => {
       current = audio;
       starting = false;
+      pending = null;
       fadeVolume(audio, 0, targetVolume, fadeDuration);
     })
     .catch(() => {
-      // wheel/scroll is not a Chrome user-activation event — retry on next click/keydown
+      // wheel/scroll is not a Chrome user-activation event — queue retry on next real gesture
       starting = false;
+      pending = () => startAudio(src, targetVolume, fadeDuration);
+      document.addEventListener('click', flushPending, { once: true });
+      document.addEventListener('keydown', flushPending, { once: true });
+      document.addEventListener('touchend', flushPending, { once: true });
     });
 }
 
