@@ -1,6 +1,16 @@
 """Tests for local_voice_ai/brain/session_extractor.py."""
+from unittest.mock import AsyncMock, patch
+
 import pytest
-from unittest.mock import patch, AsyncMock, MagicMock
+
+
+@pytest.fixture
+def isolated_brain(tmp_path, monkeypatch):
+    """A fresh brain DB per test: extract_and_save records each session id and skips it on
+    later runs, so the real ~/.jarvis/brain.db made these tests pass only once."""
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    from local_voice_ai.brain.database import init_database
+    init_database()
 
 
 @pytest.mark.asyncio
@@ -11,7 +21,7 @@ async def test_extract_and_save_empty_transcript():
 
 
 @pytest.mark.asyncio
-async def test_extract_and_save_calls_extractor():
+async def test_extract_and_save_calls_extractor(isolated_brain):
     fake_proposal = {
         "title": "Preferisce dark mode",
         "content": "L'utente preferisce sempre dark mode",
@@ -88,7 +98,7 @@ async def test_generate_title_summary_calls_gemini(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_extract_and_save_calls_close_conversation():
+async def test_extract_and_save_calls_close_conversation(isolated_brain):
     fake_proposal = {
         "title": "X", "content": "Y", "category": "semantic",
         "tags": [], "confidence": 0.9, "auto_save": True,

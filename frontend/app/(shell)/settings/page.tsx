@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Database, FloppyDisk, Info } from '@phosphor-icons/react';
 import { LoadError } from '@/components/shared/load-error';
 import { PageHeader } from '@/components/shared/page-header';
+import { isMusicMuted, onMusicChange, setMusicMuted } from '@/lib/audio-manager';
 import { buildBrainBackup, downloadJson, reindexAllDocuments } from '@/lib/brain-backup';
+import { setDevMode, useDevMode } from '@/lib/dev-mode';
 
 interface BrainStats {
   memory_count: number;
@@ -48,6 +51,45 @@ function Row({
   );
 }
 
+function Switch({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className="relative h-6 w-11 rounded-full border border-[var(--brain-border)] transition-colors focus-visible:outline-2"
+      style={{
+        background: checked
+          ? 'var(--brand)'
+          : 'color-mix(in oklch, var(--color-muted-foreground) 35%, transparent)',
+      }}
+    >
+      <span
+        aria-hidden
+        className="absolute top-0.5 left-0.5 h-4.5 w-4.5 rounded-full bg-white transition-transform"
+        style={{ transform: checked ? 'translateX(1.25rem)' : 'none' }}
+      />
+    </button>
+  );
+}
+
+// Things she can say to Jarvis, each backed by a real tool (YouTube, memory, screen vision).
+const JARVIS_EXAMPLES = [
+  'Metti su YouTube la nostra canzone.',
+  'Ricordati che il 12 marzo abbiamo l’esame.',
+  'Cosa vedi sul mio schermo?',
+];
+
 export default function SettingsPage() {
   const [stats, setStats] = useState<BrainStats | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -55,8 +97,17 @@ export default function SettingsPage() {
   const [statsError, setStatsError] = useState(false);
   // Inline result of the last maintenance action (replaces the native alert()).
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const devMode = useDevMode();
+  const [musicOn, setMusicOn] = useState(true);
 
   useEffect(() => {
+    const sync = () => setMusicOn(!isMusicMuted());
+    sync();
+    return onMusicChange(sync);
+  }, []);
+
+  const loadStats = () => {
+    setStatsError(false);
     fetch('/api/brain/stats')
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -67,7 +118,8 @@ export default function SettingsPage() {
         console.error(e);
         setStatsError(true);
       });
-  }, []);
+  };
+  useEffect(loadStats, []);
 
   const exportBrain = async () => {
     setExporting(true);
@@ -120,12 +172,50 @@ export default function SettingsPage() {
   return (
     <div className="p-6">
       <div className="mx-auto max-w-3xl space-y-4">
-        <PageHeader
-          title="Impostazioni"
-          description="Lo stato della memoria di Jarvis e qualche strumento di manutenzione"
-        />
+        <PageHeader title="Impostazioni" description="La storia, la musica e cosa ricorda Jarvis" />
 
-        {statsError && <LoadError what="lo stato della memoria" />}
+        <Section title="Per te">
+          <Row label="Rivedi la storia" description="Ricomincia da “Ciao, Annalisa.”">
+            <Link
+              href="/"
+              className="rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand-hover)] focus-visible:outline-2"
+            >
+              Rivedi
+            </Link>
+          </Row>
+          <Row
+            label="Musica della storia"
+            description="Puoi cambiarla anche durante la storia, dal pulsante in basso a sinistra"
+          >
+            <Switch
+              label="Musica della storia"
+              checked={musicOn}
+              onChange={(on) => setMusicMuted(!on)}
+            />
+          </Row>
+          <div className="border-t border-[var(--brain-border)] pt-3">
+            <p className="text-sm text-[var(--color-foreground)]">Cosa chiedere a Jarvis</p>
+            <p className="mt-0.5 text-xs text-[var(--color-muted-foreground)]">
+              In{' '}
+              <Link
+                href="/voice"
+                className="text-[var(--brand-text)] underline-offset-2 hover:underline"
+              >
+                Voce
+              </Link>
+              , premi il pulsante e prova a dire:
+            </p>
+            <ul className="mt-2 space-y-1.5">
+              {JARVIS_EXAMPLES.map((ex) => (
+                <li key={ex} className="text-sm text-[var(--color-foreground)]">
+                  “{ex}”
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Section>
+
+        {statsError && <LoadError what="lo stato della memoria" onRetry={loadStats} />}
 
         {/* Brain stats */}
         {stats && (
@@ -169,11 +259,13 @@ export default function SettingsPage() {
 
         {/* Storage */}
         <Section title="Dove sono i dati">
-          <Row label="Posizione" description="Si cambia con JARVIS_BRAIN_DIR nel file .env.local">
-            <code className="rounded bg-[var(--brain-surface)] px-2 py-1 text-xs text-[var(--color-muted-foreground)]">
-              ~/.jarvis/brain.db
-            </code>
-          </Row>
+          {devMode && (
+            <Row label="Posizione" description="Si cambia con JARVIS_BRAIN_DIR nel file .env.local">
+              <code className="rounded bg-[var(--brain-surface)] px-2 py-1 text-xs text-[var(--color-muted-foreground)]">
+                ~/.jarvis/brain.db
+              </code>
+            </Row>
+          )}
           <Row label="Archiviazione" description="I dati restano su questo computer">
             <span
               className="rounded px-2 py-0.5 text-xs"
@@ -187,7 +279,11 @@ export default function SettingsPage() {
           </Row>
           <Row
             label="Ricerca per significato"
-            description="Se attiva, il testo viene inviato a Google AI per capirne il significato (serve GOOGLE_API_KEY)"
+            description={
+              devMode
+                ? 'Se attiva, il testo viene inviato a Google AI per capirne il significato (serve GOOGLE_API_KEY)'
+                : 'Se attiva, il testo viene inviato a Google per capirne il significato'
+            }
           >
             <span
               className="rounded px-2 py-0.5 text-xs"
@@ -205,30 +301,36 @@ export default function SettingsPage() {
         <Section title="Manutenzione">
           <Row
             label="Scarica un backup"
-            description="Un file JSON con memorie, documenti e conversazioni (messaggi inclusi)"
+            description={
+              statsError
+                ? 'Non disponibile finché Jarvis non risponde'
+                : 'Un file con tutto ciò che Jarvis ricorda: memorie, documenti e conversazioni'
+            }
           >
             <button
               onClick={exportBrain}
-              disabled={exporting}
+              disabled={exporting || statsError}
               className="flex items-center gap-1.5 rounded-lg border border-[var(--brain-border)] px-3 py-1.5 text-sm text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--brain-accent)] hover:text-[var(--brand-text)] focus-visible:outline-2 disabled:opacity-50"
             >
               <FloppyDisk size={12} aria-hidden />
               {exporting ? 'Preparo…' : 'Scarica'}
             </button>
           </Row>
-          <Row
-            label="Reindicizza i documenti"
-            description="Rilegge ogni documento importato e ne aggiorna l'indice di ricerca"
-          >
-            <button
-              onClick={rebuildIndex}
-              disabled={rebuilding}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--brain-border)] px-3 py-1.5 text-sm text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--brain-accent)] hover:text-[var(--brand-text)] focus-visible:outline-2 disabled:opacity-50"
+          {devMode && (
+            <Row
+              label="Reindicizza i documenti"
+              description="Rilegge ogni documento importato e ne aggiorna l'indice di ricerca"
             >
-              <Database size={12} aria-hidden />
-              {rebuilding ? 'Ricostruisco…' : 'Reindicizza'}
-            </button>
-          </Row>
+              <button
+                onClick={rebuildIndex}
+                disabled={rebuilding}
+                className="flex items-center gap-1.5 rounded-lg border border-[var(--brain-border)] px-3 py-1.5 text-sm text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--brain-accent)] hover:text-[var(--brand-text)] focus-visible:outline-2 disabled:opacity-50"
+              >
+                <Database size={12} aria-hidden />
+                {rebuilding ? 'Ricostruisco…' : 'Reindicizza'}
+              </button>
+            </Row>
+          )}
           {notice && (
             <p
               role="status"
@@ -242,13 +344,22 @@ export default function SettingsPage() {
           )}
         </Section>
 
+        <Section title="Modalità sviluppatore">
+          <Row
+            label="Mostra le sezioni tecniche"
+            description="Aggiunge al menu Memoria, Conversazioni, Documenti, Agenti e gli altri strumenti di Jarvis"
+          >
+            <Switch label="Mostra le sezioni tecniche" checked={devMode} onChange={setDevMode} />
+          </Row>
+        </Section>
+
         {/* Info */}
         <div className="flex items-start gap-2 rounded-xl border border-[var(--brain-border)] p-4 text-xs text-[var(--color-muted-foreground)]">
           <Info size={14} aria-hidden className="mt-0.5 shrink-0" />
           <p>
-            Le informazioni sensibili (password, token, chiavi) non vengono mai indicizzate. Puoi
-            modificare o eliminare qualsiasi memoria dalla sezione Memoria di Jarvis. Le cartelle di
-            sistema e i file di configurazione sono esclusi dall&apos;indicizzazione automatica.
+            Le informazioni sensibili (password, token, chiavi) non vengono mai indicizzate.
+            {devMode &&
+              " Puoi modificare o eliminare qualsiasi memoria dalla sezione Memoria di Jarvis. Le cartelle di sistema e i file di configurazione sono esclusi dall'indicizzazione automatica."}
           </p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSessionContext } from '@livekit/components-react';
 import type { AppConfig } from '@/app-config';
@@ -29,6 +29,18 @@ const VIEW_MOTION_PROPS = {
   },
 };
 
+/** Italian, actionable message for a failed start: what went wrong and what to do. */
+export function describeStartError(e: unknown): string {
+  const name = e instanceof Error ? e.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Il microfono è bloccato. Clicca sul lucchetto accanto all’indirizzo, consenti il microfono e premi di nuovo il pulsante.';
+  }
+  if (name === 'NotFoundError' || name === 'NotReadableError') {
+    return 'Non trovo un microfono che funzioni. Collegane uno (o chiudi le app che lo stanno usando) e riprova.';
+  }
+  return 'Jarvis non risponde. Chiudi e riapri l’app, poi riprova.';
+}
+
 interface ViewControllerProps {
   appConfig: AppConfig;
 }
@@ -36,14 +48,22 @@ interface ViewControllerProps {
 export function ViewController({ appConfig }: ViewControllerProps) {
   const { isConnected, start } = useSessionContext();
   const stackStatus = useStackStatus();
-  const autoStarted = useRef(false);
+  const [connecting, setConnecting] = useState(false);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!autoStarted.current && stackStatus.ready && !isConnected) {
-      autoStarted.current = true;
-      start();
+  // The call (and the browser's microphone prompt) starts only when she presses the button.
+  const startCall = async () => {
+    setError('');
+    setConnecting(true);
+    try {
+      await start();
+    } catch (e) {
+      console.error(e);
+      setError(describeStartError(e));
+    } finally {
+      setConnecting(false);
     }
-  }, [stackStatus.ready, isConnected, start]);
+  };
 
   return (
     <AnimatePresence mode="wait">
@@ -53,8 +73,13 @@ export function ViewController({ appConfig }: ViewControllerProps) {
           key="welcome"
           {...VIEW_MOTION_PROPS}
           startButtonText={appConfig.startButtonText}
-          onStartCall={start}
+          onStartCall={startCall}
+          connecting={connecting}
+          error={error}
+          onRetryStatus={stackStatus.retry}
+          stackChecked={stackStatus.checked}
           stackReady={stackStatus.ready}
+          stackReachable={stackStatus.reachable}
           stackChildren={stackStatus.children}
           wakeWord={stackStatus.wakeWord}
         />

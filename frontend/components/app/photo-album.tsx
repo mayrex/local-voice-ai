@@ -3,19 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { CaretLeft, CaretRight, X } from '@phosphor-icons/react';
+import { STATIONS } from '@/components/app/story-stations';
 import { Modal } from '@/components/shared/modal';
 
 // Photos 05–20 are test placeholders (public/experience/photos/prova/) until the real ones are chosen.
 const ALBUM_PHOTOS = [
-  '/experience/photos/photo_1_2026-12-13_10-16-43.jpg',
-  '/experience/photos/photo_2_2026-12-13_10-16-43.jpg',
-  '/experience/photos/photo_3_2026-12-13_10-16-43.jpg',
-  '/experience/photos/photo_4_2026-12-13_10-16-43.jpg',
-  ...Array.from(
-    { length: 16 },
-    (_, i) => `/experience/photos/prova/prova_${String(i + 5).padStart(2, '0')}.jpg`
-  ),
-].map((src, i) => ({ n: i + 1, src }));
+  ...STATIONS.map((s) => ({ src: s.photo, alt: s.alt })),
+  ...Array.from({ length: 16 }, (_, i) => ({
+    src: `/experience/photos/prova/prova_${String(i + 5).padStart(2, '0')}.jpg`,
+    alt: 'Foto di prova',
+  })),
+].map((p, i) => ({ n: i + 1, ...p }));
 
 // Desktop-only layout: every polaroid must fit on one screen, so card size is derived from the
 // grid box (container query units) instead of the column width.
@@ -47,7 +45,13 @@ const LIGHTBOX_BTN: React.CSSProperties = {
   cursor: 'pointer',
 };
 
-export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void }) {
+export function PhotoAlbumExperience({
+  onContinue,
+  onBack,
+}: {
+  onContinue: () => void;
+  onBack: () => void;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [lightbox, setLightbox] = useState<number | null>(null);
@@ -148,19 +152,6 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
           marginBottom: 'clamp(0.5rem,1.5vh,1rem)',
         }}
       >
-        <div
-          style={{
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 600,
-            letterSpacing: '0.15em',
-            textTransform: 'uppercase',
-            fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-            color: 'rgba(255,255,255,0.4)',
-            marginBottom: '0.3rem',
-          }}
-        >
-          DAL PRINCIPIO
-        </div>
         <h2
           style={{
             fontFamily: 'var(--font-public-sans)',
@@ -237,29 +228,56 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
         ))}
       </div>
 
-      {/* Continua button */}
-      <button
+      {/* Indietro + Continua */}
+      <div
         className="alb-btn"
-        onClick={onContinue}
         style={{
           position: 'absolute',
           bottom: 'clamp(1rem,3vh,2rem)',
           right: 'clamp(1rem,3vw,2rem)',
-          fontFamily: 'var(--font-public-sans)',
-          fontWeight: 700,
-          fontSize: 'clamp(0.8rem,1.5vw,0.95rem)',
-          letterSpacing: '0.2em',
-          color: '#fff',
-          background: 'transparent',
-          border: '1px solid rgba(255,255,255,0.35)',
-          padding: '0.85rem 2.5rem',
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem',
           zIndex: 20,
         }}
       >
-        Continua →
-      </button>
+        <button
+          type="button"
+          onClick={onBack}
+          style={{
+            fontFamily: 'var(--font-public-sans)',
+            fontWeight: 600,
+            fontSize: 'clamp(0.8rem,1.5vw,0.95rem)',
+            color: '#c4b5fd',
+            background: 'transparent',
+            border: 'none',
+            padding: '0.85rem 1rem',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          ← Indietro
+        </button>
+        <button
+          type="button"
+          onClick={onContinue}
+          style={{
+            fontFamily: 'var(--font-public-sans)',
+            fontWeight: 700,
+            fontSize: 'clamp(0.8rem,1.5vw,0.95rem)',
+            letterSpacing: '0.04em',
+            color: '#fff',
+            background: 'transparent',
+            border: '1px solid rgba(255,255,255,0.35)',
+            padding: '0.85rem 2.5rem',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            zIndex: 20,
+          }}
+        >
+          Continua →
+        </button>
+      </div>
 
       {/* Lightbox */}
       {lightbox !== null && (
@@ -288,7 +306,7 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={ALBUM_PHOTOS[lightbox].src}
-                alt={`Foto ${ALBUM_PHOTOS[lightbox].n} dell'album`}
+                alt={ALBUM_PHOTOS[lightbox].alt}
                 style={{
                   maxWidth: 'calc(100vw - 180px)',
                   maxHeight: 'calc(100vh - 120px)',

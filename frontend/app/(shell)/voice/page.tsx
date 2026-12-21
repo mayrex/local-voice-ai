@@ -9,6 +9,7 @@ import {
   useSession,
 } from '@livekit/components-react';
 import { APP_CONFIG_DEFAULTS } from '@/app-config';
+import { BlackHole } from '@/components/app/black-hole';
 import { ViewController } from '@/components/app/view-controller';
 import { Toaster } from '@/components/livekit/toaster';
 import { useAgentErrors } from '@/hooks/useAgentErrors';
@@ -40,15 +41,24 @@ function VoiceInner() {
   return (
     <SessionProvider session={session}>
       <VoiceSetup />
+      {/* Same black hole and layout as the story's first screen: title above it, action below. */}
       <div
-        className="flex flex-col items-center justify-center gap-6 px-6"
+        className="relative flex flex-col items-center justify-between overflow-hidden bg-black px-6 py-[clamp(3rem,10vh,6rem)]"
         style={{ minHeight: 'calc(100dvh - var(--topbar-height))' }}
       >
-        <div className="text-center">
-          <h1 className="text-4xl font-bold text-violet-300">Ciao, Annalisa.</h1>
-          <p className="mt-2 text-lg text-slate-400">Jarvis è qui per te.</p>
+        <BlackHole />
+        <div className="relative text-center">
+          <h1
+            className="font-black tracking-tight text-[#a78bfa]"
+            style={{ fontSize: 'clamp(2.5rem, 6vw, 4.5rem)' }}
+          >
+            Jarvis ti ascolta.
+          </h1>
+          <p className="mt-2 text-lg text-[#94a3b8]">Jarvis è qui per te.</p>
         </div>
-        <ViewController appConfig={appConfig} />
+        <div className="relative">
+          <ViewController appConfig={appConfig} />
+        </div>
       </div>
       <StartAudio label="Attiva l’audio" />
       <RoomAudioRenderer />

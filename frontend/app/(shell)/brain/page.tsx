@@ -127,18 +127,20 @@ export default function BrainPage() {
           action={
             <button
               onClick={() => setCreating(true)}
-              className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)]"
+              disabled={loadError}
+              className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)] disabled:opacity-50"
             >
               <Plus size={14} weight="bold" />
-              {notice && (
-                <div className="mb-4">
-                  <ActionNotice tone={notice.tone} text={notice.text} />
-                </div>
-              )}
               Nuova memoria
             </button>
           }
         />
+
+        {notice && (
+          <div className="mb-4">
+            <ActionNotice tone={notice.tone} text={notice.text} />
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="mb-4 flex gap-1 border-b border-[var(--brain-border)]">
@@ -238,7 +240,7 @@ export default function BrainPage() {
 
             {/* Count */}
             <p className="text-xs text-[var(--color-muted-foreground)]">
-              {loading ? 'Carico…' : `${total} memorie`}
+              {loading ? 'Carico…' : loadError ? '' : `${total} memorie`}
             </p>
 
             {/* Content */}

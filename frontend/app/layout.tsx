@@ -15,22 +15,22 @@ const commitMono = localFont({
   variable: '--font-commit-mono',
   src: [
     {
-      path: '../fonts/CommitMono-400-Regular.otf',
+      path: '../fonts/CommitMono-400-Regular.woff2',
       weight: '400',
       style: 'normal',
     },
     {
-      path: '../fonts/CommitMono-700-Regular.otf',
+      path: '../fonts/CommitMono-700-Regular.woff2',
       weight: '700',
       style: 'normal',
     },
     {
-      path: '../fonts/CommitMono-400-Italic.otf',
+      path: '../fonts/CommitMono-400-Italic.woff2',
       weight: '400',
       style: 'italic',
     },
     {
-      path: '../fonts/CommitMono-700-Italic.otf',
+      path: '../fonts/CommitMono-700-Italic.woff2',
       weight: '700',
       style: 'italic',
     },

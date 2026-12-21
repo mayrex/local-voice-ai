@@ -24,7 +24,7 @@ export function WrappedTransition({ onComplete }: { onComplete: () => void }) {
       tl.fromTo(
         burstRef.current,
         { scale: 0, opacity: 1 },
-        { scale: 2.2, opacity: 0.85, duration: 0.6, ease: 'power4.out' },
+        { scale: 2.2, opacity: 0.7, duration: 0.6, ease: 'power4.out' },
         0
       );
 
@@ -78,7 +78,9 @@ export function WrappedTransition({ onComplete }: { onComplete: () => void }) {
         style={{
           position: 'absolute',
           inset: '-50%',
-          background: 'radial-gradient(circle, #c77dff 0%, #7c3aed 40%, transparent 70%)',
+          // Kept behind the title, fading out before the subtitle: white on #c77dff was ~2.6:1.
+          background:
+            'radial-gradient(circle, rgba(199,125,255,0.6) 0%, rgba(124,58,237,0.35) 18%, transparent 34%)',
           borderRadius: '50%',
           transformOrigin: 'center',
           pointerEvents: 'none',
@@ -109,7 +111,8 @@ export function WrappedTransition({ onComplete }: { onComplete: () => void }) {
           fontFamily: 'var(--font-public-sans)',
           fontWeight: 600,
           fontSize: 'clamp(1rem,2.5vw,1.6rem)',
-          color: '#e879f9',
+          color: '#ffffff',
+          textShadow: '0 2px 18px rgba(9,9,15,0.9)',
           margin: '0.5rem 0 0',
           position: 'relative',
           zIndex: 1,
@@ -123,7 +126,8 @@ export function WrappedTransition({ onComplete }: { onComplete: () => void }) {
         style={{
           fontFamily: 'var(--font-commit-mono)',
           fontSize: 'clamp(0.7rem,1.5vw,0.95rem)',
-          color: 'rgba(255,255,255,0.4)',
+          color: 'rgba(255,255,255,0.75)',
+          textShadow: '0 2px 12px rgba(9,9,15,0.9)',
           letterSpacing: '0.2em',
           margin: '1rem 0 0',
           position: 'relative',

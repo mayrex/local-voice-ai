@@ -6,17 +6,37 @@ import { useRouter } from 'next/navigation';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { ArrowDown } from '@phosphor-icons/react';
+import { BlackHole } from '@/components/app/black-hole';
 import { ExperienceControls, markStorySeen } from '@/components/app/experience-controls';
 import { PhotoAlbumExperience } from '@/components/app/photo-album';
-import { SceneIntro, StoryJourney } from '@/components/app/story-journey';
+import { SceneIntro, StoryJourney, WRAPPED_SCENE_KEY } from '@/components/app/story-journey';
+import { STATIONS } from '@/components/app/story-stations';
 import { WrappedTransition } from '@/components/app/wrapped-transition';
-import { startAudio, stopAudio } from '@/lib/audio-manager';
+import { STORY_MUSIC, startAudio, stopAudio } from '@/lib/audio-manager';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const SPLASH_BEATS = ['Ciao, Annalisa.', 'Benvenuta in Jarvis'];
+
+// Scroll length of each station's pinned zoom → photo → hold → zoom-out.
+const STATION_PIN = 1400;
+
+// Where she is in the story, so a refresh doesn't send her back to the splash. sessionStorage:
+// reopening the app later starts from the beginning.
+const PHASE_KEY = 'jarvis:story-phase';
+type Phase = 'entry' | 'intro' | 'album' | 'transition' | 'wrapped';
+
+function clearStoryProgress() {
+  try {
+    window.sessionStorage.removeItem(PHASE_KEY);
+    window.sessionStorage.removeItem(WRAPPED_SCENE_KEY);
+  } catch {
+    /* private mode */
+  }
+}
 
 const BEACON_POSITIONS = [
   { cx: '25%', cy: '32%' },
@@ -25,45 +45,46 @@ const BEACON_POSITIONS = [
   { cx: '74%', cy: '66%' },
 ];
 
-const STATIONS = [
-  {
-    id: 1,
-    label: '> SCHEDA 01',
-    title: 'I RICORDI',
-    text: 'Quando ci siamo conosciuti eravamo molto shy baka...',
-    photo: '/experience/photos/photo_1_2026-12-13_10-16-43.jpg',
-  },
-  {
-    id: 2,
-    label: '> SCHEDA 02',
-    title: 'LE CONNESSIONI',
-    text: 'Abbiamo conosciuto tante persone, tra cui il nostro fantastico gruppo di amici',
-    photo: '/experience/photos/photo_2_2026-12-13_10-16-43.jpg',
-  },
-  {
-    id: 3,
-    label: '> SCHEDA 03',
-    title: 'I PROGETTI',
-    text: 'Negli anni abbiamo fatto tante cose. Siamo i più forti afammock',
-    photo: '/experience/photos/photo_3_2026-12-13_10-16-43.jpg',
-  },
-  {
-    id: 4,
-    label: '> SCHEDA 04',
-    title: 'IL FUTURO',
-    text: 'In futuro saremo ingegneri che lavoreranno in F1 (te aerodinamica io struttura) CALMA',
-    photo: '/experience/photos/photo_4_2026-12-13_10-16-43.jpg',
-  },
-];
-
 export function EntryExperience() {
   const router = useRouter();
-  const [appPhase, setAppPhase] = useState<'entry' | 'intro' | 'album' | 'transition' | 'wrapped'>(
-    'entry'
-  );
+  const [appPhase, setAppPhase] = useState<Phase>('entry');
+
+  // Restore first, then save: on mount the save below runs with 'entry' only after this read.
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(PHASE_KEY);
+      if (saved === 'intro' || saved === 'album' || saved === 'wrapped') setAppPhase(saved);
+    } catch {
+      /* private mode */
+    }
+  }, []);
+  useEffect(() => {
+    try {
+      if (appPhase === 'entry') window.sessionStorage.removeItem(PHASE_KEY);
+      // A refresh mid-transition lands on the album, the step before it.
+      else if (appPhase !== 'transition') window.sessionStorage.setItem(PHASE_KEY, appPhase);
+    } catch {
+      /* private mode */
+    }
+  }, [appPhase]);
+
+  // The last station's pin, so "Indietro" from the intro can return to it.
+  const lastStation = useRef<ScrollTrigger | undefined>(undefined);
+  const backToStations = () => {
+    setAppPhase('entry');
+    const st = lastStation.current;
+    // Middle of the hold, where the photo and caption are fully shown.
+    if (st) window.scrollTo({ top: st.start + STATION_PIN * 0.6, behavior: 'instant' });
+  };
+
+  const [wrappedAtEnd, setWrappedAtEnd] = useState(false);
+
+  // Which station she has reached (-1 = none yet), for the progress rail.
+  const [station, setStation] = useState(-1);
 
   const goToJarvis = () => {
     markStorySeen();
+    clearStoryProgress();
     stopAudio();
     router.push('/voice');
   };
@@ -81,9 +102,6 @@ export function EntryExperience() {
   const idleTextRef = useRef<HTMLDivElement>(null);
   const scrollHintRef = useRef<HTMLDivElement>(null);
 
-  // Live canvas black hole
-  const bhCanvasRef = useRef<HTMLCanvasElement>(null);
-
   // Section triggers
   const idleSectionRef = useRef<HTMLDivElement>(null);
 
@@ -96,6 +114,8 @@ export function EntryExperience() {
   const splashSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
   const splashTextRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
   const firstHintRef = useRef<HTMLDivElement>(null);
+  // Scroll position where "Benvenuta in Jarvis" is fully shown, for the "Inizia" button.
+  const secondBeat = useRef<ScrollTrigger | undefined>(undefined);
 
   // Station beacons — bright points in the BH space
   const beaconRefs = useRef<(SVGGElement | null)[]>([null, null, null, null]);
@@ -103,7 +123,7 @@ export function EntryExperience() {
   // Start audio on first real user-activation event. No `once` — if play()
   // is blocked the listener must stay alive for the next gesture.
   useEffect(() => {
-    const tryStart = () => startAudio('/music/milk-cassette-x.mp3');
+    const tryStart = () => startAudio(STORY_MUSIC);
     document.addEventListener('click', tryStart);
     document.addEventListener('keydown', tryStart);
     document.addEventListener('touchstart', tryStart);
@@ -120,209 +140,6 @@ export function EntryExperience() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-
-  // Canvas black hole animation loop — runs only while the scroll home is on screen;
-  // the overlays (intro/album/wrapped) cover it, so the last frame just stays painted.
-  useEffect(() => {
-    const canvas = bhCanvasRef.current as HTMLCanvasElement;
-    if (!canvas || appPhase !== 'entry') return;
-    const reduceMotion = prefersReducedMotion();
-
-    const TAU = Math.PI * 2;
-    const TILT = 0.36; // vertical compression simulates perspective
-
-    function mkRng(seed: number) {
-      let s = seed;
-      return () => {
-        s ^= s << 13;
-        s ^= s >> 17;
-        s ^= s << 5;
-        return (s >>> 0) / 0x100000000;
-      };
-    }
-
-    const R0 = mkRng(42);
-    const SS = Array.from({ length: 70 }, () => ({
-      x: R0(),
-      y: R0(),
-      r: 0.8 + R0() * 1.4,
-      op: 0.2 + R0() * 0.5,
-    }));
-    const ST = Array.from({ length: 15 }, () => ({
-      x: R0(),
-      y: R0(),
-      r: 1.5 + R0() * 1.5,
-      op: 0.35 + R0() * 0.4,
-      freq: (1 + Math.round(R0() * 3)) / 10,
-      ph: R0() * TAU,
-    }));
-
-    function mkBoil(sv: number, R: number, n = 80): [number, number][] {
-      const rr = mkRng(sv);
-      return Array.from({ length: n }, (_, i) => {
-        const a = (i / n) * TAU;
-        const d = (rr() - 0.5) * 2.5;
-        return [Math.cos(a) * (R + d), Math.sin(a) * (R + d)] as [number, number];
-      });
-    }
-
-    let boilPts: [number, number][][] = [];
-    let boilR = 0;
-    let dpr = 1;
-    let rafId = 0;
-
-    function resize() {
-      const c = bhCanvasRef.current;
-      if (!c) return;
-      // Backing store at device resolution (capped at 2x for fill-rate); drawing stays in CSS px.
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      c.width = Math.round(window.innerWidth * dpr);
-      c.height = Math.round(window.innerHeight * dpr);
-      boilR = 0;
-      // Resizing clears the canvas: a static (reduced-motion) frame must be repainted.
-      if (reduceMotion) rafId = requestAnimationFrame(frame);
-    }
-
-    const ctx = canvas.getContext('2d')!;
-    let t0 = 0;
-
-    // Draw an elliptical annulus sector (tilted disk)
-    const diskSlice = (rx: number, a0: number, a1: number, fill: string, alpha: number) => {
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, rx * TILT, 0, a0, a1);
-      ctx.ellipse(0, 0, rx * 0.46, rx * 0.46 * TILT, 0, a1, a0, true);
-      ctx.closePath();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    };
-
-    function frame(ts: number) {
-      if (!t0) t0 = ts;
-      const t = (ts - t0) / 1000;
-      const W = canvas.width / dpr;
-      const H = canvas.height / dpr;
-      const sc = Math.min(W / 1920, H / 1080);
-      const BHR = 150 * sc;
-      const cx = W / 2;
-      const cy = H / 2;
-      const puls = 0.88 + 0.12 * Math.sin((TAU * t) / 8);
-      const dOuter = BHR * 2.5;
-
-      if (Math.abs(BHR - boilR) > 1) {
-        boilR = BHR;
-        boilPts = [mkBoil(11, BHR), mkBoil(37, BHR), mkBoil(73, BHR)];
-      }
-      const bp = boilPts[Math.floor(t * 12) % 3] ?? boilPts[0];
-
-      // 1. Background
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, W, H);
-
-      // 2. Stars
-      for (const s of SS) {
-        const sx = s.x * W;
-        const sy = s.y * H;
-        if (Math.hypot(sx - cx, sy - cy) < BHR + 15) continue;
-        ctx.globalAlpha = s.op;
-        ctx.fillStyle = '#e0d7ff';
-        ctx.beginPath();
-        ctx.arc(sx, sy, s.r, 0, TAU);
-        ctx.fill();
-      }
-      for (const s of ST) {
-        const sx = s.x * W;
-        const sy = s.y * H;
-        if (Math.hypot(sx - cx, sy - cy) < BHR + 20) continue;
-        ctx.globalAlpha = s.op * (0.5 + 0.5 * Math.sin(TAU * s.freq * t + s.ph));
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        ctx.arc(sx, sy, s.r, 0, TAU);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // 3. Outer glow (soft purple haze)
-      ctx.globalAlpha = 0.16;
-      ctx.fillStyle = '#1e0a4a';
-      ctx.beginPath();
-      ctx.arc(cx, cy, BHR + 220 * sc, 0, TAU);
-      ctx.fill();
-      ctx.globalAlpha = 0.22;
-      ctx.fillStyle = '#2d0a6e';
-      ctx.beginPath();
-      ctx.arc(cx, cy, BHR + 90 * sc, 0, TAU);
-      ctx.fill();
-      ctx.globalAlpha = 0.3;
-      ctx.fillStyle = '#3b0066';
-      ctx.beginPath();
-      ctx.arc(cx, cy, BHR + 35 * sc, 0, TAU);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      // 4. Back of disk (top half of tilted ellipse = far side, behind BH)
-      ctx.save();
-      ctx.translate(cx, cy);
-      diskSlice(dOuter, Math.PI, TAU, '#3b0f72', 0.48 * puls);
-      diskSlice(dOuter * 0.78, Math.PI * 1.1, TAU * 0.95, '#5b21b6', 0.22 * puls);
-      ctx.restore();
-
-      // 5. BH black circle (covers back of disk)
-      ctx.fillStyle = '#000';
-      ctx.beginPath();
-      ctx.arc(cx, cy, BHR, 0, TAU);
-      ctx.fill();
-
-      // 6. Photon ring — thin bright ellipse just outside BH shadow
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.globalAlpha = 0.75 * puls;
-      ctx.strokeStyle = '#c084fc';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, BHR + 2 * sc, (BHR + 2 * sc) * TILT, 0, 0, TAU);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      ctx.restore();
-
-      // 7. Front of disk (bottom half = near side, in front of BH)
-      ctx.save();
-      ctx.translate(cx, cy);
-      // Base front disk
-      diskSlice(dOuter, 0, Math.PI, '#7c3aed', 0.62 * puls);
-      // Bright Doppler crescent (left-bottom = approaching material)
-      diskSlice(dOuter * 0.72, Math.PI * 0.55, Math.PI * 0.9, '#a855f7', 0.72 * puls);
-      // Hotspot
-      diskSlice(dOuter * 0.58, Math.PI * 0.6, Math.PI * 0.82, '#d946ef', 0.78 * puls);
-      // Peak — white-hot core
-      diskSlice(dOuter * 0.52, Math.PI * 0.63, Math.PI * 0.78, '#f0d0ff', 0.6 * puls);
-      ctx.restore();
-
-      // 8. BH boiling outline
-      if (bp) {
-        ctx.strokeStyle = '#1a0030';
-        ctx.lineWidth = 6 * sc;
-        ctx.beginPath();
-        ctx.moveTo(cx + bp[0][0], cy + bp[0][1]);
-        for (let i = 1; i < bp.length; i++) ctx.lineTo(cx + bp[i][0], cy + bp[i][1]);
-        ctx.closePath();
-        ctx.stroke();
-      }
-
-      // Reduced motion: one static frame, no pulsing/boiling loop.
-      if (!reduceMotion) rafId = requestAnimationFrame(frame);
-    }
-
-    resize();
-    window.addEventListener('resize', resize);
-    if (!reduceMotion) rafId = requestAnimationFrame(frame);
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
-    };
-  }, [appPhase]);
 
   useGSAP(
     () => {
@@ -349,6 +166,7 @@ export function EntryExperience() {
             { opacity: 1, scale: 1, ease: 'power2.out', duration: 0.3 }
           );
         }
+        if (i === 1) secondBeat.current = tl.scrollTrigger;
         tl.to({}, { duration: 0.4 }).to(splashTextRefs.current[i], {
           opacity: 0,
           scale: reduceMotion ? 1 : 1.1,
@@ -416,11 +234,14 @@ export function EntryExperience() {
           scrollTrigger: {
             trigger: stationSectionRefs.current[i],
             start: 'top top',
-            end: '+=1800',
+            end: `+=${STATION_PIN}`,
             pin: true,
             scrub: 1,
+            // Leaving forward keeps the station lit; scrolling back above it un-lights it.
+            onToggle: (self) => setStation(self.isActive || self.direction > 0 ? i : i - 1),
           },
         });
+        if (i === STATIONS.length - 1) lastStation.current = tl.scrollTrigger;
 
         // Phase A (0 → 0.5): entire BH layer zooms toward beacon position
         tl.to(
@@ -467,9 +288,10 @@ export function EntryExperience() {
       ScrollTrigger.create({
         trigger: stationSectionRefs.current[STATIONS.length - 1],
         start: 'top top',
-        end: '+=2400',
-        onLeave: () => setAppPhase('intro'),
-        once: true,
+        // Just past the last pin: the spacer below keeps enough scroll for this to fire.
+        end: `+=${STATION_PIN + 200}`,
+        // Not `once`: after "Indietro" from the intro, scrolling past the end opens it again.
+        onLeave: () => setAppPhase((p) => (p === 'entry' ? 'intro' : p)),
       });
     },
     { scope: wrapperRef }
@@ -477,11 +299,7 @@ export function EntryExperience() {
 
   return (
     <>
-      <div
-        ref={wrapperRef}
-        inert={appPhase !== 'entry'}
-        onClick={() => startAudio('/music/milk-cassette-x.mp3')}
-      >
+      <div ref={wrapperRef} inert={appPhase !== 'entry'} onClick={() => startAudio(STORY_MUSIC)}>
         {/* Fixed BH layer — always in viewport */}
         <div
           ref={blackHoleLayerRef}
@@ -495,16 +313,7 @@ export function EntryExperience() {
           }}
         >
           {/* Live canvas black hole */}
-          <canvas
-            ref={bhCanvasRef}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'none',
-            }}
-          />
+          <BlackHole running={appPhase === 'entry'} />
 
           {/* Station beacons — overlay on top of video */}
           <svg
@@ -573,7 +382,7 @@ export function EntryExperience() {
                   fontFamily: 'var(--font-public-sans)',
                 }}
               >
-                Ciao, Annalisa.
+                Eccoci.
               </h1>
               <p
                 style={{
@@ -645,15 +454,50 @@ export function EntryExperience() {
                   bottom: 'clamp(2rem, 8vh, 5rem)',
                   left: 0,
                   right: 0,
-                  textAlign: 'center',
-                  color: '#94a3b8',
-                  fontSize: '0.75rem',
-                  letterSpacing: '0.15em',
-                  textTransform: 'uppercase',
-                  fontFamily: 'var(--font-commit-mono)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '0.75rem',
                 }}
               >
-                ↓ scorri per iniziare
+                {/* A click is what lets the browser start the music; scrolling alone can't. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    startAudio(STORY_MUSIC);
+                    window.scrollTo({
+                      top: (secondBeat.current?.start ?? 0) + 160,
+                      behavior: 'smooth',
+                    });
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    height: 44,
+                    padding: '0 1.5rem',
+                    borderRadius: 999,
+                    border: '1px solid rgba(167, 139, 250, 0.55)',
+                    background: 'rgba(124, 58, 237, 0.18)',
+                    color: '#ede9fe',
+                    fontFamily: 'var(--font-public-sans)',
+                    fontSize: '0.9375rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Inizia
+                  <ArrowDown size={16} aria-hidden />
+                </button>
+                <span
+                  style={{
+                    color: '#94a3b8',
+                    fontSize: '0.75rem',
+                    fontFamily: 'var(--font-public-sans)',
+                  }}
+                >
+                  con la musica, oppure scorri
+                </span>
               </div>
             )}
           </div>
@@ -670,25 +514,31 @@ export function EntryExperience() {
               stationSectionRefs.current[i] = el;
             }}
             style={{
-              height: '100vh',
+              // Short section, tall content: while pinned the photo fills the screen, and after
+              // the pin only 30vh of empty scroll separates one station from the next.
+              height: '30vh',
               background: 'transparent',
               position: 'relative',
               zIndex: 2,
             }}
           >
-            {/* Photo + text container — absolutely positioned in upper area */}
+            {/* Photo + text side by side: the photos are phone portraits, so a portrait frame
+                keeps the faces whole and the caption sits beside it on a landscape screen. */}
             <div
               ref={(el) => {
                 stationPhotoRefs.current[i] = el;
               }}
               style={{
                 position: 'absolute',
-                top: '8vh',
+                top: 0,
                 left: 0,
                 right: 0,
+                height: '100vh',
                 display: 'flex',
-                flexDirection: 'column',
                 alignItems: 'center',
+                justifyContent: 'center',
+                gap: 'clamp(2rem, 4vw, 4rem)',
+                padding: '0 clamp(1.5rem, 5vw, 4rem)',
                 opacity: 0,
               }}
             >
@@ -704,15 +554,15 @@ export function EntryExperience() {
               >
                 <Image
                   src={station.photo}
-                  alt={station.title}
-                  width={540}
-                  height={360}
+                  alt={station.alt}
+                  width={480}
+                  height={600}
                   style={{
                     objectFit: 'cover',
                     display: 'block',
-                    width: 'min(540px, 70vw, calc(46vh * 1.5))',
+                    width: 'min(480px, 40vw, calc(70vh * 0.8))',
                     height: 'auto',
-                    aspectRatio: '3 / 2',
+                    aspectRatio: '4 / 5',
                   }}
                 />
               </div>
@@ -721,19 +571,15 @@ export function EntryExperience() {
                 ref={(el) => {
                   stationTextRefs.current[i] = el;
                 }}
-                style={{ marginTop: '1.5rem', textAlign: 'center' }}
+                style={{
+                  maxWidth: '26rem',
+                  textAlign: 'left',
+                  // The zoomed disk lands behind the caption: a dark plate keeps it legible.
+                  background: 'rgba(5, 3, 12, 0.78)',
+                  padding: '1.25rem 1.5rem',
+                  borderRadius: 12,
+                }}
               >
-                <div
-                  style={{
-                    fontFamily: 'var(--font-commit-mono)',
-                    color: '#38bdf8',
-                    fontSize: '0.75rem',
-                    letterSpacing: '0.2em',
-                    marginBottom: '0.5rem',
-                  }}
-                >
-                  {station.label}
-                </div>
                 <h2
                   style={{
                     fontFamily: 'var(--font-public-sans)',
@@ -741,7 +587,7 @@ export function EntryExperience() {
                     fontSize: 'clamp(1.2rem, 3vw, 2rem)',
                     fontWeight: 700,
                     margin: '0 0 1rem',
-                    letterSpacing: '0.1em',
+                    letterSpacing: '-0.01em',
                   }}
                 >
                   {station.title}
@@ -751,9 +597,8 @@ export function EntryExperience() {
                     fontFamily: 'var(--font-public-sans)',
                     color: '#94a3b8',
                     fontSize: 'clamp(0.85rem, 1.5vw, 1rem)',
-                    maxWidth: '500px',
                     lineHeight: 1.7,
-                    margin: '0 auto',
+                    margin: 0,
                   }}
                 >
                   {station.text}
@@ -763,18 +608,74 @@ export function EntryExperience() {
           </div>
         ))}
 
-        {/* Spacer — scroll room for the finale trigger (end: +=2400, past the 1800px last pin).
-            Without it the scroll ends ~1200px into the trigger, onLeave never fires. */}
-        <div style={{ height: '1200px', background: '#000' }} />
+        {/* Spacer: scroll room past the last pin so the finale trigger (pin + 200px) can fire.
+            Without it the page ends before onLeave and the story never moves on. */}
+        <div style={{ height: 'calc(70vh + 600px)', background: '#000' }} />
       </div>
 
-      {appPhase === 'intro' && <SceneIntro onNext={() => setAppPhase('album')} />}
+      {appPhase === 'entry' && station >= 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            right: 'clamp(1rem, 2vw, 1.5rem)',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            zIndex: 4,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          {STATIONS.map((s, i) => (
+            <span
+              key={s.id}
+              aria-hidden
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 999,
+                background: i <= station ? '#a78bfa' : 'transparent',
+                border: '1px solid rgba(167, 139, 250, 0.5)',
+                transition: 'background 0.3s',
+              }}
+            />
+          ))}
+          <span
+            style={{
+              marginTop: 4,
+              fontFamily: 'var(--font-public-sans)',
+              fontSize: '0.75rem',
+              color: '#94a3b8',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            <span className="sr-only">Tappa </span>
+            {station + 1}/{STATIONS.length}
+          </span>
+        </div>
+      )}
+      {appPhase === 'intro' && (
+        <SceneIntro onNext={() => setAppPhase('album')} onBack={backToStations} />
+      )}
       {appPhase === 'album' && (
-        <PhotoAlbumExperience onContinue={() => setAppPhase('transition')} />
+        <PhotoAlbumExperience
+          onContinue={() => setAppPhase('transition')}
+          onBack={() => setAppPhase('intro')}
+        />
       )}
       {appPhase === 'transition' && <WrappedTransition onComplete={() => setAppPhase('wrapped')} />}
-      {appPhase === 'wrapped' && <StoryJourney onComplete={goToJarvis} />}
-      <ExperienceControls onSkip={goToJarvis} />
+      {appPhase === 'wrapped' && (
+        <StoryJourney
+          onComplete={goToJarvis}
+          onBack={() => setAppPhase('album')}
+          onLastScene={setWrappedAtEnd}
+        />
+      )}
+      <ExperienceControls
+        onSkip={goToJarvis}
+        showSkip={!(appPhase === 'wrapped' && wrappedAtEnd)}
+      />
     </>
   );
 }

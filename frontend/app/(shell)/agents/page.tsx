@@ -89,7 +89,8 @@ export default function AgentsPage() {
           action={
             <button
               onClick={() => setShowMissionModal(true)}
-              className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)]"
+              disabled={loadError}
+              className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] disabled:opacity-50"
             >
               <Plus size={14} weight="bold" />
               Nuova missione
@@ -97,13 +98,9 @@ export default function AgentsPage() {
           }
         />
 
-        {loadError && (
-          <div className="mb-6">
-            <LoadError what="gli agenti" onRetry={fetchData} />
-          </div>
-        )}
-
-        {loading ? (
+        {loadError ? (
+          <LoadError what="gli agenti" onRetry={fetchData} />
+        ) : loading ? (
           <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
         ) : (
           <div className="flex flex-col gap-6">

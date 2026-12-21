@@ -5,14 +5,22 @@
 
 let current: HTMLAudioElement | null = null;
 
+export const STORY_MUSIC = '/music/milk-cassette-x.mp3';
+
 // Mute is a user preference (kept across visits); it mutes without stopping, so unmuting
 // resumes the same track at the same point.
 const MUTE_KEY = 'jarvis:music-muted';
 let muted = typeof window !== 'undefined' && window.localStorage.getItem(MUTE_KEY) === '1';
-const listeners = new Set<(muted: boolean) => void>();
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((fn) => fn());
 
 export function isMusicMuted() {
   return muted;
+}
+
+/** True once a track is actually playing: the browser blocks play() until a click or key press. */
+export function isMusicPlaying() {
+  return current !== null;
 }
 
 export function setMusicMuted(value: boolean) {
@@ -23,10 +31,11 @@ export function setMusicMuted(value: boolean) {
   } catch {
     /* private mode: preference just isn't persisted */
   }
-  listeners.forEach((fn) => fn(value));
+  notify();
 }
 
-export function onMusicMutedChange(fn: (muted: boolean) => void) {
+/** Called on mute changes and when playback starts or stops. */
+export function onMusicChange(fn: () => void) {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
@@ -82,6 +91,7 @@ export function startAudio(src: string, targetVolume = 0.6, fadeDuration = 2) {
       starting = false;
       pending = null;
       fadeVolume(audio, 0, targetVolume, fadeDuration);
+      notify();
     })
     .catch(() => {
       // wheel/scroll is not a Chrome user-activation event — queue retry on next real gesture
@@ -113,5 +123,6 @@ export function stopAudio(fadeDuration = 1) {
   if (!current) return;
   const old = current;
   current = null;
+  notify();
   fadeVolume(old, old.volume, 0, fadeDuration, () => old.pause());
 }

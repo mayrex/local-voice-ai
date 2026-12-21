@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bell, CircleNotch, MagnifyingGlass, X } from '@phosphor-icons/react';
+import { useStackStatus } from '@/hooks/useStackStatus';
+import { useDevMode } from '@/lib/dev-mode';
 import { cn } from '@/lib/utils';
 
 interface SearchResult {
@@ -189,17 +191,27 @@ function GlobalSearch() {
   );
 }
 
-function StatusDot({ ready }: { ready: boolean }) {
+function StatusDot() {
+  const { checked, ready, reachable } = useStackStatus();
+  if (checked && !reachable) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="h-1.5 w-1.5 rounded-full bg-[var(--brain-error)]" aria-hidden />
+        <span className="text-xs text-[var(--color-muted-foreground)]">Non raggiungibile</span>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-1.5">
       <span
         className={cn(
           'h-1.5 w-1.5 rounded-full',
-          ready ? 'bg-[var(--brain-success)]' : 'animate-pulse bg-[var(--brain-warning)]'
+          ready ? 'bg-[var(--brain-success)]' : 'bg-[var(--brain-warning)]'
         )}
+        aria-hidden
       />
       <span className="text-xs text-[var(--color-muted-foreground)]">
-        {ready ? 'Online' : 'Avvio…'}
+        {!checked ? 'Mi collego…' : ready ? 'Online' : 'Avvio…'}
       </span>
     </div>
   );
@@ -221,25 +233,35 @@ function usePendingCount(): number {
   return count;
 }
 
-export function Topbar() {
-  const [jarvisReady, setJarvisReady] = useState<boolean | null>(null);
+function PendingBell() {
   const pendingCount = usePendingCount();
+  return (
+    <Link
+      href="/brain"
+      className="relative flex size-8 items-center justify-center rounded-md text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)]"
+      aria-label={
+        pendingCount > 0
+          ? `${pendingCount} ${pendingCount === 1 ? 'memoria' : 'memorie'} da rivedere`
+          : 'Nessuna memoria da rivedere'
+      }
+      title={pendingCount > 0 ? `${pendingCount} da rivedere` : 'Nessuna memoria da rivedere'}
+    >
+      <Bell size={16} aria-hidden />
+      {pendingCount > 0 && (
+        <span
+          aria-hidden
+          className="absolute top-1 right-1 size-2 rounded-full"
+          style={{ background: 'var(--brain-warning)' }}
+        />
+      )}
+    </Link>
+  );
+}
 
-  useEffect(() => {
-    fetch('/api/status')
-      .then((r) => r.json())
-      .then((d) => setJarvisReady(d.ready))
-      .catch(() => setJarvisReady(false));
-
-    const interval = setInterval(() => {
-      fetch('/api/status')
-        .then((r) => r.json())
-        .then((d) => setJarvisReady(d.ready))
-        .catch(() => setJarvisReady(false));
-    }, 10000);
-    return () => clearInterval(interval);
-  }, []);
-
+export function Topbar() {
+  // Search and the review bell lead into the technical sections (the brain DB, not her
+  // Universo): only in developer mode, like the sidebar's "Altre sezioni".
+  const devMode = useDevMode();
   return (
     <header
       className="fixed inset-x-0 top-0 z-20 flex items-center gap-4 border-b border-[var(--brain-border)] px-4"
@@ -249,28 +271,10 @@ export function Topbar() {
         background: 'var(--color-background)',
       }}
     >
-      <GlobalSearch />
+      {devMode && <GlobalSearch />}
       <div className="ml-auto flex items-center gap-4">
-        {jarvisReady !== null && <StatusDot ready={jarvisReady} />}
-        <Link
-          href="/brain"
-          className="relative flex size-8 items-center justify-center rounded-md text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)]"
-          aria-label={
-            pendingCount > 0
-              ? `${pendingCount} ${pendingCount === 1 ? 'memoria' : 'memorie'} da rivedere`
-              : 'Nessuna memoria da rivedere'
-          }
-          title={pendingCount > 0 ? `${pendingCount} da rivedere` : 'Nessuna memoria da rivedere'}
-        >
-          <Bell size={16} aria-hidden />
-          {pendingCount > 0 && (
-            <span
-              aria-hidden
-              className="absolute top-1 right-1 size-2 rounded-full"
-              style={{ background: 'var(--brain-warning)' }}
-            />
-          )}
-        </Link>
+        <StatusDot />
+        {devMode && <PendingBell />}
       </div>
     </header>
   );

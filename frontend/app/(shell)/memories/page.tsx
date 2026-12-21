@@ -1,12 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { BlackHole } from '@/components/app/black-hole';
+import { STATIONS } from '@/components/app/story-stations';
 import MemoryOverlay from '@/components/scrapbook/MemoryOverlay';
-
-const BlackHoleCanvas = dynamic(() => import('@/components/scrapbook/BlackHoleCanvas'), {
-  ssr: false,
-});
 
 interface MemoryEntry {
   id: string;
@@ -20,15 +18,53 @@ interface MemoryDetail {
   body: string;
   date: string | null;
   has_photo: boolean;
+  photoSrc?: string;
+  photoAlt?: string;
+}
+
+interface Planet {
+  key: string;
+  label: string;
+  ariaLabel: string;
+  size: number;
+  ring: 0 | 1 | 2; // 0 = story stations, 1-2 = scrapbook memories
+  angle: number; // starting angle, radians
+  photo?: string;
+  open: () => void;
+}
+
+const TAU = Math.PI * 2;
+// Seconds per full orbit, by ring: slow enough to read and click.
+const ORBIT_SECONDS = [260, 380, 460];
+
+/** Orbit radii (px) for a box, sized like the black hole drawn by <BlackHole>. */
+function orbits(w: number, h: number) {
+  const bhr = 150 * Math.min(w / 1920, h / 1080);
+  const disk = bhr * 2.5; // outer edge of the accretion disk
+  const maxRx = w / 2 - 70;
+  const maxRy = h / 2 - 60;
+  return [1.45, 1.9, 2.35].map((k) => ({
+    rx: Math.min(disk * k, maxRx * (k / 2.35)),
+    ry: Math.min(disk * k * 0.5, maxRy * (k / 2.35)),
+  }));
 }
 
 export default function MemoriesPage() {
   const [entries, setEntries] = useState<MemoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedMemory, setSelectedMemory] = useState<MemoryDetail | null>(null);
+  // Failing to load the list and failing to open one memory are told apart: the first
+  // replaces the "empty" sentence (with a retry), the second is a passing toast.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState('');
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const boxRef = useRef<HTMLDivElement>(null);
+  const planetRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const paused = useRef(false);
 
-  useEffect(() => {
+  const loadEntries = () => {
+    setLoading(true);
+    setLoadFailed(false);
     fetch('/api/scrapbook')
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -37,9 +73,18 @@ export default function MemoriesPage() {
       .then((data) => setEntries(Array.isArray(data) ? data : (data.items ?? [])))
       .catch((e) => {
         console.error(e);
-        setError('Non riesco a caricare i ricordi. Controlla che Jarvis sia avviato e riprova.');
+        setLoadFailed(true);
       })
       .finally(() => setLoading(false));
+  };
+  useEffect(loadEntries, []);
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   const handleSelect = async (id: string) => {
@@ -53,40 +98,158 @@ export default function MemoriesPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <p className="text-sm" style={{ color: 'var(--color-muted-foreground)' }}>
-          Caricamento ricordi...
-        </p>
-      </div>
-    );
-  }
+  const planets: Planet[] = [
+    ...STATIONS.map((s, i) => ({
+      key: `station-${s.id}`,
+      label: s.title,
+      ariaLabel: `Tappa ${i + 1} della storia: ${s.title}`,
+      size: 60,
+      ring: 0 as const,
+      angle: (i / STATIONS.length) * TAU + Math.PI * 0.75,
+      photo: s.photo,
+      open: () =>
+        setSelectedMemory({
+          id: `station-${s.id}`,
+          title: s.title,
+          body: s.text,
+          date: null,
+          has_photo: true,
+          photoSrc: s.photo,
+          photoAlt: s.alt,
+        }),
+    })),
+    ...entries.map((e, i) => {
+      const ring = (i % 2 ? 2 : 1) as 1 | 2;
+      const onRing = Math.ceil((entries.length - (ring - 1)) / 2);
+      return {
+        key: e.id,
+        label: e.title,
+        ariaLabel: `Ricordo: ${e.title}`,
+        size: 26 + Math.max(1, Math.min(5, e.weight || 1)) * 6,
+        ring,
+        angle: (Math.floor(i / 2) / Math.max(onRing, 1)) * TAU + (ring === 2 ? Math.PI / 5 : 0),
+        open: () => handleSelect(e.id),
+      };
+    }),
+  ];
+
+  // One loop moves every planet along its tilted orbit. It holds still while the pointer or
+  // focus is on a planet (moving targets are hard to click) and under reduced motion.
+  useEffect(() => {
+    if (!box.w) return;
+    const radii = orbits(box.w, box.h);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0;
+    let last = performance.now();
+    let t = 0;
+    const place = () => {
+      planets.forEach((p, i) => {
+        const el = planetRefs.current[i];
+        if (!el) return;
+        const a = p.angle + (t / ORBIT_SECONDS[p.ring]) * TAU;
+        const { rx, ry } = radii[p.ring];
+        const depth = (Math.sin(a) + 1) / 2; // 0 far side, 1 near side
+        el.style.transform = `translate(${box.w / 2 + Math.cos(a) * rx}px, ${box.h / 2 + Math.sin(a) * ry}px) translate(-50%, -50%) scale(${0.82 + 0.18 * depth})`;
+        el.style.zIndex = String(10 + Math.round(depth * 10));
+      });
+    };
+    const tick = (now: number) => {
+      if (!paused.current) t += (now - last) / 1000;
+      last = now;
+      place();
+      raf = requestAnimationFrame(tick);
+    };
+    place();
+    if (!reduce) raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // planets is rebuilt each render; its shape only changes with entries
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [box, entries]);
 
   return (
     <div
-      className="relative"
+      ref={boxRef}
+      className="relative overflow-hidden bg-black"
       style={{ width: '100%', height: 'calc(100dvh - var(--topbar-height))' }}
     >
-      <BlackHoleCanvas entries={entries} onSelect={handleSelect} />
+      <BlackHole />
 
-      {/* The canvas is pointer-only: this panel names the page and lists every memory as a button. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-6">
+      <div
+        onPointerEnter={() => (paused.current = true)}
+        onPointerLeave={() => (paused.current = false)}
+        onFocus={() => (paused.current = true)}
+        onBlur={() => (paused.current = false)}
+      >
+        {planets.map((p, i) => (
+          <button
+            key={p.key}
+            ref={(el) => {
+              planetRefs.current[i] = el;
+            }}
+            type="button"
+            onClick={p.open}
+            aria-label={p.ariaLabel}
+            className="group absolute top-0 left-0 flex flex-col items-center gap-1.5 rounded-full outline-none"
+          >
+            <span
+              className="block rounded-full bg-cover bg-center ring-1 ring-violet-300/40 transition-[box-shadow] group-hover:ring-2 group-hover:ring-violet-200 group-focus-visible:ring-2 group-focus-visible:ring-white"
+              style={{
+                width: p.size,
+                height: p.size,
+                backgroundImage: p.photo
+                  ? `url(${p.photo})`
+                  : 'radial-gradient(circle at 35% 30%, #f0d0ff 0%, #a855f7 42%, #3b0f72 100%)',
+                boxShadow: p.photo
+                  ? '0 0 24px rgba(192,132,252,0.45)'
+                  : '0 0 18px rgba(168,85,247,0.55)',
+              }}
+            />
+            <span
+              className="max-w-[9rem] truncate rounded px-1.5 text-xs font-medium text-violet-100"
+              style={{ background: 'rgba(0,0,0,0.55)' }}
+            >
+              {p.label}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-4 p-6">
         <div className="pointer-events-auto max-w-xs rounded-xl border border-[var(--brain-border)] bg-[var(--color-background)]/80 p-4 backdrop-blur-sm">
           <h1 className="text-lg font-semibold text-[var(--color-foreground)]">
             Universo dei Ricordi
           </h1>
           <p className="mt-1 text-sm text-[var(--color-muted-foreground)]">
-            {entries.length === 0
-              ? 'Nessun ricordo, per ora.'
-              : `${entries.length} ${entries.length === 1 ? 'ricordo' : 'ricordi'} in orbita. Clicca un pianeta, oppure scegli dall'elenco.`}
+            Vicino al buco nero ci sono le quattro tappe della storia.{' '}
+            {loading
+              ? 'Carico i ricordi…'
+              : loadFailed
+                ? 'Gli altri ricordi non si caricano: Jarvis non risponde.'
+                : entries.length === 0
+                  ? 'Quando Domenico aggiungerà altri ricordi, saranno pianeti più lontani.'
+                  : `Più lontano, ${entries.length} ${entries.length === 1 ? 'ricordo' : 'ricordi'}.`}
           </p>
+          {loadFailed && !loading && (
+            <button
+              type="button"
+              onClick={loadEntries}
+              className="mt-2 rounded-lg border border-[var(--brain-border)] px-3 py-1.5 text-sm font-medium text-[var(--color-foreground)] hover:bg-[var(--brain-surface-hover)]"
+            >
+              Riprova
+            </button>
+          )}
+          <Link
+            href="/"
+            className="mt-3 inline-block rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand-hover)]"
+          >
+            Rivivi la storia dall&apos;inizio
+          </Link>
           {entries.length > 0 && (
             <details className="mt-3">
               <summary className="cursor-pointer text-sm font-medium text-[var(--brand-text)]">
                 Elenco dei ricordi
               </summary>
-              <ul className="mt-2 max-h-[50vh] space-y-1 overflow-y-auto">
+              <ul className="mt-2 max-h-[40vh] space-y-1 overflow-y-auto">
                 {entries.map((e) => (
                   <li key={e.id}>
                     <button
@@ -107,23 +270,10 @@ export default function MemoriesPage() {
       {error && (
         <p
           role="alert"
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 rounded-lg border border-[var(--brain-error)]/40 bg-[var(--color-background)]/90 px-4 py-2 text-sm text-[var(--color-foreground)]"
+          className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-[var(--brain-error)]/40 bg-[var(--color-background)]/90 px-4 py-2 text-sm text-[var(--color-foreground)]"
         >
           {error}
         </p>
-      )}
-
-      {!error && entries.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-          <div className="max-w-sm text-center">
-            <p className="text-base font-medium text-[var(--color-foreground)]">
-              Qui orbiteranno i vostri ricordi
-            </p>
-            <p className="mt-2 text-sm text-[var(--color-muted-foreground)]">
-              Ogni ricordo aggiunto diventa un pianeta attorno al buco nero.
-            </p>
-          </div>
-        </div>
       )}
 
       <MemoryOverlay memory={selectedMemory} onClose={() => setSelectedMemory(null)} />

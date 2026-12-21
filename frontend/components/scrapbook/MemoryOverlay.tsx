@@ -9,6 +9,10 @@ interface Memory {
   body: string;
   date: string | null;
   has_photo: boolean;
+  /** Static image to show instead of the scrapbook API photo (story stations). */
+  photoSrc?: string;
+  /** Description of photoSrc; falls back to the title. */
+  photoAlt?: string;
 }
 
 interface Props {
@@ -43,8 +47,8 @@ export default function MemoryOverlay({ memory, onClose }: Props) {
         {memory.has_photo && (
           <div className="mb-6 flex justify-center">
             <img
-              src={`/api/scrapbook/${memory.id}/photo`}
-              alt={memory.title}
+              src={memory.photoSrc ?? `/api/scrapbook/${encodeURIComponent(memory.id)}/photo`}
+              alt={memory.photoAlt ?? memory.title}
               className="max-h-[60vh] max-w-full rounded-xl object-contain"
             />
           </div>

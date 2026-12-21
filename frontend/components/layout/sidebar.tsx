@@ -18,6 +18,7 @@ import {
   Robot,
   Sparkle,
 } from '@phosphor-icons/react';
+import { useDevMode } from '@/lib/dev-mode';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -104,6 +105,9 @@ export function Sidebar() {
   const pathname = usePathname();
   const moreActive = MORE_NAV.some(({ href }) => isActive(pathname, href));
   const [moreOpen, setMoreOpen] = useState(moreActive);
+  // The technical sections appear only in developer mode (Impostazioni), or when she is
+  // already on one of them (from search or a link), so she can see where she is.
+  const showMore = useDevMode() || moreActive;
 
   // Opening a hidden section from search or a link must reveal where the user is.
   useEffect(() => {
@@ -133,29 +137,33 @@ export function Sidebar() {
           ))}
         </ul>
 
-        <button
-          type="button"
-          onClick={() => setMoreOpen((o) => !o)}
-          aria-expanded={moreOpen}
-          aria-controls="nav-more"
-          aria-label="Altre sezioni"
-          title="Altre sezioni"
-          className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-foreground)] lg:justify-between"
-        >
-          <span className="hidden lg:inline">Altre sezioni</span>
-          <CaretDown
-            size={14}
-            aria-hidden
-            className={cn('transition-transform', moreOpen && 'rotate-180')}
-          />
-        </button>
-        <ul id="nav-more" hidden={!moreOpen} className="mt-1 flex flex-col gap-1">
-          {MORE_NAV.map((item) => (
-            <li key={item.href}>
-              <NavLink item={item} active={isActive(pathname, item.href)} />
-            </li>
-          ))}
-        </ul>
+        {showMore && (
+          <>
+            <button
+              type="button"
+              onClick={() => setMoreOpen((o) => !o)}
+              aria-expanded={moreOpen}
+              aria-controls="nav-more"
+              aria-label="Altre sezioni"
+              title="Altre sezioni"
+              className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-foreground)] lg:justify-between"
+            >
+              <span className="hidden lg:inline">Altre sezioni</span>
+              <CaretDown
+                size={14}
+                aria-hidden
+                className={cn('transition-transform', moreOpen && 'rotate-180')}
+              />
+            </button>
+            <ul id="nav-more" hidden={!moreOpen} className="mt-1 flex flex-col gap-1">
+              {MORE_NAV.map((item) => (
+                <li key={item.href}>
+                  <NavLink item={item} active={isActive(pathname, item.href)} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </nav>
 
       <div className="shrink-0 border-t border-[var(--brain-border)] p-2">
