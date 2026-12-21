@@ -4,10 +4,10 @@ import { CapabilityList } from '@/components/skills/capability-list';
 export default function SkillsPage() {
   return (
     <div className="p-6">
-      <div className="flex h-[calc(100vh-var(--topbar-height)-3rem)] flex-col">
+      <div className="mx-auto flex h-[calc(100vh-var(--topbar-height)-3rem)] max-w-6xl flex-col">
         <PageHeader
-          title="Skills & Tools"
-          description="Capacità disponibili e stato dei servizi di Jarvis"
+          title="Capacità"
+          description="Cosa sa fare Jarvis e quali servizi sono pronti"
         />
         <div className="flex-1 overflow-hidden">
           <CapabilityList />

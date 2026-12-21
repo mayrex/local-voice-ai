@@ -80,7 +80,7 @@ export function AgentControlBar({
 
   return (
     <div
-      aria-label="Voice assistant controls"
+      aria-label="Controlli della conversazione"
       className={cn(
         'bg-background border-input/50 dark:border-muted flex flex-col rounded-[31px] border p-3 drop-shadow-md/3',
         className
@@ -102,7 +102,7 @@ export function AgentControlBar({
           {visibleControls.microphone && (
             <TrackSelector
               kind="audioinput"
-              aria-label="Toggle microphone"
+              aria-label="Microfono"
               source={Track.Source.Microphone}
               pressed={microphoneToggle.enabled}
               disabled={microphoneToggle.pending}
@@ -117,7 +117,7 @@ export function AgentControlBar({
           {visibleControls.camera && (
             <TrackSelector
               kind="videoinput"
-              aria-label="Toggle camera"
+              aria-label="Fotocamera"
               source={Track.Source.Camera}
               pressed={cameraToggle.enabled}
               pending={cameraToggle.pending}
@@ -133,7 +133,7 @@ export function AgentControlBar({
             <TrackToggle
               size="icon"
               variant="secondary"
-              aria-label="Toggle screen share"
+              aria-label="Condivisione schermo"
               source={Track.Source.ScreenShare}
               pressed={screenShareToggle.enabled}
               disabled={screenShareToggle.pending}
@@ -145,7 +145,7 @@ export function AgentControlBar({
           <Toggle
             size="icon"
             variant="secondary"
-            aria-label="Toggle transcript"
+            aria-label="Trascrizione"
             pressed={chatOpen}
             onPressedChange={handleToggleTranscript}
           >
@@ -162,8 +162,8 @@ export function AgentControlBar({
             className="font-mono"
           >
             <PhoneDisconnectIcon weight="bold" />
-            <span className="hidden md:inline">END CALL</span>
-            <span className="inline md:hidden">END</span>
+            <span className="hidden md:inline">CHIUDI</span>
+            <span className="inline md:hidden">CHIUDI</span>
           </Button>
         )}
       </div>

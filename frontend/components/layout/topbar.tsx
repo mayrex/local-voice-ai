@@ -27,21 +27,30 @@ function GlobalSearch() {
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const debouncedQuery = useDebounce(query, 300);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!debouncedQuery.trim()) {
       setResults([]);
+      setFailed(false);
       return;
     }
     setLoading(true);
     fetch(`/api/brain/search?q=${encodeURIComponent(debouncedQuery)}&limit=6`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data) => {
         setResults(Array.isArray(data) ? data : []);
+        setFailed(false);
       })
-      .catch(() => setResults([]))
+      .catch(() => {
+        setResults([]);
+        setFailed(true);
+      })
       .finally(() => setLoading(false));
   }, [debouncedQuery]);
 
@@ -58,9 +67,17 @@ function GlobalSearch() {
   const typeHref = (r: SearchResult) => {
     if (r.type === 'memory') return `/brain?highlight=${r.id}`;
     if (r.type === 'document') return `/documents?highlight=${r.id}`;
-    if (r.type === 'conversation') return `/conversations/${r.id}`;
-    return '/overview';
+    // There is no per-conversation route in the static export.
+    if (r.type === 'conversation') return '/conversations';
+    return '/knowledge-graph';
   };
+
+  const TYPE_LABEL: Record<string, string> = {
+    memory: 'Memoria',
+    document: 'Documento',
+    conversation: 'Conversazione',
+  };
+  const showPanel = open && query.trim() !== '' && debouncedQuery === query && !loading;
 
   const typeBadgeClass: Record<string, string> = {
     memory: 'bg-[var(--brain-category-semantic)]/15 text-[var(--brain-category-semantic)]',
@@ -75,20 +92,32 @@ function GlobalSearch() {
         className={cn(
           'flex items-center gap-2 rounded-md border px-3 py-1.5 transition-colors',
           'border-[var(--brain-border)] bg-[var(--brain-surface)]',
-          open && 'ring-1 ring-[var(--brain-accent)]'
+          'focus-within:ring-2 focus-within:ring-[var(--brand-text)]'
         )}
       >
-        <MagnifyingGlass size={14} className="shrink-0 text-[var(--color-muted-foreground)]" />
+        <MagnifyingGlass
+          size={14}
+          aria-hidden
+          className="shrink-0 text-[var(--color-muted-foreground)]"
+        />
         <input
-          type="text"
-          placeholder="Cerca nel Brain…"
+          type="search"
+          role="combobox"
+          aria-label="Cerca in memorie, documenti e conversazioni"
+          aria-expanded={showPanel}
+          aria-controls="global-search-results"
+          aria-autocomplete="list"
+          placeholder="Cerca nei ricordi di Jarvis…"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          className="flex-1 bg-transparent text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:outline-none"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false);
+          }}
+          className="flex-1 bg-transparent text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {loading && (
           <CircleNotch
@@ -98,25 +127,39 @@ function GlobalSearch() {
         )}
         {query && !loading && (
           <button
+            type="button"
+            aria-label="Cancella la ricerca"
             onClick={() => {
               setQuery('');
               setResults([]);
             }}
-            className="shrink-0 text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
+            className="-mr-1.5 flex size-6 shrink-0 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
           >
-            <X size={12} />
+            <X size={12} aria-hidden />
           </button>
         )}
       </div>
 
-      {open && results.length > 0 && (
+      {showPanel && (
         <div
+          id="global-search-results"
+          role="listbox"
+          aria-label="Risultati della ricerca"
           className="absolute top-full left-0 z-50 mt-1.5 w-full overflow-hidden rounded-lg border border-[var(--brain-border)] shadow-xl"
           style={{ background: 'var(--color-popover)' }}
         >
+          {results.length === 0 && (
+            <p className="px-3 py-3 text-sm text-[var(--color-muted-foreground)]">
+              {failed
+                ? 'La ricerca non è disponibile in questo momento. Riprova tra poco.'
+                : `Nessun risultato per “${query.trim()}”.`}
+            </p>
+          )}
           {results.map((r) => (
             <Link
               key={`${r.type}-${r.id}`}
+              role="option"
+              aria-selected={false}
               href={typeHref(r)}
               onClick={() => {
                 setOpen(false);
@@ -127,11 +170,11 @@ function GlobalSearch() {
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    'rounded px-1.5 py-0.5 text-[10px] font-medium',
+                    'rounded px-1.5 py-0.5 text-xs font-medium',
                     typeBadgeClass[r.type] || 'bg-muted/15 text-muted-foreground'
                   )}
                 >
-                  {r.type}
+                  {TYPE_LABEL[r.type] ?? r.type}
                 </span>
                 <span className="truncate font-medium text-[var(--color-foreground)]">
                   {r.title}
@@ -162,8 +205,25 @@ function StatusDot({ ready }: { ready: boolean }) {
   );
 }
 
+function usePendingCount(): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const fetchCount = () => {
+      fetch('/api/brain/memories/pending/count')
+        .then((r) => (r.ok ? r.json() : { count: 0 }))
+        .then((d) => setCount(d.count ?? 0))
+        .catch(() => {});
+    };
+    fetchCount();
+    const id = setInterval(fetchCount, 30_000);
+    return () => clearInterval(id);
+  }, []);
+  return count;
+}
+
 export function Topbar() {
   const [jarvisReady, setJarvisReady] = useState<boolean | null>(null);
+  const pendingCount = usePendingCount();
 
   useEffect(() => {
     fetch('/api/status')
@@ -192,12 +252,25 @@ export function Topbar() {
       <GlobalSearch />
       <div className="ml-auto flex items-center gap-4">
         {jarvisReady !== null && <StatusDot ready={jarvisReady} />}
-        <button
-          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
-          aria-label="Notifiche"
+        <Link
+          href="/brain"
+          className="relative flex size-8 items-center justify-center rounded-md text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)]"
+          aria-label={
+            pendingCount > 0
+              ? `${pendingCount} ${pendingCount === 1 ? 'memoria' : 'memorie'} da rivedere`
+              : 'Nessuna memoria da rivedere'
+          }
+          title={pendingCount > 0 ? `${pendingCount} da rivedere` : 'Nessuna memoria da rivedere'}
         >
-          <Bell size={16} />
-        </button>
+          <Bell size={16} aria-hidden />
+          {pendingCount > 0 && (
+            <span
+              aria-hidden
+              className="absolute top-1 right-1 size-2 rounded-full"
+              style={{ background: 'var(--brain-warning)' }}
+            />
+          )}
+        </Link>
       </div>
     </header>
   );

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Graph, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { GraphCanvas } from '@/components/knowledge-graph/graph-canvas';
+import { LoadError } from '@/components/shared/load-error';
+import { fetchJson } from '@/lib/fetch-json';
 
 interface GraphData {
   nodes: Array<{
@@ -42,9 +44,24 @@ const ENTITY_TYPES = [
   'topic',
 ];
 
+const ENTITY_LABELS: Record<string, string> = {
+  memory: 'Memoria',
+  concept: 'Concetto',
+  person: 'Persona',
+  project: 'Progetto',
+  document: 'Documento',
+  conversation: 'Conversazione',
+  decision: 'Decisione',
+  procedure: 'Procedura',
+  application: 'Applicazione',
+  skill: 'Capacità',
+  topic: 'Argomento',
+};
+
 export default function KnowledgeGraphPage() {
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], edges: [] });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedNode, setSelectedNode] = useState<NodeDetail | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -53,10 +70,13 @@ export default function KnowledgeGraphPage() {
     setLoading(true);
     const params = new URLSearchParams({ limit: '300' });
     if (typeFilter) params.set('type', typeFilter);
-    fetch(`/api/brain/graph?${params}`)
-      .then((r) => r.json())
+    setLoadError(false);
+    fetchJson<GraphData>(`/api/brain/graph?${params}`)
       .then((d) => setGraphData(d))
-      .catch(console.error)
+      .catch((e) => {
+        console.error(e);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, [typeFilter]);
 
@@ -77,11 +97,15 @@ export default function KnowledgeGraphPage() {
       style={{ left: 'var(--sidebar-width)', top: 'var(--topbar-height)' }}
     >
       {/* Overlay controls bar */}
-      <div className="absolute top-0 right-0 left-0 z-10 flex items-center gap-2 border-b border-[var(--brain-border)] bg-[var(--color-background)]/80 p-3 backdrop-blur-sm">
-        <div className="flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2">
-          <MagnifyingGlass size={14} className="text-[var(--color-muted-foreground)]" />
+      <div className="absolute top-0 right-0 left-0 z-10 flex items-center gap-3 border-b border-[var(--brain-border)] bg-[var(--color-background)]/80 p-3 backdrop-blur-sm">
+        <h1 className="mr-1 text-sm font-semibold whitespace-nowrap text-[var(--color-foreground)]">
+          Mappa della conoscenza
+        </h1>
+        <div className="flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
+          <MagnifyingGlass size={14} aria-hidden className="text-[var(--color-muted-foreground)]" />
           <input
-            type="text"
+            aria-label="Cerca nodo"
+            type="search"
             placeholder="Cerca nodo…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -89,6 +113,7 @@ export default function KnowledgeGraphPage() {
           />
         </div>
         <select
+          aria-label="Filtra per tipo"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
           className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus-visible:outline-2"
@@ -96,7 +121,7 @@ export default function KnowledgeGraphPage() {
           <option value="">Tutti i tipi</option>
           {ENTITY_TYPES.map((t) => (
             <option key={t} value={t}>
-              {t}
+              {ENTITY_LABELS[t] ?? t}
             </option>
           ))}
         </select>
@@ -108,7 +133,11 @@ export default function KnowledgeGraphPage() {
       <div className="absolute top-[49px] right-0 bottom-0 left-0 flex gap-4 overflow-hidden">
         {/* Graph canvas */}
         <div className="flex-1 overflow-hidden rounded-xl border border-[var(--brain-border)]">
-          {loading ? (
+          {loadError ? (
+            <div className="flex h-full items-center justify-center p-6">
+              <LoadError what="la mappa" onRetry={fetchGraph} />
+            </div>
+          ) : loading ? (
             <div className="flex h-full items-center justify-center text-sm text-[var(--color-muted-foreground)]">
               Carico il grafo…
             </div>
@@ -132,7 +161,7 @@ export default function KnowledgeGraphPage() {
                   {selectedNode.name}
                 </p>
                 <p className="text-xs text-[var(--color-muted-foreground)] capitalize">
-                  {selectedNode.type}
+                  {ENTITY_LABELS[selectedNode.type] ?? selectedNode.type}
                 </p>
               </div>
               <button
@@ -148,7 +177,7 @@ export default function KnowledgeGraphPage() {
               </p>
             )}
             <div className="mt-3">
-              <p className="mb-1 text-[10px] font-medium text-[var(--color-muted-foreground)]">
+              <p className="mb-1 text-xs font-medium text-[var(--color-muted-foreground)]">
                 Relazioni
               </p>
               <div className="space-y-1">

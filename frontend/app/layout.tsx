@@ -48,7 +48,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
 
   return (
     <html
-      lang="en"
+      lang="it"
       suppressHydrationWarning
       className={cn(
         publicSans.variable,

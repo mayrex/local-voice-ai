@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Clock } from '@phosphor-icons/react';
+import { fetchJson } from '@/lib/fetch-json';
 
 export interface Run {
   id: string;
@@ -75,8 +76,7 @@ export function TaskBoard({ onSelectRun }: TaskBoardProps) {
 
   useEffect(() => {
     const fetchRuns = () => {
-      fetch('/api/runs')
-        .then((r) => r.json())
+      fetchJson<Run[] | { items?: Run[] }>('/api/runs')
         .then((d) => setRuns(Array.isArray(d) ? d : (d.items ?? [])))
         .catch(console.error);
     };
@@ -91,6 +91,15 @@ export function TaskBoard({ onSelectRun }: TaskBoardProps) {
     items: runs.filter((r) => r.status === status),
   }));
 
+  // Five empty columns read as noise: one sentence says the same thing.
+  if (runs.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-[var(--brain-border)] px-4 py-6 text-center text-sm text-[var(--color-muted-foreground)]">
+        Nessuna missione per ora. Avviane una con “Nuova missione”.
+      </p>
+    );
+  }
+
   return (
     <div className="flex gap-3 overflow-x-auto pb-2">
       {grouped.map(({ status, label, items }) => (
@@ -104,29 +113,28 @@ export function TaskBoard({ onSelectRun }: TaskBoardProps) {
           </div>
           <div className="flex flex-col gap-2">
             {items.map((run) => (
-              <div
+              <button
+                type="button"
                 key={run.id}
                 onClick={() => onSelectRun?.(run)}
-                className="cursor-pointer rounded-lg border border-[var(--brain-border)] bg-[var(--color-background)] p-2 transition-colors hover:border-[var(--brain-accent)]"
+                className="w-full cursor-pointer rounded-lg border border-[var(--brain-border)] bg-[var(--color-background)] p-2 text-left transition-colors hover:border-[var(--brain-accent)]"
               >
                 <p className="line-clamp-2 text-xs font-medium text-[var(--color-foreground)]">
                   {run.title}
                 </p>
                 {run.agent_name && (
-                  <p className="mt-1 text-[10px] text-[var(--color-muted-foreground)]">
+                  <p className="mt-1 text-xs text-[var(--color-muted-foreground)]">
                     {run.agent_name}
                   </p>
                 )}
-                <div className="mt-1 flex items-center gap-1 text-[10px] text-[var(--color-muted-foreground)]">
-                  <Clock size={10} />
+                <div className="mt-1 flex items-center gap-1 text-xs text-[var(--color-muted-foreground)]">
+                  <Clock size={10} aria-hidden />
                   <span>{elapsedTime(run.created_at)}</span>
                 </div>
-              </div>
+              </button>
             ))}
             {items.length === 0 && (
-              <p className="py-2 text-center text-[10px] text-[var(--color-muted-foreground)]">
-                Vuoto
-              </p>
+              <p className="py-2 text-center text-xs text-[var(--color-muted-foreground)]">Vuoto</p>
             )}
           </div>
         </div>

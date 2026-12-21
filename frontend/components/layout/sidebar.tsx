@@ -3,23 +3,22 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Gear, Microphone, Sparkle } from '@phosphor-icons/react';
-
-function usePendingCount(): number {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    const fetchCount = () => {
-      fetch('/api/brain/memories/pending/count')
-        .then((r) => r.json())
-        .then((d) => setCount(d.count ?? 0))
-        .catch(() => {});
-    };
-    fetchCount();
-    const id = setInterval(fetchCount, 30_000);
-    return () => clearInterval(id);
-  }, []);
-  return count;
-}
+import {
+  Brain,
+  CalendarBlank,
+  CaretDown,
+  ChatsCircle,
+  FileText,
+  FolderSimple,
+  Gear,
+  Graph,
+  Lightning,
+  ListChecks,
+  Microphone,
+  Robot,
+  Sparkle,
+} from '@phosphor-icons/react';
+import { cn } from '@/lib/utils';
 
 interface NavItem {
   href: string;
@@ -27,95 +26,140 @@ interface NavItem {
   icon: React.ElementType;
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
-  { href: '/memories', label: 'Universo dei Ricordi', icon: Sparkle },
+// The three primary destinations are a deliberate simplification for Annalisa (commit a10a5db).
+const PRIMARY_NAV: NavItem[] = [
   { href: '/voice', label: 'Voce', icon: Microphone },
-  { href: '/settings', label: 'Impostazioni', icon: Gear },
+  { href: '/memories', label: 'Universo dei Ricordi', icon: Sparkle },
 ];
 
-const VISIBLE_HREFS = new Set(['/memories', '/voice', '/settings']);
+// Every other exported route stays reachable, tucked behind a collapsed "Altre sezioni" group.
+const MORE_NAV: NavItem[] = [
+  { href: '/brain', label: 'Memoria di Jarvis', icon: Brain },
+  { href: '/conversations', label: 'Conversazioni', icon: ChatsCircle },
+  { href: '/documents', label: 'Documenti', icon: FileText },
+  { href: '/knowledge-graph', label: 'Mappa della conoscenza', icon: Graph },
+  { href: '/projects', label: 'Progetti', icon: FolderSimple },
+  { href: '/agents', label: 'Agenti', icon: Robot },
+  { href: '/activity', label: 'Attività', icon: ListChecks },
+  { href: '/calendar', label: 'Calendario', icon: CalendarBlank },
+  { href: '/skills', label: 'Capacità', icon: Lightning },
+];
 
-const NAV_ITEMS = ALL_NAV_ITEMS.filter(({ href }) => VISIBLE_HREFS.has(href));
+const SETTINGS_NAV: NavItem = { href: '/settings', label: 'Impostazioni', icon: Gear };
+
+/** Route → human title, used for the document title. */
+export const ROUTE_TITLES: Record<string, string> = Object.fromEntries(
+  [...PRIMARY_NAV, ...MORE_NAV, SETTINGS_NAV].map(({ href, label }) => [href, label])
+);
+
+const isActive = (pathname: string, href: string) =>
+  pathname === href || pathname.startsWith(href + '/');
+
+function NavLink({ item, active }: { item: NavItem; active: boolean }) {
+  const { href, label, icon: Icon } = item;
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      aria-label={label}
+      title={label}
+      className={cn(
+        'flex h-10 w-full items-center justify-center gap-3 rounded-lg px-3 text-sm transition-colors lg:justify-start',
+        active
+          ? 'bg-[var(--brand-tint)] font-medium text-[var(--color-foreground)]'
+          : 'text-[var(--color-muted-foreground)] hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)]'
+      )}
+    >
+      <Icon
+        size={18}
+        weight={active ? 'fill' : 'regular'}
+        aria-hidden
+        className={cn('shrink-0', active && 'text-[var(--brand-text)]')}
+      />
+      <span className="hidden truncate lg:inline">{label}</span>
+    </Link>
+  );
+}
+
+/** Jarvis mark: a tilted ring around a dark core, echoing the black hole of the entry story. */
+function JarvisMark() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden className="shrink-0">
+      <ellipse
+        cx="13"
+        cy="13"
+        rx="11.5"
+        ry="4.6"
+        fill="none"
+        stroke="var(--brand-text)"
+        strokeWidth="1.6"
+        transform="rotate(-18 13 13)"
+      />
+      <circle cx="13" cy="13" r="6" fill="var(--color-background)" stroke="var(--brand-text)" />
+    </svg>
+  );
+}
 
 export function Sidebar() {
   const pathname = usePathname();
-  const pendingCount = usePendingCount();
+  const moreActive = MORE_NAV.some(({ href }) => isActive(pathname, href));
+  const [moreOpen, setMoreOpen] = useState(moreActive);
+
+  // Opening a hidden section from search or a link must reveal where the user is.
+  useEffect(() => {
+    if (moreActive) setMoreOpen(true);
+  }, [moreActive]);
 
   return (
     <aside
       className="fixed inset-y-0 left-0 z-30 flex flex-col border-r border-[var(--brain-border)]"
       style={{ width: 'var(--sidebar-width)', background: 'var(--color-sidebar)' }}
     >
-      {/* Logo */}
-      <div className="flex h-[var(--topbar-height)] shrink-0 items-center justify-center border-b border-[var(--brain-border)]">
-        <div
-          className="flex h-7 w-7 items-center justify-center rounded-lg"
-          style={{
-            background: 'linear-gradient(135deg, #7c6af7, #4a9eff)',
-            borderRadius: '8px',
-          }}
-        />
-      </div>
+      <Link
+        href="/voice"
+        aria-label="Jarvis, vai alla voce"
+        className="flex h-[var(--topbar-height)] shrink-0 items-center justify-center gap-2.5 border-b border-[var(--brain-border)] px-3 lg:justify-start lg:px-4"
+      >
+        <JarvisMark />
+        <span className="hidden text-[15px] font-bold tracking-tight lg:inline">Jarvis</span>
+      </Link>
 
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-3">
-        <ul className="flex flex-col items-center gap-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(href + '/');
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={active ? 'page' : undefined}
-                  aria-label={label}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-lg transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brain-accent)]"
-                  style={
-                    active
-                      ? {
-                          background: 'rgba(124,106,247,0.2)',
-                          boxShadow: '0 0 10px rgba(124,106,247,0.3)',
-                        }
-                      : undefined
-                  }
-                  onMouseEnter={(e) => {
-                    if (!active)
-                      (e.currentTarget as HTMLElement).style.background =
-                        'var(--brain-surface-hover)';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!active) (e.currentTarget as HTMLElement).style.background = '';
-                  }}
-                >
-                  <div className="relative">
-                    <Icon
-                      size={18}
-                      weight={active ? 'fill' : 'regular'}
-                      title={label}
-                      style={{ color: active ? '#7c6af7' : 'var(--color-muted-foreground)' }}
-                    />
-                    {href === '/memories' && pendingCount > 0 && (
-                      <span
-                        className="absolute -top-1 -right-1 h-2 w-2 rounded-full"
-                        style={{ background: 'var(--brain-warning)' }}
-                      />
-                    )}
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
+      <nav aria-label="Navigazione principale" className="flex-1 overflow-y-auto px-2 py-3">
+        <ul className="flex flex-col gap-1">
+          {PRIMARY_NAV.map((item) => (
+            <li key={item.href}>
+              <NavLink item={item} active={isActive(pathname, item.href)} />
+            </li>
+          ))}
+        </ul>
+
+        <button
+          type="button"
+          onClick={() => setMoreOpen((o) => !o)}
+          aria-expanded={moreOpen}
+          aria-controls="nav-more"
+          aria-label="Altre sezioni"
+          title="Altre sezioni"
+          className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-foreground)] lg:justify-between"
+        >
+          <span className="hidden lg:inline">Altre sezioni</span>
+          <CaretDown
+            size={14}
+            aria-hidden
+            className={cn('transition-transform', moreOpen && 'rotate-180')}
+          />
+        </button>
+        <ul id="nav-more" hidden={!moreOpen} className="mt-1 flex flex-col gap-1">
+          {MORE_NAV.map((item) => (
+            <li key={item.href}>
+              <NavLink item={item} active={isActive(pathname, item.href)} />
+            </li>
+          ))}
         </ul>
       </nav>
 
-      {/* Footer */}
-      <div className="flex shrink-0 justify-center border-t border-[var(--brain-border)] p-3">
-        <Link
-          href="/settings"
-          aria-label="Impostazioni"
-          className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--brain-surface-hover)]"
-        >
-          <Gear size={18} style={{ color: 'var(--color-muted-foreground)' }} />
-        </Link>
+      <div className="shrink-0 border-t border-[var(--brain-border)] p-2">
+        <NavLink item={SETTINGS_NAV} active={isActive(pathname, SETTINGS_NAV.href)} />
       </div>
     </aside>
   );

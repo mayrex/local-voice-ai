@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { X } from '@phosphor-icons/react';
+import { Modal } from '@/components/shared/modal';
 
 interface MemoryEditorProps {
   initial?: {
@@ -54,13 +55,18 @@ export function MemoryEditor({
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
-    await onSave({ title: title.trim(), content: content.trim(), category, tags: tagList });
+    try {
+      await onSave({ title: title.trim(), content: content.trim(), category, tags: tagList });
+    } catch (e) {
+      console.error(e);
+      setError('Memoria non salvata. Controlla che Jarvis sia avviato e riprova.');
+    }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+    <Modal onClose={onClose} labelledBy="memory-editor-title">
       <div
-        className="relative w-full max-w-lg rounded-2xl border border-[var(--brain-border)] p-6 shadow-2xl"
+        className="relative w-full rounded-2xl border border-[var(--brain-border)] p-6 shadow-2xl"
         style={{ background: 'var(--color-card)' }}
       >
         <button
@@ -71,47 +77,62 @@ export function MemoryEditor({
           <X size={16} />
         </button>
 
-        <h2 className="mb-5 text-base font-semibold text-[var(--color-foreground)]">
+        <h2
+          id="memory-editor-title"
+          className="mb-5 text-base font-semibold text-[var(--color-foreground)]"
+        >
           {mode === 'create' ? 'Nuova memoria' : 'Modifica memoria'}
         </h2>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-[var(--color-muted-foreground)]">
+            <label
+              htmlFor="me-title"
+              className="text-xs font-medium text-[var(--color-muted-foreground)]"
+            >
               Titolo
             </label>
             <input
+              id="me-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={80}
               placeholder="Titolo breve della memoria"
-              className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brain-accent)]"
+              className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)]"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-[var(--color-muted-foreground)]">
+            <label
+              htmlFor="me-content"
+              className="text-xs font-medium text-[var(--color-muted-foreground)]"
+            >
               Contenuto
             </label>
             <textarea
+              id="me-content"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={5}
               placeholder="Contenuto completo della memoria…"
-              className="resize-none rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brain-accent)]"
+              className="resize-none rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)]"
             />
           </div>
 
           <div className="flex gap-3">
             <div className="flex flex-1 flex-col gap-1.5">
-              <label className="text-xs font-medium text-[var(--color-muted-foreground)]">
+              <label
+                htmlFor="me-category"
+                className="text-xs font-medium text-[var(--color-muted-foreground)]"
+              >
                 Categoria
               </label>
               <select
+                id="me-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brain-accent)]"
+                className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)]"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
@@ -122,15 +143,19 @@ export function MemoryEditor({
             </div>
 
             <div className="flex flex-1 flex-col gap-1.5">
-              <label className="text-xs font-medium text-[var(--color-muted-foreground)]">
+              <label
+                htmlFor="me-tags"
+                className="text-xs font-medium text-[var(--color-muted-foreground)]"
+              >
                 Tag
               </label>
               <input
+                id="me-tags"
                 type="text"
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
                 placeholder="tag1, tag2, tag3"
-                className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brain-accent)]"
+                className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)]"
               />
             </div>
           </div>
@@ -155,6 +180,6 @@ export function MemoryEditor({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -9,6 +9,15 @@ export function WrappedTransition({ onComplete }: { onComplete: () => void }) {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
+      // Reduced motion: no burst, slam or zoom — a short cross-fade into the Wrapped.
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap
+          .timeline()
+          .from(containerRef.current, { opacity: 0, duration: 0.3 })
+          .to(containerRef.current, { opacity: 0, duration: 0.3 }, 1)
+          .call(onComplete, [], 1.3);
+        return;
+      }
       const tl = gsap.timeline();
 
       // 0s — neon burst expands
@@ -20,14 +29,10 @@ export function WrappedTransition({ onComplete }: { onComplete: () => void }) {
       );
 
       // 0.1s — "WRAPPED" slams down
-      tl.from(
-        '.wt-title',
-        { y: -200, opacity: 0, duration: 0.6, ease: 'elastic.out(1, 0.4)' },
-        0.1
-      );
+      tl.from('.wt-title', { y: -200, opacity: 0, duration: 0.6, ease: 'expo.out' }, 0.1);
 
       // 0.4s — subtitle slides up
-      tl.from('.wt-sub', { y: 60, opacity: 0, duration: 0.5, ease: 'back.out(1.5)' }, 0.4);
+      tl.from('.wt-sub', { y: 60, opacity: 0, duration: 0.5, ease: 'expo.out' }, 0.4);
 
       // 0.6s — year badge fades in
       tl.from('.wt-year', { opacity: 0, duration: 0.4 }, 0.6);

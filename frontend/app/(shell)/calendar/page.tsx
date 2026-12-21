@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { CaretLeft, CaretRight, Plus, X } from '@phosphor-icons/react';
+import { Modal } from '@/components/shared/modal';
 import { PageHeader } from '@/components/shared/page-header';
 
 interface CalendarEvent {
@@ -37,7 +38,7 @@ function eventsForDay(events: CalendarEvent[], date: Date): CalendarEvent[] {
 }
 
 function eventColor(evt: CalendarEvent): string {
-  return evt.color ?? '#7c6af7';
+  return evt.color ?? '#7c3aed'; // brand violet-600: white text 5.7:1
 }
 
 const EMPTY_FORM = {
@@ -58,19 +59,40 @@ export default function CalendarPage() {
   const [editEvent, setEditEvent] = useState<CalendarEvent | null>(null);
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState<{ title: string; detail?: string } | null>(null);
+  const [formError, setFormError] = useState('');
 
+  // Fetch the week on screen (it used to fetch "today + 30 days" whatever week was shown,
+  // so earlier weeks always looked empty).
+  const weekStartKey = isoDate(getWeekDates(anchor)[0]);
   const fetchEvents = useCallback(() => {
-    const now = new Date();
-    const end = new Date();
-    end.setDate(now.getDate() + 30);
+    const start = new Date(`${weekStartKey}T00:00:00`);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 7);
     const params = new URLSearchParams({
-      start: now.toISOString(),
+      start: start.toISOString(),
       end: end.toISOString(),
     });
+    setLoadError(null);
     fetch(`/api/calendar/events?${params}`)
-      .then((r) => {
+      .then(async (r) => {
         if (r.status === 401) {
           setUnauthorized(true);
+          return [];
+        }
+        if (!r.ok) {
+          // 503 = calendar not set up on this computer (credentials missing).
+          const detail = await r
+            .json()
+            .then((d) => (typeof d.detail === 'string' ? d.detail : undefined))
+            .catch(() => undefined);
+          setLoadError({
+            title:
+              r.status === 503
+                ? 'Il calendario non è ancora collegato a Google su questo computer.'
+                : 'Non riesco a caricare gli eventi.',
+            detail,
+          });
           return [];
         }
         return r.json();
@@ -78,10 +100,14 @@ export default function CalendarPage() {
       .then((d) => {
         if (Array.isArray(d)) setEvents(d);
         else setEvents(d.items ?? []);
-        setLoading(false);
       })
-      .catch(() => setLoading(false));
-  }, []);
+      .catch(() =>
+        setLoadError({
+          title: 'Non riesco a caricare gli eventi. Controlla che Jarvis sia avviato.',
+        })
+      )
+      .finally(() => setLoading(false));
+  }, [weekStartKey]);
 
   useEffect(() => {
     fetchEvents();
@@ -128,29 +154,34 @@ export default function CalendarPage() {
     setShowNewModal(false);
     setEditEvent(null);
     setForm({ ...EMPTY_FORM });
+    setFormError('');
   };
 
   const handleSubmit = async () => {
     if (!form.summary.trim() || !form.start || !form.end) return;
     setSubmitting(true);
+    setFormError('');
     try {
+      let r: Response;
       if (editEvent) {
-        await fetch(`/api/calendar/events/${editEvent.id}`, {
+        r = await fetch(`/api/calendar/events/${encodeURIComponent(editEvent.id)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(form),
         });
       } else {
-        await fetch('/api/calendar/events', {
+        r = await fetch('/api/calendar/events', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(form),
         });
       }
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
       closeModal();
       fetchEvents();
     } catch (err) {
       console.error(err);
+      setFormError('Evento non salvato. Controlla che il calendario sia collegato e riprova.');
     } finally {
       setSubmitting(false);
     }
@@ -159,14 +190,21 @@ export default function CalendarPage() {
   const handleDelete = async () => {
     if (!editEvent) return;
     if (!confirm('Eliminare questo evento?')) return;
-    await fetch(`/api/calendar/events/${editEvent.id}`, { method: 'DELETE' });
+    setFormError('');
+    const r = await fetch(`/api/calendar/events/${encodeURIComponent(editEvent.id)}`, {
+      method: 'DELETE',
+    }).catch(() => null);
+    if (!r?.ok) {
+      setFormError('Evento non eliminato. Riprova.');
+      return;
+    }
     closeModal();
     fetchEvents();
   };
 
   return (
     <div className="p-6">
-      <div className="max-w-6xl">
+      <div className="mx-auto max-w-6xl">
         <PageHeader
           title="Calendario"
           description="Vista settimanale degli eventi"
@@ -193,6 +231,20 @@ export default function CalendarPage() {
           </div>
         )}
 
+        {loadError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border border-[var(--brain-warning)]/40 bg-[var(--brain-warning)]/10 p-4"
+          >
+            <p className="text-sm text-[var(--color-foreground)]">{loadError.title}</p>
+            {loadError.detail && (
+              <p className="mt-1 text-xs break-all text-[var(--color-muted-foreground)]">
+                {loadError.detail}
+              </p>
+            )}
+          </div>
+        )}
+
         {loading ? (
           <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
         ) : (
@@ -201,9 +253,10 @@ export default function CalendarPage() {
             <div className="mb-4 flex items-center gap-3">
               <button
                 onClick={prevWeek}
+                aria-label="Settimana precedente"
                 className="rounded-lg border border-[var(--brain-border)] p-1.5 text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-foreground)]"
               >
-                <CaretLeft size={14} />
+                <CaretLeft size={14} aria-hidden />
               </button>
               <span className="text-sm text-[var(--color-foreground)]">
                 {weekDates[0].toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} —{' '}
@@ -215,9 +268,10 @@ export default function CalendarPage() {
               </span>
               <button
                 onClick={nextWeek}
+                aria-label="Settimana successiva"
                 className="rounded-lg border border-[var(--brain-border)] p-1.5 text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-foreground)]"
               >
-                <CaretRight size={14} />
+                <CaretRight size={14} aria-hidden />
               </button>
               <button
                 onClick={() => setAnchor(new Date())}
@@ -239,7 +293,7 @@ export default function CalendarPage() {
                   >
                     <p className="text-xs text-[var(--color-muted-foreground)]">{DAY_NAMES[i]}</p>
                     <p
-                      className={`text-sm font-semibold ${isToday ? 'text-[var(--brain-accent)]' : 'text-[var(--color-foreground)]'}`}
+                      className={`text-sm font-semibold ${isToday ? 'text-[var(--brand-text)]' : 'text-[var(--color-foreground)]'}`}
                     >
                       {date.getDate()}
                     </p>
@@ -254,7 +308,7 @@ export default function CalendarPage() {
                   <div
                     key={i}
                     onClick={() => openNew(date)}
-                    className="min-h-[160px] cursor-pointer bg-[var(--color-background)] p-1 transition-colors hover:bg-[var(--brain-surface)]"
+                    className="flex min-h-[160px] cursor-pointer flex-col bg-[var(--color-background)] p-1 transition-colors hover:bg-[var(--brain-surface)]"
                   >
                     <div className="flex flex-col gap-1">
                       {dayEvents.map((evt) => (
@@ -264,7 +318,7 @@ export default function CalendarPage() {
                             e.stopPropagation();
                             openEdit(evt);
                           }}
-                          className="w-full rounded px-1.5 py-1 text-left text-[10px] font-medium text-white transition-opacity hover:opacity-90"
+                          className="w-full rounded px-1.5 py-1 text-left text-xs font-medium text-white transition-opacity hover:opacity-90"
                           style={{ backgroundColor: eventColor(evt) }}
                         >
                           <span className="block truncate">{evt.summary}</span>
@@ -274,6 +328,17 @@ export default function CalendarPage() {
                         </button>
                       ))}
                     </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openNew(date);
+                      }}
+                      aria-label={`Nuovo evento ${date.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}`}
+                      className="mt-auto self-end rounded px-1.5 py-0.5 text-xs text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
+                    >
+                      + Evento
+                    </button>
                   </div>
                 );
               })}
@@ -284,80 +349,110 @@ export default function CalendarPage() {
 
       {/* Event Modal */}
       {showNewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-md rounded-2xl border border-[var(--brain-border)] bg-[var(--color-background)] p-6 shadow-2xl">
+        <Modal onClose={closeModal} labelledBy="event-modal-title" className="max-w-md">
+          <div className="relative w-full rounded-2xl border border-[var(--brain-border)] bg-[var(--color-background)] p-6 shadow-2xl">
             <button
               onClick={closeModal}
+              aria-label="Chiudi"
               className="absolute top-4 right-4 rounded-lg p-1 text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
             >
-              <X size={18} />
+              <X size={18} aria-hidden />
             </button>
 
-            <h2 className="mb-4 text-base font-semibold text-[var(--color-foreground)]">
+            <h2
+              id="event-modal-title"
+              className="mb-4 text-base font-semibold text-[var(--color-foreground)]"
+            >
               {editEvent ? 'Modifica evento' : 'Nuovo evento'}
             </h2>
 
             <div className="flex flex-col gap-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                <label
+                  htmlFor="event-1"
+                  className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+                >
                   Titolo *
                 </label>
                 <input
+                  id="event-1"
                   type="text"
                   value={form.summary}
                   onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
-                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                  <label
+                    htmlFor="event-2"
+                    className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+                  >
                     Inizio *
                   </label>
                   <input
+                    id="event-2"
                     type="datetime-local"
                     value={form.start}
                     onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))}
-                    className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                    className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                  <label
+                    htmlFor="event-3"
+                    className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+                  >
                     Fine *
                   </label>
                   <input
+                    id="event-3"
                     type="datetime-local"
                     value={form.end}
                     onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
-                    className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                    className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                <label
+                  htmlFor="event-4"
+                  className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+                >
                   Descrizione
                 </label>
                 <textarea
+                  id="event-4"
                   value={form.description}
                   onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                   rows={3}
-                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                <label
+                  htmlFor="event-5"
+                  className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+                >
                   Luogo
                 </label>
                 <input
+                  id="event-5"
                   type="text"
                   value={form.location}
                   onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
                 />
               </div>
+
+              {formError && (
+                <p role="alert" className="text-sm text-[var(--brain-error)]">
+                  {formError}
+                </p>
+              )}
 
               <div className="flex justify-between gap-2 pt-2">
                 {editEvent ? (
@@ -388,7 +483,7 @@ export default function CalendarPage() {
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

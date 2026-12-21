@@ -5,6 +5,34 @@
 
 let current: HTMLAudioElement | null = null;
 
+// Mute is a user preference (kept across visits); it mutes without stopping, so unmuting
+// resumes the same track at the same point.
+const MUTE_KEY = 'jarvis:music-muted';
+let muted = typeof window !== 'undefined' && window.localStorage.getItem(MUTE_KEY) === '1';
+const listeners = new Set<(muted: boolean) => void>();
+
+export function isMusicMuted() {
+  return muted;
+}
+
+export function setMusicMuted(value: boolean) {
+  muted = value;
+  if (current) current.muted = value;
+  try {
+    window.localStorage.setItem(MUTE_KEY, value ? '1' : '0');
+  } catch {
+    /* private mode: preference just isn't persisted */
+  }
+  listeners.forEach((fn) => fn(value));
+}
+
+export function onMusicMutedChange(fn: (muted: boolean) => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
 function fadeVolume(
   el: HTMLAudioElement,
   from: number,
@@ -46,6 +74,7 @@ export function startAudio(src: string, targetVolume = 0.6, fadeDuration = 2) {
   const audio = new Audio(src);
   audio.loop = true;
   audio.volume = 0;
+  audio.muted = muted;
   audio
     .play()
     .then(() => {
@@ -69,6 +98,7 @@ export function transitionTo(newSrc: string, targetVolume = 0.6, fadeDuration = 
   const next = new Audio(newSrc);
   next.loop = true;
   next.volume = 0;
+  next.muted = muted;
   next
     .play()
     .then(() => {

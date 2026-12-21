@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Trash, X } from '@phosphor-icons/react';
+import { ActionNotice } from '@/components/shared/load-error';
+import { Modal } from '@/components/shared/modal';
+import { fetchJson, sendOk } from '@/lib/fetch-json';
 import type { Run } from './TaskBoard';
 
 interface RunDetail extends Run {
@@ -37,11 +40,11 @@ interface RunInspectorProps {
 export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
   const [run, setRun] = useState<RunDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     const fetchRun = () => {
-      fetch(`/api/runs/${runId}`)
-        .then((r) => r.json())
+      fetchJson<RunDetail>(`/api/runs/${encodeURIComponent(runId)}`)
         .then(setRun)
         .catch(console.error)
         .finally(() => setLoading(false));
@@ -53,28 +56,48 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
 
   const handleDelete = async () => {
     if (!confirm('Eliminare questa missione?')) return;
-    await fetch(`/api/runs/${runId}`, { method: 'DELETE' });
+    setDeleteError('');
+    try {
+      await sendOk(`/api/runs/${encodeURIComponent(runId)}`, { method: 'DELETE' });
+    } catch (e) {
+      console.error(e);
+      setDeleteError('Missione non eliminata. Riprova.');
+      return;
+    }
     onDeleted?.();
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="relative w-full max-w-2xl rounded-2xl border border-[var(--brain-border)] bg-[var(--color-background)] p-6 shadow-2xl">
+    <Modal
+      onClose={onClose}
+      labelledBy="run-inspector-title"
+      dismissOnBackdrop
+      className="max-w-2xl"
+    >
+      <div className="relative w-full rounded-2xl border border-[var(--brain-border)] bg-[var(--color-background)] p-6 shadow-2xl">
         <button
           onClick={onClose}
+          aria-label="Chiudi"
           className="absolute top-4 right-4 rounded-lg p-1 text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
         >
-          <X size={18} />
+          <X size={18} aria-hidden />
         </button>
 
         {loading ? (
-          <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
+          <p id="run-inspector-title" className="text-sm text-[var(--color-muted-foreground)]">
+            Carico…
+          </p>
         ) : !run ? (
-          <p className="text-sm text-red-500">Missione non trovata.</p>
+          <p id="run-inspector-title" className="text-sm text-[var(--brain-error)]">
+            Missione non trovata.
+          </p>
         ) : (
           <>
-            <h2 className="pr-8 text-base font-semibold text-[var(--color-foreground)]">
+            <h2
+              id="run-inspector-title"
+              className="pr-8 text-base font-semibold text-[var(--color-foreground)]"
+            >
               {run.title}
             </h2>
             <div className="mt-1 flex items-center gap-3">
@@ -85,7 +108,7 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
                 </span>
               )}
               {run.team_template && (
-                <span className="rounded-full bg-[var(--brain-accent)]/20 px-2 py-0.5 text-[10px] text-[var(--brain-accent)]">
+                <span className="rounded-full bg-[var(--brain-accent)]/20 px-2 py-0.5 text-xs text-[var(--brand-text)]">
                   {run.team_template}
                 </span>
               )}
@@ -134,10 +157,8 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
                       className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] p-2"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-medium text-violet-400">
-                          {step.agent}
-                        </span>
-                        <span className="text-[10px] text-[var(--color-muted-foreground)]">
+                        <span className="text-xs font-medium text-violet-400">{step.agent}</span>
+                        <span className="text-xs text-[var(--color-muted-foreground)]">
                           {new Date(step.timestamp).toLocaleTimeString('it-IT')}
                         </span>
                       </div>
@@ -153,10 +174,11 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
               </div>
             )}
 
-            <div className="mt-6 flex justify-end">
+            <div className="mt-6 flex items-center justify-end gap-3">
+              {deleteError && <ActionNotice text={deleteError} />}
               <button
                 onClick={handleDelete}
-                className="flex items-center gap-2 rounded-lg border border-red-500/40 px-3 py-2 text-xs text-red-400 transition-colors hover:bg-red-500/10"
+                className="flex items-center gap-2 rounded-lg border border-[var(--brain-error)]/40 px-3 py-2 text-xs text-[var(--brain-error)] transition-colors hover:bg-[var(--brain-error)]/10"
               >
                 <Trash size={14} />
                 Elimina missione
@@ -165,6 +187,6 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
           </>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

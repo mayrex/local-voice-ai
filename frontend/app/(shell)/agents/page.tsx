@@ -9,7 +9,10 @@ import type { Agent } from '@/components/agents/AgentCard';
 import { RunInspector } from '@/components/agents/RunInspector';
 import { TaskBoard } from '@/components/agents/TaskBoard';
 import type { Run } from '@/components/agents/TaskBoard';
+import { ActionNotice, LoadError } from '@/components/shared/load-error';
+import { Modal } from '@/components/shared/modal';
 import { PageHeader } from '@/components/shared/page-header';
+import { fetchJson, sendOk } from '@/lib/fetch-json';
 
 const TEAM_TEMPLATES = [
   { value: 'research_team', label: 'Team Ricerca' },
@@ -27,15 +30,18 @@ export default function AgentsPage() {
   const [userRequest, setUserRequest] = useState('');
   const [teamTemplate, setTeamTemplate] = useState('research_team');
   const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [missionError, setMissionError] = useState('');
 
   const fetchData = useCallback(() => {
+    setLoadError(false);
+    const failed = () => {
+      setLoadError(true);
+      return [];
+    };
     Promise.all([
-      fetch('/api/agents')
-        .then((r) => r.json())
-        .catch(() => []),
-      fetch('/api/runs')
-        .then((r) => r.json())
-        .catch(() => []),
+      fetchJson<Agent[] | { items?: Agent[] }>('/api/agents').catch(failed),
+      fetchJson<Run[] | { items?: Run[] }>('/api/runs').catch(failed),
     ]).then(([agentData, runData]) => {
       setAgents(Array.isArray(agentData) ? agentData : (agentData.items ?? []));
       setRuns(Array.isArray(runData) ? runData : (runData.items ?? []));
@@ -52,8 +58,9 @@ export default function AgentsPage() {
   const handleStartMission = async () => {
     if (!userRequest.trim()) return;
     setSubmitting(true);
+    setMissionError('');
     try {
-      await fetch('/api/runs', {
+      await sendOk('/api/runs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -67,6 +74,7 @@ export default function AgentsPage() {
       fetchData();
     } catch (err) {
       console.error(err);
+      setMissionError('Missione non avviata. Controlla che Jarvis sia avviato e riprova.');
     } finally {
       setSubmitting(false);
     }
@@ -74,9 +82,9 @@ export default function AgentsPage() {
 
   return (
     <div className="p-6">
-      <div className="max-w-7xl">
+      <div className="mx-auto max-w-6xl">
         <PageHeader
-          title="Agent Command Center"
+          title="Agenti"
           description="Monitora e gestisci gli agenti AI e le missioni attive"
           action={
             <button
@@ -89,6 +97,12 @@ export default function AgentsPage() {
           }
         />
 
+        {loadError && (
+          <div className="mb-6">
+            <LoadError what="gli agenti" onRetry={fetchData} />
+          </div>
+        )}
+
         {loading ? (
           <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
         ) : (
@@ -97,9 +111,9 @@ export default function AgentsPage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               {/* Agents */}
               <div className="lg:col-span-2">
-                <p className="mb-3 text-xs font-medium text-[var(--color-muted-foreground)]">
-                  AGENTI ({agents.length})
-                </p>
+                <h2 className="mb-3 text-sm font-medium text-[var(--color-muted-foreground)]">
+                  Agenti ({agents.length})
+                </h2>
                 {agents.length === 0 ? (
                   <p className="text-sm text-[var(--color-muted-foreground)]">
                     Nessun agente registrato.
@@ -107,7 +121,11 @@ export default function AgentsPage() {
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
                     {agents.map((agent) => (
-                      <Link key={agent.id} href={`/agents/${agent.id}`}>
+                      <Link
+                        key={agent.id}
+                        href={`/agents/_?id=${encodeURIComponent(agent.id)}`}
+                        className="block rounded-xl"
+                      >
                         <AgentCard agent={agent} />
                       </Link>
                     ))}
@@ -117,9 +135,9 @@ export default function AgentsPage() {
 
               {/* Active runs */}
               <div>
-                <p className="mb-3 text-xs font-medium text-[var(--color-muted-foreground)]">
-                  MISSIONI ATTIVE ({activeRuns.length})
-                </p>
+                <h2 className="mb-3 text-sm font-medium text-[var(--color-muted-foreground)]">
+                  Missioni attive ({activeRuns.length})
+                </h2>
                 <div className="flex flex-col gap-2">
                   {activeRuns.length === 0 ? (
                     <p className="text-sm text-[var(--color-muted-foreground)]">
@@ -152,17 +170,17 @@ export default function AgentsPage() {
 
             {/* Task Board */}
             <div>
-              <p className="mb-3 text-xs font-medium text-[var(--color-muted-foreground)]">
-                TASK BOARD
-              </p>
+              <h2 className="mb-3 text-sm font-medium text-[var(--color-muted-foreground)]">
+                Bacheca delle missioni
+              </h2>
               <TaskBoard onSelectRun={(run) => setSelectedRun(run.id)} />
             </div>
 
             {/* Activity Feed */}
             <div>
-              <p className="mb-3 text-xs font-medium text-[var(--color-muted-foreground)]">
-                ACTIVITY FEED
-              </p>
+              <h2 className="mb-3 text-sm font-medium text-[var(--color-muted-foreground)]">
+                Registro
+              </h2>
               <ActivityFeed />
             </div>
           </div>
@@ -183,41 +201,53 @@ export default function AgentsPage() {
 
       {/* New Mission Modal */}
       {showMissionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-lg rounded-2xl border border-[var(--brain-border)] bg-[var(--color-background)] p-6 shadow-2xl">
+        <Modal onClose={() => setShowMissionModal(false)} labelledBy="mission-modal-title">
+          <div className="relative w-full rounded-2xl border border-[var(--brain-border)] bg-[var(--color-background)] p-6 shadow-2xl">
             <button
               onClick={() => setShowMissionModal(false)}
+              aria-label="Chiudi"
               className="absolute top-4 right-4 rounded-lg p-1 text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
             >
-              <X size={18} />
+              <X size={18} aria-hidden />
             </button>
 
-            <h2 className="mb-4 text-base font-semibold text-[var(--color-foreground)]">
+            <h2
+              id="mission-modal-title"
+              className="mb-4 text-base font-semibold text-[var(--color-foreground)]"
+            >
               Nuova missione
             </h2>
 
             <div className="flex flex-col gap-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+                <label
+                  htmlFor="mission-1"
+                  className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+                >
                   Richiesta
                 </label>
                 <textarea
+                  id="mission-1"
                   value={userRequest}
                   onChange={(e) => setUserRequest(e.target.value)}
                   rows={4}
                   placeholder="Descrivi la missione per gli agenti…"
-                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
-                  Template team
+                <label
+                  htmlFor="mission-2"
+                  className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+                >
+                  Squadra di agenti
                 </label>
                 <select
+                  id="mission-2"
                   value={teamTemplate}
                   onChange={(e) => setTeamTemplate(e.target.value)}
-                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
                 >
                   {TEAM_TEMPLATES.map((t) => (
                     <option key={t.value} value={t.value}>
@@ -226,6 +256,8 @@ export default function AgentsPage() {
                   ))}
                 </select>
               </div>
+
+              {missionError && <ActionNotice text={missionError} />}
 
               <div className="flex justify-end gap-2">
                 <button
@@ -244,7 +276,7 @@ export default function AgentsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { ChatCircle, MagnifyingGlass } from '@phosphor-icons/react';
 import { EmptyState } from '@/components/shared/empty-state';
+import { LoadError } from '@/components/shared/load-error';
+import { fetchJson } from '@/lib/fetch-json';
 import { cn } from '@/lib/utils';
 
 interface Conversation {
@@ -21,18 +23,22 @@ interface ConversationListProps {
 }
 
 export function ConversationList({ onSelect, selectedId }: ConversationListProps) {
+  const [showEmpty, setShowEmpty] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
 
   useEffect(() => {
     setLoading(true);
-    fetch('/api/brain/conversations?limit=50')
-      .then((r) => r.json())
+    fetchJson<{ items?: Conversation[] }>('/api/brain/conversations?limit=50')
       .then((d) => {
         setConversations(d.items || []);
       })
-      .catch(console.error)
+      .catch((e) => {
+        console.error(e);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -41,6 +47,10 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
     const q = search.toLowerCase();
     return (c.title || '').toLowerCase().includes(q) || (c.summary || '').toLowerCase().includes(q);
   });
+
+  // Sessions where nobody spoke are noise in the list: collapsed by default, one click away.
+  const emptyCount = filtered.filter((c) => c.message_count === 0).length;
+  const visible = showEmpty ? filtered : filtered.filter((c) => c.message_count > 0);
 
   const fmt = (iso: string) =>
     new Date(iso).toLocaleDateString('it-IT', {
@@ -53,10 +63,11 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
     <div className="flex h-full flex-col">
       {/* Search */}
       <div className="border-b border-[var(--brain-border)] p-3">
-        <div className="flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2">
-          <MagnifyingGlass size={14} className="text-[var(--color-muted-foreground)]" />
+        <div className="flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
+          <MagnifyingGlass size={14} aria-hidden className="text-[var(--color-muted-foreground)]" />
           <input
-            type="text"
+            aria-label="Cerca conversazioni"
+            type="search"
             placeholder="Cerca conversazioni…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -74,14 +85,19 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
 
       {/* List */}
       <div className="flex-1 overflow-y-auto">
-        {!loading && filtered.length === 0 && (
+        {loadError && (
+          <div className="p-3">
+            <LoadError what="le conversazioni" />
+          </div>
+        )}
+        {!loading && !loadError && visible.length === 0 && emptyCount === 0 && (
           <EmptyState
             icon={ChatCircle}
             title="Nessuna conversazione"
             description="Le conversazioni salvate appariranno qui."
           />
         )}
-        {filtered.map((c) => (
+        {visible.map((c) => (
           <button
             key={c.id}
             onClick={() => onSelect?.(c)}
@@ -95,7 +111,7 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
               <p className="truncate text-sm font-medium text-[var(--color-foreground)]">
                 {c.title || 'Conversazione'}
               </p>
-              <span className="shrink-0 text-[10px] text-[var(--color-muted-foreground)]">
+              <span className="shrink-0 text-xs text-[var(--color-muted-foreground)]">
                 {fmt(c.started_at)}
               </span>
             </div>
@@ -104,12 +120,23 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
                 {c.summary}
               </p>
             )}
-            <div className="flex items-center gap-1 text-[10px] text-[var(--color-muted-foreground)]">
-              <ChatCircle size={9} />
-              {c.message_count} messaggi
+            <div className="flex items-center gap-1 text-xs text-[var(--color-muted-foreground)]">
+              <ChatCircle size={11} aria-hidden />
+              {c.message_count} {c.message_count === 1 ? 'messaggio' : 'messaggi'}
             </div>
           </button>
         ))}
+        {emptyCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowEmpty((v) => !v)}
+            className="w-full px-3 py-3 text-left text-xs text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
+          >
+            {showEmpty
+              ? 'Nascondi le conversazioni senza messaggi'
+              : `Mostra ${emptyCount} ${emptyCount === 1 ? 'conversazione senza messaggi' : 'conversazioni senza messaggi'}`}
+          </button>
+        )}
       </div>
     </div>
   );

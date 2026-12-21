@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { Brain, ChatCircle, Clock, X } from '@phosphor-icons/react';
 import { ConversationList } from '@/components/conversations/conversation-list';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ActionNotice, LoadError } from '@/components/shared/load-error';
 import { PageHeader } from '@/components/shared/page-header';
+import { fetchJson, sendOk } from '@/lib/fetch-json';
 
 interface Message {
   id: string;
@@ -26,30 +28,44 @@ export default function ConversationsPage() {
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [msgsError, setMsgsError] = useState(false);
   const [extracting, setExtracting] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     if (!selected) return;
     setLoadingMsgs(true);
-    fetch(`/api/brain/conversations/${selected.id}/messages?limit=200`)
-      .then((r) => r.json())
-      .then((d) => setMessages(d.items || []))
-      .catch(console.error)
+    setMsgsError(false);
+    fetchJson<Message[] | { items?: Message[] }>(
+      `/api/brain/conversations/${encodeURIComponent(selected.id)}/messages`
+    )
+      // The endpoint returns a bare list; reading `.items` left every conversation empty.
+      .then((d) => setMessages(Array.isArray(d) ? d : (d.items ?? [])))
+      .catch((e) => {
+        console.error(e);
+        setMessages([]);
+        setMsgsError(true);
+      })
       .finally(() => setLoadingMsgs(false));
   }, [selected]);
 
   const extractMemories = async () => {
     if (!selected) return;
     setExtracting(true);
+    setNotice(null);
     try {
-      await fetch(`/api/brain/memories/extract`, {
+      await sendOk(`/api/brain/memories/extract`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ conversation_id: selected.id }),
       });
-      alert('Estrazione avviata. Controlla "In revisione" nel Personal Brain.');
+      setNotice({
+        tone: 'ok',
+        text: 'Estrazione avviata. Le nuove memorie arriveranno in “Da rivedere” nella Memoria.',
+      });
     } catch (e) {
       console.error(e);
+      setNotice({ tone: 'error', text: 'Estrazione non riuscita. Riprova.' });
     } finally {
       setExtracting(false);
     }
@@ -60,8 +76,14 @@ export default function ConversationsPage() {
 
   return (
     <div className="p-6">
-      <div className="flex h-[calc(100vh-var(--topbar-height)-3rem)] max-w-6xl flex-col">
+      <div className="mx-auto flex h-[calc(100vh-var(--topbar-height)-3rem)] max-w-6xl flex-col">
         <PageHeader title="Conversazioni" description="Archivio delle sessioni vocali con Jarvis" />
+
+        {notice && (
+          <div className="mb-4">
+            <ActionNotice tone={notice.tone} text={notice.text} />
+          </div>
+        )}
 
         <div className="flex flex-1 gap-4 overflow-hidden">
           {/* Sidebar list */}
@@ -109,7 +131,7 @@ export default function ConversationsPage() {
                     <button
                       onClick={extractMemories}
                       disabled={extracting}
-                      className="flex items-center gap-1.5 rounded-lg border border-[var(--brain-border)] px-2.5 py-1.5 text-xs text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--brain-accent)] hover:text-[var(--brain-accent)] focus-visible:outline-2 disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--brain-border)] px-2.5 py-1.5 text-xs text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--brain-accent)] hover:text-[var(--brand-text)] focus-visible:outline-2 disabled:opacity-50"
                     >
                       <Brain size={12} />
                       {extracting ? 'Estraggo…' : 'Estrai memorie'}
@@ -126,7 +148,9 @@ export default function ConversationsPage() {
 
                 {/* Messages */}
                 <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                  {loadingMsgs ? (
+                  {msgsError ? (
+                    <LoadError what="i messaggi" />
+                  ) : loadingMsgs ? (
                     <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
                   ) : messages.length === 0 ? (
                     <p className="text-sm text-[var(--color-muted-foreground)]">
@@ -147,7 +171,7 @@ export default function ConversationsPage() {
                         >
                           {msg.content}
                         </div>
-                        <span className="shrink-0 self-end text-[10px] text-[var(--color-muted-foreground)]">
+                        <span className="shrink-0 self-end text-xs text-[var(--color-muted-foreground)]">
                           {fmtTime(msg.created_at)}
                         </span>
                       </div>

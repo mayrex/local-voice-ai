@@ -77,7 +77,8 @@ export function ChatInput({
           type="text"
           value={message}
           disabled={!chatOpen}
-          placeholder="Type something..."
+          placeholder="Scrivi a Jarvis…"
+          aria-label="Scrivi un messaggio a Jarvis"
           onChange={(e) => setMessage(e.target.value)}
           className="h-8 flex-1 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         />
@@ -86,7 +87,7 @@ export function ChatInput({
           type="submit"
           disabled={isDisabled}
           variant={isDisabled ? 'secondary' : 'primary'}
-          title={isSending ? 'Sending...' : 'Send'}
+          title={isSending ? 'Invio…' : 'Invia'}
           className="self-start"
         >
           {isSending ? (

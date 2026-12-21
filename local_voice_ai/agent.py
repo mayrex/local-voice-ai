@@ -1937,6 +1937,39 @@ async def _save_brain_message(conv_id: str, role: str, content: str) -> None:
         logger.debug("Failed to save message to brain conversation %s", conv_id)
 
 
+class _SessionConversation:
+    """Brain record for one voice session, created lazily on the first *user* turn.
+
+    The /voice page starts a session automatically, and Jarvis greets first: creating the
+    record up front left an empty (or greeting-only) conversation behind every visit.
+    Turns spoken before the user's first one are buffered and written once the record exists.
+    """
+
+    def __init__(self, session_id: str) -> None:
+        self._session_id = session_id
+        self._task: asyncio.Task[str | None] | None = None
+        self._pending: list[tuple[str, str]] = []
+
+    def record(self, role: str, text: str) -> asyncio.Task[None] | None:
+        if self._task is None:
+            if role != "user":
+                self._pending.append((role, text))
+                return None
+            self._task = asyncio.create_task(_create_session_conversation(self._session_id))
+        items, self._pending = [*self._pending, (role, text)], []
+        return asyncio.create_task(self._flush(self._task, items))
+
+    @staticmethod
+    async def _flush(task: asyncio.Task[str | None], items: list[tuple[str, str]]) -> None:
+        conv_id = await task
+        if conv_id:
+            for role, text in items:
+                await _save_brain_message(conv_id, role, text)
+
+    async def conv_id(self) -> str | None:
+        return await self._task if self._task is not None else None
+
+
 @server.rtc_session()
 async def my_agent(ctx: JobContext) -> None:
     ctx.log_context_fields = {"room": ctx.room.name}
@@ -1993,23 +2026,21 @@ async def my_agent(ctx: JobContext) -> None:
         # video_input is handled manually below via _DesktopCaptureVideoInput
     )
 
-    conv_id: str | None = await _create_session_conversation(session_id)
+    conversation = _SessionConversation(session_id)
 
     @session.on("user_speech_committed")
     def _on_user_speech(ev):
         text = getattr(ev, "transcript", "") or getattr(ev, "text", "")
         if text:
             assistant._append_turn("user", text)
-            if conv_id:
-                asyncio.create_task(_save_brain_message(conv_id, "user", text))
+            conversation.record("user", text)
 
     @session.on("agent_speech_committed")
     def _on_agent_speech(ev):
         text = getattr(ev, "transcript", "") or getattr(ev, "text", "")
         if text:
             assistant._append_turn("assistant", text)
-            if conv_id:
-                asyncio.create_task(_save_brain_message(conv_id, "assistant", text))
+            conversation.record("assistant", text)
 
     @ctx.room.on("disconnected")
     def _on_disconnect(*_):
@@ -2017,7 +2048,11 @@ async def my_agent(ctx: JobContext) -> None:
             f"{t['role'].upper()}: {t['content']}"
             for t in assistant._transcript_buffer
         )
-        asyncio.create_task(_run_extraction(transcript, session_id, conv_id))
+
+        async def _finish() -> None:
+            await _run_extraction(transcript, session_id, await conversation.conv_id())
+
+        asyncio.create_task(_finish())
 
     # Automatic desktop capture: pushes frames to Gemini Live without any
     # browser interaction. mss grabs the primary monitor at ~1 fps.

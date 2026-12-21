@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 
 interface MemoryEntry {
   id: string;
@@ -20,6 +21,7 @@ export default function AdminPage() {
 
   const [memories, setMemories] = useState<MemoryEntry[]>([]);
   const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState('');
 
   // Add form state
   const [formTitle, setFormTitle] = useState('');
@@ -34,12 +36,14 @@ export default function AdminPage() {
 
   const fetchMemories = async () => {
     setListLoading(true);
+    setListError('');
     try {
       const r = await fetch('/api/scrapbook');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const data = await r.json();
-      setMemories(data.items ?? data ?? []);
+      setMemories(Array.isArray(data) ? data : (data.items ?? []));
     } catch {
-      // ignore
+      setListError('Non riesco a caricare i ricordi. Riprova tra poco.');
     } finally {
       setListLoading(false);
     }
@@ -56,32 +60,26 @@ export default function AdminPage() {
     setAuthLoading(true);
     setAuthError('');
     try {
-      const r = await fetch('/api/scrapbook', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Key': inputKey,
-        },
-        body: JSON.stringify({ title: '__auth_test__', body: '', weight: 1 }),
+      // No test entry: auth runs before the lookup, so deleting an id that cannot exist
+      // answers 403 (key refused) or 404 (key accepted) without writing anything.
+      const r = await fetch('/api/scrapbook/__auth_check__', {
+        method: 'DELETE',
+        headers: { 'X-Admin-Key': inputKey },
       });
-      if (r.status === 403) {
-        setAuthError('Password errata.');
-        return;
-      }
-      if (r.status === 201 || r.ok) {
-        const created = await r.json();
-        // Delete the test entry
-        try {
-          await fetch(`/api/scrapbook/${created.id}`, {
-            method: 'DELETE',
-            headers: { 'X-Admin-Key': inputKey },
-          });
-        } catch {
-          // ignore
-        }
+      if (r.status === 404) {
         setAdminKey(inputKey);
+      } else if (r.status === 403) {
+        const detail = await r
+          .json()
+          .then((d) => String(d.detail ?? ''))
+          .catch(() => '');
+        setAuthError(
+          detail === 'Admin not configured'
+            ? "L'area admin non è configurata: imposta SCRAPBOOK_ADMIN_KEY in .env.local."
+            : 'Chiave errata.'
+        );
       } else {
-        setAuthError('Errore di autenticazione.');
+        setAuthError(`Accesso non riuscito (errore ${r.status}).`);
       }
     } catch {
       setAuthError('Errore di rete.');
@@ -90,15 +88,18 @@ export default function AdminPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (m: MemoryEntry) => {
+    if (!window.confirm(`Eliminare «${m.title}»? L'operazione non si può annullare.`)) return;
+    setListError('');
     try {
-      await fetch(`/api/scrapbook/${id}`, {
+      const r = await fetch(`/api/scrapbook/${encodeURIComponent(m.id)}`, {
         method: 'DELETE',
         headers: { 'X-Admin-Key': adminKey },
       });
-      setMemories((prev) => prev.filter((m) => m.id !== id));
+      if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+      setMemories((prev) => prev.filter((x) => x.id !== m.id));
     } catch {
-      // ignore
+      setListError(`«${m.title}» non è stato eliminato. Riprova.`);
     }
   };
 
@@ -138,11 +139,14 @@ export default function AdminPage() {
       if (formPhoto) {
         const fd = new FormData();
         fd.append('file', formPhoto);
-        await fetch(`/api/scrapbook/${created.id}/photo`, {
+        const up = await fetch(`/api/scrapbook/${created.id}/photo`, {
           method: 'POST',
           headers: { 'X-Admin-Key': adminKey },
           body: fd,
         });
+        if (!up.ok) {
+          setFormError('Ricordo salvato, ma la foto non è stata caricata. Riprova a caricarla.');
+        }
       }
 
       // Reset form
@@ -164,7 +168,7 @@ export default function AdminPage() {
   // --- Login screen ---
   if (!adminKey) {
     return (
-      <div
+      <main
         className="flex min-h-screen items-center justify-center"
         style={{ background: '#0a0a0f' }}
       >
@@ -172,20 +176,28 @@ export default function AdminPage() {
           className="w-full max-w-sm rounded-2xl p-8"
           style={{ background: '#0f0f1a', border: '1px solid rgba(139,92,246,0.3)' }}
         >
-          <h1 className="mb-6 text-2xl font-bold text-violet-400">Admin Ricordi</h1>
+          <h1 className="mb-6 text-2xl font-bold text-violet-300">Admin Ricordi</h1>
+          <label htmlFor="admin-key" className="mb-1.5 block text-sm text-gray-300">
+            Chiave admin
+          </label>
           <input
+            id="admin-key"
             type="password"
+            autoComplete="current-password"
             value={inputKey}
             onChange={(e) => setInputKey(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-            placeholder="Chiave admin"
-            className="mb-4 w-full rounded-lg px-4 py-2 text-white outline-none"
+            className="mb-4 w-full rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
             style={{
               background: 'rgba(255,255,255,0.08)',
               border: '1px solid rgba(139,92,246,0.3)',
             }}
           />
-          {authError && <p className="mb-3 text-sm text-red-400">{authError}</p>}
+          {authError && (
+            <p role="alert" className="mb-3 text-sm text-red-300">
+              {authError}
+            </p>
+          )}
           <button
             onClick={handleLogin}
             disabled={authLoading}
@@ -195,14 +207,17 @@ export default function AdminPage() {
             {authLoading ? 'Accesso...' : 'Accedi'}
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
   // --- Admin panel ---
   return (
-    <div className="min-h-screen p-8 text-white" style={{ background: '#0a0a0f' }}>
-      <h1 className="mb-8 text-2xl font-bold text-violet-400">Gestione Ricordi</h1>
+    <main className="min-h-screen p-8 text-white" style={{ background: '#0a0a0f' }}>
+      <Link href="/memories" className="mb-4 inline-block text-sm text-violet-300 hover:underline">
+        ← Torna all&apos;Universo dei Ricordi
+      </Link>
+      <h1 className="mb-8 text-2xl font-bold text-violet-300">Gestione Ricordi</h1>
 
       {/* Add form */}
       <div
@@ -211,34 +226,46 @@ export default function AdminPage() {
       >
         <h2 className="mb-5 text-lg font-semibold text-violet-300">Aggiungi Ricordo</h2>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <label htmlFor="f-title" className="-mb-2 text-sm text-gray-300">
+            Titolo
+          </label>
           <input
             type="text"
             value={formTitle}
             onChange={(e) => setFormTitle(e.target.value)}
+            id="f-title"
             placeholder="Titolo"
-            className="rounded-lg px-4 py-2 text-white outline-none"
+            className="rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
             style={{
               background: 'rgba(255,255,255,0.08)',
               border: '1px solid rgba(139,92,246,0.2)',
             }}
           />
+          <label htmlFor="f-body" className="-mb-2 text-sm text-gray-300">
+            Testo
+          </label>
           <textarea
             value={formBody}
             onChange={(e) => setFormBody(e.target.value)}
+            id="f-body"
             placeholder="Testo del ricordo..."
             rows={4}
-            className="rounded-lg px-4 py-2 text-white outline-none"
+            className="rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
             style={{
               background: 'rgba(255,255,255,0.08)',
               border: '1px solid rgba(139,92,246,0.2)',
               resize: 'vertical',
             }}
           />
+          <label htmlFor="f-date" className="-mb-2 text-sm text-gray-300">
+            Data (opzionale)
+          </label>
           <input
+            id="f-date"
             type="date"
             value={formDate}
             onChange={(e) => setFormDate(e.target.value)}
-            className="rounded-lg px-4 py-2 text-white outline-none"
+            className="rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
             style={{
               background: 'rgba(255,255,255,0.08)',
               border: '1px solid rgba(139,92,246,0.2)',
@@ -246,8 +273,11 @@ export default function AdminPage() {
             }}
           />
           <div className="flex items-center gap-4">
-            <label className="text-sm text-gray-400">Peso: {formWeight}</label>
+            <label htmlFor="f-weight" className="text-sm text-gray-300">
+              Importanza: {formWeight} su 5
+            </label>
             <input
+              id="f-weight"
               type="range"
               min={1}
               max={5}
@@ -257,8 +287,11 @@ export default function AdminPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm text-gray-400">Foto (opzionale)</label>
+            <label htmlFor="f-photo" className="mb-1 block text-sm text-gray-300">
+              Foto (opzionale)
+            </label>
             <input
+              id="f-photo"
               ref={photoInputRef}
               type="file"
               accept="image/*"
@@ -266,7 +299,11 @@ export default function AdminPage() {
               className="text-sm text-gray-300"
             />
           </div>
-          {formError && <p className="text-sm text-red-400">{formError}</p>}
+          {formError && (
+            <p role="alert" className="text-sm text-red-300">
+              {formError}
+            </p>
+          )}
           <button
             type="submit"
             disabled={formSubmitting}
@@ -281,10 +318,15 @@ export default function AdminPage() {
       {/* Memories list */}
       <div>
         <h2 className="mb-5 text-lg font-semibold text-violet-300">Ricordi Salvati</h2>
+        {listError && (
+          <p role="alert" className="mb-3 text-sm text-red-300">
+            {listError}
+          </p>
+        )}
         {listLoading ? (
-          <p className="text-sm text-gray-500">Caricamento...</p>
+          <p className="text-sm text-gray-400">Caricamento...</p>
         ) : memories.length === 0 ? (
-          <p className="text-sm text-gray-500">Nessun ricordo.</p>
+          <p className="text-sm text-gray-400">Nessun ricordo.</p>
         ) : (
           <div className="flex flex-col gap-3">
             {memories.map((m) => (
@@ -302,17 +344,18 @@ export default function AdminPage() {
                     >
                       peso {m.weight}
                     </span>
-                    {m.has_photo && <span className="text-xs text-gray-500">📷</span>}
+                    {m.has_photo && <span className="text-xs text-gray-400">con foto</span>}
                   </div>
                   {m.date && (
-                    <p className="mt-0.5 text-xs text-gray-500">
+                    <p className="mt-0.5 text-xs text-gray-400">
                       {new Date(m.date).toLocaleDateString('it-IT')}
                     </p>
                   )}
                   <p className="mt-1 line-clamp-2 text-sm text-gray-400">{m.body}</p>
                 </div>
                 <button
-                  onClick={() => handleDelete(m.id)}
+                  onClick={() => handleDelete(m)}
+                  aria-label={`Elimina ${m.title}`}
                   className="ml-4 shrink-0 rounded-lg px-3 py-1.5 text-sm text-red-400 transition-colors hover:bg-red-900/30"
                 >
                   Elimina
@@ -322,6 +365,6 @@ export default function AdminPage() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

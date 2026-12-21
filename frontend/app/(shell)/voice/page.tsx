@@ -41,8 +41,8 @@ function VoiceInner() {
     <SessionProvider session={session}>
       <VoiceSetup />
       <div
-        className="flex flex-col items-center justify-center gap-6"
-        style={{ height: 'calc(100vh - var(--topbar-height))' }}
+        className="flex flex-col items-center justify-center gap-6 px-6"
+        style={{ minHeight: 'calc(100dvh - var(--topbar-height))' }}
       >
         <div className="text-center">
           <h1 className="text-4xl font-bold text-violet-300">Ciao, Annalisa.</h1>
@@ -50,7 +50,7 @@ function VoiceInner() {
         </div>
         <ViewController appConfig={appConfig} />
       </div>
-      <StartAudio label="Start Audio" />
+      <StartAudio label="Attiva l’audio" />
       <RoomAudioRenderer />
       <Toaster />
     </SessionProvider>
@@ -58,9 +58,5 @@ function VoiceInner() {
 }
 
 export default function VoicePage() {
-  return (
-    <div className="p-6">
-      <VoiceInner />
-    </div>
-  );
+  return <VoiceInner />;
 }

@@ -6,7 +6,9 @@ import { MemoryCard } from '@/components/brain/memory-card';
 import { MemoryDetail } from '@/components/brain/memory-detail';
 import { MemoryEditor } from '@/components/brain/memory-editor';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ActionNotice, LoadError } from '@/components/shared/load-error';
 import { PageHeader } from '@/components/shared/page-header';
+import { fetchJson, sendOk } from '@/lib/fetch-json';
 import { cn } from '@/lib/utils';
 
 interface Memory {
@@ -37,6 +39,8 @@ const CATEGORIES = [
 export default function BrainPage() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -53,13 +57,16 @@ export default function BrainPage() {
     const params = new URLSearchParams({ limit: '50', status: status || 'active' });
     if (category) params.set('category', category);
     if (search) params.set('search', search);
-    fetch(`/api/brain/memories?${params}`)
-      .then((r) => r.json())
+    setLoadError(false);
+    fetchJson<{ items?: Memory[]; total?: number }>(`/api/brain/memories?${params}`)
       .then((d) => {
         setMemories(d.items || []);
         setTotal(d.total || 0);
       })
-      .catch(console.error)
+      .catch((e) => {
+        console.error(e);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, [search, category, status]);
 
@@ -68,15 +75,21 @@ export default function BrainPage() {
   }, [fetchMemories]);
 
   useEffect(() => {
-    fetch('/api/brain/memories?limit=1&status=pending_review')
-      .then((r) => r.json())
+    fetchJson<{ total?: number }>('/api/brain/memories?limit=1&status=pending_review')
       .then((d) => setPendingCount(d.total || 0))
       .catch(() => {});
   }, [memories]);
 
   const handleDelete = async (id: string) => {
     if (!confirm('Eliminare questa memoria?')) return;
-    await fetch(`/api/brain/memories/${id}`, { method: 'DELETE' });
+    setNotice(null);
+    try {
+      await sendOk(`/api/brain/memories/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: 'error', text: 'Memoria non eliminata. Riprova.' });
+      return;
+    }
     if (selected?.id === id) setSelected(null);
     fetchMemories();
   };
@@ -88,13 +101,13 @@ export default function BrainPage() {
     tags: string[];
   }) => {
     if (editing) {
-      await fetch(`/api/brain/memories/${editing.id}`, {
+      await sendOk(`/api/brain/memories/${encodeURIComponent(editing.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
     } else {
-      await fetch('/api/brain/memories', {
+      await sendOk('/api/brain/memories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -107,16 +120,21 @@ export default function BrainPage() {
 
   return (
     <div className="p-6">
-      <div className="max-w-6xl">
+      <div className="mx-auto max-w-6xl">
         <PageHeader
-          title="Personal Brain"
+          title="Memoria di Jarvis"
           description="Esplora e gestisci la memoria persistente di Jarvis"
           action={
             <button
               onClick={() => setCreating(true)}
-              className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brain-accent)]"
+              className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)]"
             >
               <Plus size={14} weight="bold" />
+              {notice && (
+                <div className="mb-4">
+                  <ActionNotice tone={notice.tone} text={notice.text} />
+                </div>
+              )}
               Nuova memoria
             </button>
           }
@@ -132,7 +150,7 @@ export default function BrainPage() {
             className={cn(
               'px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2',
               tab === 'memories'
-                ? 'border-b-2 border-[var(--brain-accent)] text-[var(--brain-accent)]'
+                ? 'border-b-2 border-[var(--brain-accent)] text-[var(--brand-text)]'
                 : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
             )}
           >
@@ -146,13 +164,13 @@ export default function BrainPage() {
             className={cn(
               'flex items-center gap-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2',
               tab === 'review'
-                ? 'border-b-2 border-[var(--brain-accent)] text-[var(--brain-accent)]'
+                ? 'border-b-2 border-[var(--brain-accent)] text-[var(--brand-text)]'
                 : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
             )}
           >
-            In revisione
+            Da rivedere
             {pendingCount > 0 && (
-              <span className="rounded-full bg-[var(--brain-warning)] px-1.5 py-0.5 text-[10px] font-medium text-black">
+              <span className="rounded-full bg-[var(--brain-warning)] px-1.5 py-0.5 text-xs font-medium text-black">
                 {pendingCount}
               </span>
             )}
@@ -164,13 +182,14 @@ export default function BrainPage() {
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             {/* Toolbar */}
             <div className="flex items-center gap-2">
-              <div className="flex flex-1 items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2">
+              <div className="flex flex-1 items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
                 <MagnifyingGlass
                   size={14}
                   className="shrink-0 text-[var(--color-muted-foreground)]"
                 />
                 <input
-                  type="text"
+                  aria-label="Cerca nelle memorie"
+                  type="search"
                   placeholder="Cerca nelle memorie…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -178,6 +197,7 @@ export default function BrainPage() {
                 />
               </div>
               <select
+                aria-label="Filtra per categoria"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus-visible:outline-2"
@@ -222,7 +242,9 @@ export default function BrainPage() {
             </p>
 
             {/* Content */}
-            {loading ? (
+            {loadError ? (
+              <LoadError what="le memorie" onRetry={fetchMemories} />
+            ) : loading ? (
               <div className="text-sm text-[var(--color-muted-foreground)]">Carico…</div>
             ) : memories.length === 0 ? (
               tab === 'review' ? (
@@ -280,11 +302,18 @@ export default function BrainPage() {
                 onApprove={
                   tab === 'review'
                     ? async () => {
-                        await fetch(`/api/brain/memories/${selected.id}`, {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ status: 'active', verified: true }),
-                        });
+                        setNotice(null);
+                        try {
+                          await sendOk(`/api/brain/memories/${encodeURIComponent(selected.id)}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: 'active', verified: true }),
+                          });
+                        } catch (e) {
+                          console.error(e);
+                          setNotice({ tone: 'error', text: 'Memoria non approvata. Riprova.' });
+                          return;
+                        }
                         setSelected(null);
                         fetchMemories();
                       }

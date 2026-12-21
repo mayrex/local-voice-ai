@@ -4,12 +4,12 @@ import type { StackChild } from '@/hooks/useStackStatus';
 
 // Human labels for the supervisor's child process names (see /api/status).
 const CHILD_LABELS: Record<string, string> = {
-  livekit: 'WebRTC server',
-  llama: 'Language model',
-  nemotron: 'Speech-to-text',
-  whisper: 'Speech-to-text',
-  kokoro: 'Text-to-speech',
-  agent: 'Agent worker',
+  livekit: 'Server audio',
+  llama: 'Modello linguistico',
+  nemotron: 'Riconoscimento vocale',
+  whisper: 'Riconoscimento vocale',
+  kokoro: 'Sintesi vocale',
+  agent: 'Jarvis',
 };
 
 function StackStartupStatus({ services }: { services: StackChild[] }) {
@@ -35,7 +35,7 @@ function StackStartupStatus({ services }: { services: StackChild[] }) {
         ))}
       </ul>
       <p className="text-muted-foreground mt-4 text-xs leading-5">
-        Starting services — the first run downloads model weights and can take a while.
+        Avvio dei servizi. La prima volta scarica i modelli e può richiedere qualche minuto.
       </p>
     </div>
   );
@@ -80,8 +80,8 @@ export const WelcomeView = ({
       <section className="bg-background flex flex-col items-center justify-center text-center">
         <WelcomeImage />
 
-        <p className="text-foreground max-w-prose pt-1 leading-6 font-medium">
-          Chat live with your voice AI agent
+        <p className="text-muted-foreground max-w-prose pt-1 leading-6">
+          Premi il pulsante e parla: Jarvis ti ascolta.
         </p>
 
         {stackReady ? (
@@ -96,9 +96,9 @@ export const WelcomeView = ({
             </Button>
             {wakeWord && (
               <p className="text-muted-foreground mt-3 text-sm">
-                Wake word is on — after connecting, say{' '}
-                <span className="text-foreground font-medium">“Hey LiveKit”</span> to wake the
-                assistant.
+                Parola di attivazione attiva: dopo il collegamento, di’{' '}
+                <span className="text-foreground font-medium">“Hey LiveKit”</span> per svegliare
+                Jarvis.
               </p>
             )}
           </>
@@ -106,21 +106,6 @@ export const WelcomeView = ({
           <StackStartupStatus services={stackChildren} />
         )}
       </section>
-
-      <div className="fixed bottom-5 left-0 flex w-full items-center justify-center">
-        <p className="text-muted-foreground max-w-prose pt-1 text-xs leading-5 font-normal text-pretty md:text-sm">
-          Need help getting set up? Check out the{' '}
-          <a
-            target="_blank"
-            rel="noopener noreferrer"
-            href="https://docs.livekit.io/agents/start/voice-ai/"
-            className="underline"
-          >
-            Voice AI quickstart
-          </a>
-          .
-        </p>
-      </div>
     </div>
   );
 };

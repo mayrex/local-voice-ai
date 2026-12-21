@@ -91,7 +91,16 @@ export function TrackDeviceSelect({
     >
       <SelectTrigger className={cn(selectVariants({ size }), props.className)}>
         {size !== 'sm' && (
-          <SelectValue className="font-mono text-sm" placeholder={`Select a ${kind}`} />
+          <SelectValue
+            className="font-mono text-sm"
+            placeholder={
+              kind === 'audioinput'
+                ? 'Scegli il microfono'
+                : kind === 'videoinput'
+                  ? 'Scegli la fotocamera'
+                  : 'Scegli il dispositivo'
+            }
+          />
         )}
       </SelectTrigger>
       <SelectContent>

@@ -11,7 +11,9 @@ import {
   Warning,
 } from '@phosphor-icons/react';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ActionNotice, LoadError } from '@/components/shared/load-error';
 import { PageHeader } from '@/components/shared/page-header';
+import { fetchJson, sendOk } from '@/lib/fetch-json';
 import { cn } from '@/lib/utils';
 
 interface Document {
@@ -47,6 +49,8 @@ function fmtSize(bytes: number) {
 export default function DocumentsPage() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Document | null>(null);
   const [importing, setImporting] = useState(false);
@@ -56,10 +60,13 @@ export default function DocumentsPage() {
 
   const fetchDocs = useCallback(() => {
     setLoading(true);
-    fetch('/api/brain/documents?limit=100')
-      .then((r) => r.json())
+    setLoadError(false);
+    fetchJson<{ items?: Document[] }>('/api/brain/documents?limit=100')
       .then((d) => setDocuments(d.items || []))
-      .catch(console.error)
+      .catch((e) => {
+        console.error(e);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -72,10 +79,11 @@ export default function DocumentsPage() {
     const form = new FormData();
     form.append('file', f);
     try {
-      await fetch('/api/brain/documents/import', { method: 'POST', body: form });
+      await sendOk('/api/brain/documents/import', { method: 'POST', body: form });
       fetchDocs();
     } catch (e) {
       console.error(e);
+      setNotice({ tone: 'error', text: `Importazione di “${f.name}” non riuscita.` });
     } finally {
       setImporting(false);
     }
@@ -88,17 +96,28 @@ export default function DocumentsPage() {
 
   const reindex = async (id: string) => {
     setReindexing(id);
+    setNotice(null);
     try {
-      await fetch(`/api/brain/documents/${id}/reindex`, { method: 'POST' });
+      await sendOk(`/api/brain/documents/${encodeURIComponent(id)}/reindex`, { method: 'POST' });
       fetchDocs();
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: 'error', text: 'Reindicizzazione non riuscita. Riprova.' });
     } finally {
       setReindexing(null);
     }
   };
 
   const remove = async (id: string) => {
-    if (!confirm('Rimuovere questo documento dal Brain?')) return;
-    await fetch(`/api/brain/documents/${id}`, { method: 'DELETE' });
+    if (!confirm('Rimuovere questo documento dalla memoria di Jarvis?')) return;
+    setNotice(null);
+    try {
+      await sendOk(`/api/brain/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: 'error', text: 'Documento non rimosso. Riprova.' });
+      return;
+    }
     if (selected?.id === id) setSelected(null);
     fetchDocs();
   };
@@ -109,10 +128,10 @@ export default function DocumentsPage() {
 
   return (
     <div className="p-6">
-      <div className="max-w-5xl">
+      <div className="mx-auto max-w-6xl">
         <PageHeader
           title="Documenti"
-          description="Importa e indicizza documenti nel Personal Brain"
+          description="Documenti che Jarvis può leggere e citare"
           action={
             <>
               <input
@@ -123,10 +142,16 @@ export default function DocumentsPage() {
                 accept=".pdf,.docx,.doc,.xlsx,.xls,.pptx,.csv,.txt,.md,.html,.json,.py,.ts,.tsx,.js,.jsx"
                 onChange={(e) => handleFiles(e.target.files)}
               />
+
+              {notice && (
+                <div className="mb-4">
+                  <ActionNotice tone={notice.tone} text={notice.text} />
+                </div>
+              )}
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={importing}
-                className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brain-accent)] disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)] disabled:opacity-50"
               >
                 <UploadSimple size={14} />
                 {importing ? 'Importo…' : 'Importa'}
@@ -159,7 +184,7 @@ export default function DocumentsPage() {
             Trascina file qui o{' '}
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="text-[var(--brain-accent)] hover:underline focus-visible:outline-2"
+              className="text-[var(--brand-text)] hover:underline focus-visible:outline-2"
             >
               selezionali
             </button>
@@ -170,10 +195,11 @@ export default function DocumentsPage() {
         </div>
 
         {/* Search */}
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2">
-          <MagnifyingGlass size={14} className="text-[var(--color-muted-foreground)]" />
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
+          <MagnifyingGlass size={14} aria-hidden className="text-[var(--color-muted-foreground)]" />
           <input
-            type="text"
+            aria-label="Cerca documenti"
+            type="search"
             placeholder="Cerca documenti…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -184,7 +210,9 @@ export default function DocumentsPage() {
         <div className="flex gap-4">
           {/* Document list */}
           <div className="min-w-0 flex-1">
-            {loading ? (
+            {loadError ? (
+              <LoadError what="i documenti" onRetry={fetchDocs} />
+            ) : loading ? (
               <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
             ) : filtered.length === 0 ? (
               <EmptyState
@@ -208,9 +236,18 @@ export default function DocumentsPage() {
                     >
                       <Icon size={20} className="shrink-0 text-[var(--color-muted-foreground)]" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-[var(--color-foreground)]">
+                        {/* The row stays clickable for the mouse; this button is the keyboard path. */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelected(doc);
+                          }}
+                          aria-current={selected?.id === doc.id ? 'true' : undefined}
+                          className="block max-w-full truncate text-left text-sm font-medium text-[var(--color-foreground)]"
+                        >
                           {doc.filename}
-                        </p>
+                        </button>
                         <p className="text-xs text-[var(--color-muted-foreground)]">
                           {fmtSize(doc.file_size)} · {doc.chunk_count} chunk
                           {doc.error_message && (

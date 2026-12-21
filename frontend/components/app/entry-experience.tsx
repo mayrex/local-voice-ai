@@ -6,17 +6,17 @@ import { useRouter } from 'next/navigation';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { ExperienceControls, markStorySeen } from '@/components/app/experience-controls';
 import { PhotoAlbumExperience } from '@/components/app/photo-album';
-import { SceneIntro } from '@/components/app/story-journey';
-import { StoryJourney } from '@/components/app/story-journey';
+import { SceneIntro, StoryJourney } from '@/components/app/story-journey';
 import { WrappedTransition } from '@/components/app/wrapped-transition';
-import { startAudio } from '@/lib/audio-manager';
+import { startAudio, stopAudio } from '@/lib/audio-manager';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const SPLASH_BEATS = ['Ciao, Annalisa.', 'Benvenuta in JARVIS'];
+const SPLASH_BEATS = ['Ciao, Annalisa.', 'Benvenuta in Jarvis'];
 
 const BEACON_POSITIONS = [
   { cx: '25%', cy: '32%' },
@@ -37,14 +37,14 @@ const STATIONS = [
     id: 2,
     label: '> SCHEDA 02',
     title: 'LE CONNESSIONI',
-    text: 'Abbiamo conosciuto tante persone, tra cui il nostro fantastico gruppi di amici',
+    text: 'Abbiamo conosciuto tante persone, tra cui il nostro fantastico gruppo di amici',
     photo: '/experience/photos/photo_2_2026-12-13_10-16-43.jpg',
   },
   {
     id: 3,
     label: '> SCHEDA 03',
     title: 'I PROGETTI',
-    text: 'Negli anni abbiamo fatto tante cose. Siamo i piu forti afammock',
+    text: 'Negli anni abbiamo fatto tante cose. Siamo i più forti afammock',
     photo: '/experience/photos/photo_3_2026-12-13_10-16-43.jpg',
   },
   {
@@ -61,6 +61,15 @@ export function EntryExperience() {
   const [appPhase, setAppPhase] = useState<'entry' | 'intro' | 'album' | 'transition' | 'wrapped'>(
     'entry'
   );
+
+  const goToJarvis = () => {
+    markStorySeen();
+    stopAudio();
+    router.push('/voice');
+  };
+
+  // Leaving the story by any route (back button, sidebar link) ends its soundtrack.
+  useEffect(() => () => stopAudio(), []);
 
   // Container
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -86,6 +95,7 @@ export function EntryExperience() {
   // Splash beats
   const splashSectionRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
   const splashTextRefs = useRef<(HTMLDivElement | null)[]>([null, null]);
+  const firstHintRef = useRef<HTMLDivElement>(null);
 
   // Station beacons — bright points in the BH space
   const beaconRefs = useRef<(SVGGElement | null)[]>([null, null, null, null]);
@@ -325,18 +335,26 @@ export function EntryExperience() {
         const tl = gsap.timeline({
           scrollTrigger: { trigger: el, start: 'top top', end: '+=400', pin: true, scrub: 1 },
         });
-        tl.fromTo(
-          splashTextRefs.current[i],
-          { opacity: 0, scale: reduceMotion ? 1 : 0.8 },
-          { opacity: 1, scale: 1, ease: 'power2.out', duration: 0.3 }
-        )
-          .to({}, { duration: 0.4 })
-          .to(splashTextRefs.current[i], {
+        if (i === 0) {
+          // First paint shows the greeting; scrolling only takes it away.
+          gsap.set(splashTextRefs.current[i], { opacity: 1, scale: 1 });
+          gsap.to(firstHintRef.current, {
             opacity: 0,
-            scale: reduceMotion ? 1 : 1.1,
-            ease: 'power2.in',
-            duration: 0.3,
+            scrollTrigger: { trigger: el, start: 'top top', end: '+=120', scrub: true },
           });
+        } else {
+          tl.fromTo(
+            splashTextRefs.current[i],
+            { opacity: 0, scale: reduceMotion ? 1 : 0.8 },
+            { opacity: 1, scale: 1, ease: 'power2.out', duration: 0.3 }
+          );
+        }
+        tl.to({}, { duration: 0.4 }).to(splashTextRefs.current[i], {
+          opacity: 0,
+          scale: reduceMotion ? 1 : 1.1,
+          ease: 'power2.in',
+          duration: 0.3,
+        });
       });
 
       // Idle ScrollTrigger — pins for 800px; reveals BH and starts slow zoom-in
@@ -349,6 +367,7 @@ export function EntryExperience() {
         onEnter: () => {
           gsap.to(blackHoleLayerRef.current, { opacity: 1, duration: 0.8, ease: 'power2.out' });
           gsap.to([idleTextRef.current, scrollHintRef.current], {
+            overwrite: true,
             opacity: 1,
             duration: 0.6,
             delay: 0.4,
@@ -366,15 +385,27 @@ export function EntryExperience() {
         onLeaveBack: () => {
           idleZoomTween?.kill();
           gsap.to(blackHoleLayerRef.current, { opacity: 0, scale: 1, duration: 0.4 });
-          gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 0, duration: 0.3 });
+          gsap.to([idleTextRef.current, scrollHintRef.current], {
+            overwrite: true,
+            opacity: 0,
+            duration: 0.3,
+          });
         },
         onLeave: () => {
           idleZoomTween?.kill();
           gsap.set(blackHoleLayerRef.current, { scale: 1 });
-          gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 0, duration: 0.4 });
+          gsap.to([idleTextRef.current, scrollHintRef.current], {
+            overwrite: true,
+            opacity: 0,
+            duration: 0.4,
+          });
         },
         onEnterBack: () => {
-          gsap.to([idleTextRef.current, scrollHintRef.current], { opacity: 1, duration: 0.4 });
+          gsap.to([idleTextRef.current, scrollHintRef.current], {
+            overwrite: true,
+            opacity: 1,
+            duration: 0.4,
+          });
         },
       });
 
@@ -385,7 +416,7 @@ export function EntryExperience() {
           scrollTrigger: {
             trigger: stationSectionRefs.current[i],
             start: 'top top',
-            end: '+=1200',
+            end: '+=1800',
             pin: true,
             scrub: 1,
           },
@@ -419,8 +450,8 @@ export function EntryExperience() {
           0.52
         );
 
-        // Phase C: hold
-        tl.to({}, { duration: 0.1 });
+        // Phase C: hold — long enough to read the caption at a normal scroll pace
+        tl.to({}, { duration: 0.6 });
 
         // Phase D: fade out photo + text, zoom back out, restore beacon
         tl.to([stationPhotoRefs.current[i], stationTextRefs.current[i]], {
@@ -446,7 +477,11 @@ export function EntryExperience() {
 
   return (
     <>
-      <div ref={wrapperRef} onClick={() => startAudio('/music/milk-cassette-x.mp3')}>
+      <div
+        ref={wrapperRef}
+        inert={appPhase !== 'entry'}
+        onClick={() => startAudio('/music/milk-cassette-x.mp3')}
+      >
         {/* Fixed BH layer — always in viewport */}
         <div
           ref={blackHoleLayerRef}
@@ -602,6 +637,25 @@ export function EntryExperience() {
                 {text}
               </p>
             </div>
+            {i === 0 && (
+              <div
+                ref={firstHintRef}
+                style={{
+                  position: 'absolute',
+                  bottom: 'clamp(2rem, 8vh, 5rem)',
+                  left: 0,
+                  right: 0,
+                  textAlign: 'center',
+                  color: '#94a3b8',
+                  fontSize: '0.75rem',
+                  letterSpacing: '0.15em',
+                  textTransform: 'uppercase',
+                  fontFamily: 'var(--font-commit-mono)',
+                }}
+              >
+                ↓ scorri per iniziare
+              </div>
+            )}
           </div>
         ))}
 
@@ -651,9 +705,15 @@ export function EntryExperience() {
                 <Image
                   src={station.photo}
                   alt={station.title}
-                  width={180}
-                  height={120}
-                  style={{ objectFit: 'cover', display: 'block', width: '180px', height: '120px' }}
+                  width={540}
+                  height={360}
+                  style={{
+                    objectFit: 'cover',
+                    display: 'block',
+                    width: 'min(540px, 70vw, calc(46vh * 1.5))',
+                    height: 'auto',
+                    aspectRatio: '3 / 2',
+                  }}
                 />
               </div>
               {/* Text below photo */}
@@ -703,7 +763,7 @@ export function EntryExperience() {
           </div>
         ))}
 
-        {/* Spacer — provides scroll room for the finale trigger (end: +=2400).
+        {/* Spacer — scroll room for the finale trigger (end: +=2400, past the 1800px last pin).
             Without it the scroll ends ~1200px into the trigger, onLeave never fires. */}
         <div style={{ height: '1200px', background: '#000' }} />
       </div>
@@ -713,7 +773,8 @@ export function EntryExperience() {
         <PhotoAlbumExperience onContinue={() => setAppPhase('transition')} />
       )}
       {appPhase === 'transition' && <WrappedTransition onComplete={() => setAppPhase('wrapped')} />}
-      {appPhase === 'wrapped' && <StoryJourney onComplete={() => router.push('/voice')} />}
+      {appPhase === 'wrapped' && <StoryJourney onComplete={goToJarvis} />}
+      <ExperienceControls onSkip={goToJarvis} />
     </>
   );
 }

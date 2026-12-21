@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle, Lightning, MagnifyingGlass, Warning, X } from '@phosphor-icons/react';
 import { EmptyState } from '@/components/shared/empty-state';
+import { LoadError } from '@/components/shared/load-error';
+import { localizeCapability } from '@/lib/capability-labels';
+import { fetchJson } from '@/lib/fetch-json';
 import { cn } from '@/lib/utils';
 
 interface Capability {
@@ -37,7 +40,7 @@ function CapabilityCard({ cap, onClick }: CapabilityCardProps) {
       onClick={onClick}
       className={cn(
         'flex flex-col gap-2.5 rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-4 text-left',
-        'transition-colors hover:bg-[var(--brain-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brain-accent)]'
+        'transition-colors hover:bg-[var(--brain-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)]'
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -47,14 +50,14 @@ function CapabilityCard({ cap, onClick }: CapabilityCardProps) {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <StatusIcon size={12} weight="fill" style={{ color: style.color }} />
-          <span className="text-[10px]" style={{ color: style.color }}>
+          <span className="text-xs" style={{ color: style.color }}>
             {style.label}
           </span>
         </div>
       </div>
       <p className="line-clamp-2 text-xs text-[var(--color-muted-foreground)]">{cap.description}</p>
       {cap.last_used && (
-        <p className="text-[10px] text-[var(--color-muted-foreground)]">
+        <p className="text-xs text-[var(--color-muted-foreground)]">
           Ultimo uso: {new Date(cap.last_used).toLocaleDateString('it-IT')}
         </p>
       )}
@@ -65,16 +68,21 @@ function CapabilityCard({ cap, onClick }: CapabilityCardProps) {
 export function CapabilityList() {
   const [capabilities, setCapabilities] = useState<Capability[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [selected, setSelected] = useState<Capability | null>(null);
 
   useEffect(() => {
     setLoading(true);
-    fetch('/api/brain/capabilities')
-      .then((r) => r.json())
-      .then((data) => setCapabilities(Array.isArray(data) ? data : []))
-      .catch(console.error)
+    fetchJson<unknown>('/api/brain/capabilities')
+      .then((data) =>
+        setCapabilities(Array.isArray(data) ? (data as Capability[]).map(localizeCapability) : [])
+      )
+      .catch((e) => {
+        console.error(e);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -100,7 +108,9 @@ export function CapabilityList() {
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {/* Summary bar */}
         <div className="flex items-center gap-4 text-xs">
-          <span style={{ color: 'var(--brain-success)' }}>{counts.active} attivi</span>
+          <span style={{ color: 'var(--brain-success)' }}>
+            {counts.active} {counts.active === 1 ? 'attiva' : 'attive'}
+          </span>
           <span style={{ color: 'var(--brain-accent)' }}>{counts.available} disponibili</span>
           <span className="text-[var(--color-muted-foreground)]">
             {counts.unavailable} non disponibili
@@ -109,10 +119,15 @@ export function CapabilityList() {
 
         {/* Filters */}
         <div className="flex gap-2">
-          <div className="flex flex-1 items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2">
-            <MagnifyingGlass size={14} className="text-[var(--color-muted-foreground)]" />
+          <div className="flex flex-1 items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
+            <MagnifyingGlass
+              size={14}
+              aria-hidden
+              className="text-[var(--color-muted-foreground)]"
+            />
             <input
-              type="text"
+              aria-label="Cerca capacità"
+              type="search"
               placeholder="Cerca capacità…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -120,6 +135,7 @@ export function CapabilityList() {
             />
           </div>
           <select
+            aria-label="Filtra per categoria"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus-visible:outline-2"
@@ -134,7 +150,9 @@ export function CapabilityList() {
         </div>
 
         {/* Grid */}
-        {loading ? (
+        {loadError ? (
+          <LoadError what="le capacità" />
+        ) : loading ? (
           <p className="text-sm text-[var(--color-muted-foreground)]">Carico capacità…</p>
         ) : filtered.length === 0 ? (
           <EmptyState icon={Lightning} title="Nessuna capacità trovata" />
@@ -161,17 +179,19 @@ export function CapabilityList() {
               <p className="text-xs text-[var(--color-muted-foreground)]">{selected.category}</p>
             </div>
             <button
+              type="button"
               onClick={() => setSelected(null)}
-              className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
+              aria-label="Chiudi dettagli"
+              className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
             >
-              <X size={14} />
+              <X size={14} aria-hidden />
             </button>
           </div>
           <p className="mb-3 text-sm text-[var(--color-foreground)]">{selected.description}</p>
           {selected.dependencies.length > 0 && (
             <div>
               <p className="mb-1 text-xs font-medium text-[var(--color-muted-foreground)]">
-                Dipendenze
+                Richiede
               </p>
               <div className="flex flex-wrap gap-1">
                 {selected.dependencies.map((d) => (

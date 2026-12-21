@@ -57,7 +57,7 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
       onClick={() => onSelect?.(memory)}
       className={cn(
         'group flex cursor-pointer flex-col gap-2.5 rounded-xl border p-4 transition-colors',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brain-accent)]',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]',
         selected
           ? 'border-[var(--brain-accent)] bg-[var(--brain-surface-hover)]'
           : 'border-[var(--brain-border)] bg-[var(--brain-surface)] hover:bg-[var(--brain-surface-hover)]'
@@ -71,7 +71,7 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span
-            className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+            className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium"
             style={{ background: `color-mix(in oklch, ${accent} 15%, transparent)`, color: accent }}
           >
             {label}
@@ -86,13 +86,13 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
           )}
         </div>
         <div
-          className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100"
+          className="flex shrink-0 items-center gap-1 opacity-50 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
           onClick={(e) => e.stopPropagation()}
         >
           {onEdit && (
             <button
               onClick={() => onEdit(memory)}
-              className="flex h-6 w-6 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-surface)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
+              className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-surface)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
               aria-label="Modifica"
             >
               <PencilSimple size={12} />
@@ -101,7 +101,7 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
           {onDelete && (
             <button
               onClick={() => onDelete(memory.id)}
-              className="flex h-6 w-6 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-error)]/10 hover:text-[var(--brain-error)] focus-visible:outline-2"
+              className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-error)]/10 hover:text-[var(--brain-error)] focus-visible:outline-2"
               aria-label="Elimina"
             >
               <Trash size={12} />
@@ -126,14 +126,14 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
           {memory.tags.slice(0, 3).map((tag) => (
             <span
               key={tag}
-              className="flex items-center gap-0.5 rounded bg-[var(--brain-surface)] px-1.5 py-0.5 text-[10px] text-[var(--color-muted-foreground)]"
+              className="flex items-center gap-0.5 rounded bg-[var(--brain-surface)] px-1.5 py-0.5 text-xs text-[var(--color-muted-foreground)]"
             >
               <Tag size={8} />
               {tag}
             </span>
           ))}
           {memory.tags.length > 3 && (
-            <span className="text-[10px] text-[var(--color-muted-foreground)]">
+            <span className="text-xs text-[var(--color-muted-foreground)]">
               +{memory.tags.length - 3}
             </span>
           )}
@@ -141,8 +141,8 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
       )}
 
       {/* Footer */}
-      <div className="flex items-center gap-1.5 text-[10px] text-[var(--color-muted-foreground)]">
-        <Clock size={9} />
+      <div className="flex items-center gap-1.5 text-xs text-[var(--color-muted-foreground)]">
+        <Clock size={11} />
         {date}
         {memory.source && (
           <>

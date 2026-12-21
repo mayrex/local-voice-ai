@@ -12,7 +12,10 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ActionNotice, LoadError } from '@/components/shared/load-error';
+import { Modal } from '@/components/shared/modal';
 import { PageHeader } from '@/components/shared/page-header';
+import { fetchJson, sendOk } from '@/lib/fetch-json';
 import { cn } from '@/lib/utils';
 
 interface Project {
@@ -37,68 +40,91 @@ function ProjectForm({ project, onSave, onClose }: ProjectFormProps) {
   const [description, setDescription] = useState(project?.description ?? '');
   const [color, setColor] = useState(project?.color ?? '#4F7FFF');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const save = async () => {
     if (!name.trim()) return;
     setSaving(true);
+    setSaveError('');
     try {
-      const url = project ? `/api/brain/projects/${project.id}` : '/api/brain/projects';
+      const url = project
+        ? `/api/brain/projects/${encodeURIComponent(project.id)}`
+        : '/api/brain/projects';
       const method = project ? 'PATCH' : 'POST';
-      await fetch(url, {
+      await sendOk(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: name.trim(), description: description.trim(), color }),
       });
       onSave();
+    } catch (e) {
+      console.error(e);
+      setSaveError('Progetto non salvato. Riprova.');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-md rounded-xl border border-[var(--brain-border)] bg-[var(--color-card)] p-6">
+    <Modal onClose={onClose} labelledBy="project-modal-title" className="max-w-md">
+      <div className="w-full rounded-xl border border-[var(--brain-border)] bg-[var(--color-card)] p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--color-foreground)]">
+          <h2
+            id="project-modal-title"
+            className="text-sm font-semibold text-[var(--color-foreground)]"
+          >
             {project ? 'Modifica progetto' : 'Nuovo progetto'}
           </h2>
           <button
             onClick={onClose}
+            aria-label="Chiudi"
             className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
           >
-            <X size={14} />
+            <X size={14} aria-hidden />
           </button>
         </div>
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs text-[var(--color-muted-foreground)]">
+            <label
+              htmlFor="project-1"
+              className="mb-1 block text-xs text-[var(--color-muted-foreground)]"
+            >
               Nome *
             </label>
             <input
+              id="project-1"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nome del progetto"
-              className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+              className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[var(--color-muted-foreground)]">
+            <label
+              htmlFor="project-2"
+              className="mb-1 block text-xs text-[var(--color-muted-foreground)]"
+            >
               Descrizione
             </label>
             <textarea
+              id="project-2"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descrizione opzionale"
               rows={3}
-              className="w-full resize-none rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+              className="w-full resize-none rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[var(--color-muted-foreground)]">
+            <label
+              htmlFor="project-3"
+              className="mb-1 block text-xs text-[var(--color-muted-foreground)]"
+            >
               Colore
             </label>
             <input
+              id="project-3"
               type="color"
               value={color}
               onChange={(e) => setColor(e.target.value)}
@@ -106,6 +132,11 @@ function ProjectForm({ project, onSave, onClose }: ProjectFormProps) {
             />
           </div>
         </div>
+        {saveError && (
+          <div className="mt-4">
+            <ActionNotice text={saveError} />
+          </div>
+        )}
         <div className="mt-5 flex justify-end gap-2">
           <button
             onClick={onClose}
@@ -122,13 +153,15 @@ function ProjectForm({ project, onSave, onClose }: ProjectFormProps) {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
@@ -136,10 +169,13 @@ export default function ProjectsPage() {
 
   const fetchProjects = () => {
     setLoading(true);
-    fetch('/api/brain/projects?limit=100')
-      .then((r) => r.json())
+    setLoadError(false);
+    fetchJson<{ items?: Project[] }>('/api/brain/projects?limit=100')
       .then((d) => setProjects(d.items || []))
-      .catch(console.error)
+      .catch((e) => {
+        console.error(e);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   };
 
@@ -149,7 +185,14 @@ export default function ProjectsPage() {
 
   const remove = async (id: string) => {
     if (!confirm('Eliminare questo progetto?')) return;
-    await fetch(`/api/brain/projects/${id}`, { method: 'DELETE' });
+    setNotice(null);
+    try {
+      await sendOk(`/api/brain/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch (e) {
+      console.error(e);
+      setNotice({ tone: 'error', text: 'Progetto non eliminato. Riprova.' });
+      return;
+    }
     if (selected?.id === id) setSelected(null);
     fetchProjects();
   };
@@ -160,7 +203,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="p-6">
-      <div className="max-w-5xl">
+      <div className="mx-auto max-w-6xl">
         <PageHeader
           title="Progetti"
           description="Organizza le conoscenze per progetto"
@@ -170,15 +213,21 @@ export default function ProjectsPage() {
               className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] focus-visible:outline-2"
             >
               <FolderPlus size={14} />
+              {notice && (
+                <div className="mb-4">
+                  <ActionNotice tone={notice.tone} text={notice.text} />
+                </div>
+              )}
               Nuovo progetto
             </button>
           }
         />
 
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2">
-          <MagnifyingGlass size={14} className="text-[var(--color-muted-foreground)]" />
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
+          <MagnifyingGlass size={14} aria-hidden className="text-[var(--color-muted-foreground)]" />
           <input
-            type="text"
+            aria-label="Cerca progetti"
+            type="search"
             placeholder="Cerca progetti…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -188,7 +237,9 @@ export default function ProjectsPage() {
 
         <div className="flex gap-4">
           <div className="min-w-0 flex-1">
-            {loading ? (
+            {loadError ? (
+              <LoadError what="i progetti" onRetry={fetchProjects} />
+            ) : loading ? (
               <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
             ) : filtered.length === 0 ? (
               <EmptyState
@@ -229,18 +280,20 @@ export default function ProjectsPage() {
                         </h3>
                       </div>
                       <div
-                        className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100"
+                        className="flex shrink-0 items-center gap-1 opacity-50 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
                           onClick={() => setEditing(p)}
-                          className="flex h-6 w-6 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
+                          aria-label={`Modifica ${p.name}`}
+                          className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
                         >
                           <PencilSimple size={12} />
                         </button>
                         <button
                           onClick={() => remove(p.id)}
-                          className="flex h-6 w-6 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--brain-error)] focus-visible:outline-2"
+                          aria-label={`Elimina ${p.name}`}
+                          className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--brain-error)] focus-visible:outline-2"
                         >
                           <Trash size={12} />
                         </button>
@@ -251,13 +304,13 @@ export default function ProjectsPage() {
                         {p.description}
                       </p>
                     )}
-                    <div className="flex items-center gap-3 text-[10px] text-[var(--color-muted-foreground)]">
+                    <div className="flex items-center gap-3 text-xs text-[var(--color-muted-foreground)]">
                       <span className="flex items-center gap-1">
-                        <Brain size={9} />
+                        <Brain size={11} />
                         {p.memory_count ?? 0}
                       </span>
                       <span className="flex items-center gap-1">
-                        <ChatCircle size={9} />
+                        <ChatCircle size={11} />
                         {p.conversation_count ?? 0}
                       </span>
                     </div>

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Brain, ChatCircle, Clock, Graph, Pulse, Warning } from '@phosphor-icons/react';
 import { EmptyState } from '@/components/shared/empty-state';
+import { LoadError } from '@/components/shared/load-error';
 import { PageHeader } from '@/components/shared/page-header';
+import { fetchJson } from '@/lib/fetch-json';
 
 interface PulseEntry {
   id: string;
@@ -37,16 +39,47 @@ const ACTION_TYPES = [
   { value: 'document_indexed', label: 'Documento indicizzato' },
   { value: 'search_performed', label: 'Ricerca' },
   { value: 'conversation_saved', label: 'Conversazione salvata' },
-  { value: 'brain_chat', label: 'Brain chat' },
+  { value: 'brain_chat', label: 'Domande alla memoria' },
   { value: 'capability_used', label: 'Capacità usata' },
   { value: 'project_created', label: 'Progetto creato' },
   { value: 'graph_extracted', label: 'Grafo estratto' },
   { value: 'error', label: 'Errori' },
 ];
 
+// The backend writes English descriptions ("Memory created: …", "Memory deleted: <uuid>").
+const DESCRIPTION_PREFIXES: [string, string][] = [
+  ['Search: ', 'Ricerca: '],
+  ['Memory created: ', 'Memoria creata: '],
+  ['Memory updated: ', 'Memoria aggiornata: '],
+  ['Memory deleted: ', 'Memoria eliminata: '],
+  ['Project created: ', 'Progetto creato: '],
+  ['Document imported: ', 'Documento importato: '],
+  ['Document indexed: ', 'Documento indicizzato: '],
+  ['Conversation saved: ', 'Conversazione salvata: '],
+  ['Brain chat: ', 'Domanda alla memoria: '],
+];
+const UUID_ONLY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function describe(description: string): string {
+  for (const [en, it] of DESCRIPTION_PREFIXES) {
+    if (description.startsWith(en)) {
+      const rest = description.slice(en.length);
+      // A bare id means nothing to a reader: keep just the action.
+      return UUID_ONLY.test(rest.trim()) ? it.replace(/: $/, '') : it + rest;
+    }
+  }
+  return description;
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  memory_deleted: 'Memoria eliminata',
+  ...Object.fromEntries(ACTION_TYPES.filter((t) => t.value).map((t) => [t.value, t.label])),
+};
+
 export default function PulsePage() {
   const [activity, setPulse] = useState<PulseEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [total, setTotal] = useState(0);
   const [actionType, setActionType] = useState('');
   const [page, setPage] = useState(0);
@@ -59,13 +92,16 @@ export default function PulsePage() {
       offset: (page * limit).toString(),
     });
     if (actionType) params.set('action_type', actionType);
-    fetch(`/api/brain/activity?${params}`)
-      .then((r) => r.json())
+    setLoadError(false);
+    fetchJson<{ items?: PulseEntry[]; total?: number }>(`/api/brain/activity?${params}`)
       .then((d) => {
         setPulse(d.items || []);
         setTotal(d.total || 0);
       })
-      .catch(console.error)
+      .catch((e) => {
+        console.error(e);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, [actionType, page]);
 
@@ -87,8 +123,11 @@ export default function PulsePage() {
 
   return (
     <div className="p-6">
-      <div className="max-w-3xl">
-        <PageHeader title="Attività" description="Registro delle operazioni del Personal Brain" />
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
+          title="Attività"
+          description="Cosa ha fatto la memoria di Jarvis, dalla più recente"
+        />
 
         <div className="mb-4 flex items-center gap-2">
           <select
@@ -107,11 +146,13 @@ export default function PulsePage() {
           </span>
         </div>
 
-        {!loading && activity.length === 0 ? (
+        {loadError ? (
+          <LoadError what="l'attività" onRetry={fetchPulse} />
+        ) : !loading && activity.length === 0 ? (
           <EmptyState
             icon={Pulse}
             title="Nessuna attività"
-            description="Le operazioni del Brain appariranno qui."
+            description="Le operazioni della memoria di Jarvis appariranno qui."
           />
         ) : (
           <div className="divide-y divide-[var(--brain-border)] overflow-hidden rounded-xl border border-[var(--brain-border)]">
@@ -142,13 +183,15 @@ export default function PulsePage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-[var(--color-foreground)]">
-                          {a.description}
+                          {describe(a.description)}
                         </p>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--color-muted-foreground)]">
-                          <Clock size={9} />
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--color-muted-foreground)]">
+                          <Clock size={11} aria-hidden />
                           {fmtTime(a.created_at)}
-                          <span className="opacity-50">·</span>
-                          <span>{a.action_type.replace(/_/g, ' ')}</span>
+                          <span aria-hidden>·</span>
+                          <span>
+                            {TYPE_LABELS[a.action_type] ?? a.action_type.replace(/_/g, ' ')}
+                          </span>
                         </div>
                       </div>
                     </div>

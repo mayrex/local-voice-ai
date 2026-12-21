@@ -37,6 +37,7 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
     let onPointerMove: ((e: MouseEvent) => void) | null = null;
     let onPointerUp: (() => void) | null = null;
     let onResize: (() => void) | null = null;
+    let resizeObserver: ResizeObserver | null = null;
     const run = async () => {
       const PIXI = await import('pixi.js');
 
@@ -57,7 +58,11 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
         return;
       }
 
+      app.canvas.style.display = 'block'; // inline canvas left a baseline gap under it
       container.appendChild(app.canvas);
+      // High-refresh monitors ran this at 120+ fps for a slow ambient scene.
+      app.ticker.maxFPS = 60;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       const stage = app.stage;
       const renderer = app.renderer;
@@ -177,6 +182,9 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
           onSelectRef.current(entry.id);
         });
 
+        // Place on the orbit now: under reduced motion the ticker never moves it.
+        g.x = orbitRadius * Math.cos(angle);
+        g.y = orbitRadius * Math.sin(angle);
         world.addChild(g);
 
         const se: SphereEntry = {
@@ -231,12 +239,14 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
       app.canvas.addEventListener('wheel', onWheel, { passive: false });
 
       // --- Resize ---
+      // The canvas follows its box (sidebar width changes at lg), not just the window.
       onResize = () => {
         if (!app) return;
         app.renderer.resize(container.clientWidth, container.clientHeight);
         updateWorldTransform();
       };
-      window.addEventListener('resize', onResize);
+      resizeObserver = new ResizeObserver(() => onResize?.());
+      resizeObserver.observe(container);
 
       // --- Ticker ---
       let t = 0;
@@ -246,6 +256,9 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
         // Lerp scale
         scale += (targetScale - scale) * 0.08;
         updateWorldTransform();
+
+        // Reduced motion: still scene — zoom and hover keep working, nothing drifts or pulses.
+        if (reduceMotion) return;
 
         // Animate particles
         const hw = renderer.width * 1.5;
@@ -281,7 +294,7 @@ export default function BlackHoleCanvas({ entries, onSelect }: Props) {
         if (onPointerDown) app.canvas.removeEventListener('mousedown', onPointerDown);
         if (onPointerMove) window.removeEventListener('mousemove', onPointerMove);
         if (onPointerUp) window.removeEventListener('mouseup', onPointerUp);
-        if (onResize) window.removeEventListener('resize', onResize);
+        resizeObserver?.disconnect();
         app.destroy(true);
         app = null;
       }

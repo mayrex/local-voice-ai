@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
+import { CaretLeft, CaretRight, X } from '@phosphor-icons/react';
+import { Modal } from '@/components/shared/modal';
 
 // Photos 05–20 are test placeholders (public/experience/photos/prova/) until the real ones are chosen.
 const ALBUM_PHOTOS = [
@@ -31,23 +33,36 @@ const CARD_ROTATIONS = ALBUM_PHOTOS.map((_, i) => {
   return (v - 0.5) * 6;
 });
 
+const LIGHTBOX_BTN: React.CSSProperties = {
+  width: 44,
+  height: 44,
+  flexShrink: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: 999,
+  border: '1px solid rgba(255,255,255,0.25)',
+  background: 'rgba(15,10,25,0.7)',
+  color: '#fff',
+  cursor: 'pointer',
+};
+
 export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [hoveredCard, setHoveredCard] = useState<number | null>(null);
 
   useEffect(() => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ctx = gsap.context(() => {
-      // Cards deal from center
+      // Cards land one after another, in reading order
       gsap.from(cardRefs.current, {
-        x: 0,
-        y: 0,
-        scale: 0.3,
+        scale: reduceMotion ? 1 : 0.6,
         opacity: 0,
-        duration: 0.6,
-        stagger: { each: 0.04, from: 'start' },
-        ease: 'back.out(1.5)',
+        duration: reduceMotion ? 0.3 : 0.5,
+        stagger: { each: reduceMotion ? 0 : 0.04, from: 'start' },
+        ease: 'power3.out',
         delay: 0.1,
       });
       gsap.from('.alb-header', { opacity: 0, y: -10, duration: 0.5 });
@@ -55,6 +70,33 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
     }, containerRef);
     return () => ctx.revert();
   }, []);
+
+  const lift = (i: number) => {
+    setHoveredCard(i);
+    gsap.to(cardRefs.current[i], {
+      scale: 1.12,
+      y: -10,
+      rotation: 0,
+      duration: 0.2,
+      ease: 'power2.out',
+      boxShadow: CARD_SHADOW_HOVER,
+    });
+  };
+  const settle = (i: number) => {
+    setHoveredCard(null);
+    gsap.to(cardRefs.current[i], {
+      scale: 1,
+      y: 0,
+      rotation: CARD_ROTATIONS[i],
+      duration: 0.25,
+      ease: 'power2.out',
+      boxShadow: CARD_SHADOW,
+    });
+  };
+
+  const total = ALBUM_PHOTOS.length;
+  const step = (delta: number) =>
+    setLightbox((cur) => (cur === null ? cur : (cur + delta + total) % total));
 
   return (
     <div
@@ -149,35 +191,21 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
         }}
       >
         {ALBUM_PHOTOS.map(({ n, src }, i) => (
-          <div
+          <button
+            type="button"
             key={n}
             ref={(el) => {
               cardRefs.current[i] = el;
             }}
+            aria-label={`Apri la foto ${n} di ${total}`}
             onClick={() => setLightbox(i)}
-            onMouseEnter={() => {
-              setHoveredCard(i);
-              gsap.to(cardRefs.current[i], {
-                scale: 1.12,
-                y: -10,
-                rotation: 0,
-                duration: 0.2,
-                ease: 'power2.out',
-                boxShadow: CARD_SHADOW_HOVER,
-              });
-            }}
-            onMouseLeave={() => {
-              setHoveredCard(null);
-              gsap.to(cardRefs.current[i], {
-                scale: 1,
-                y: 0,
-                rotation: CARD_ROTATIONS[i],
-                duration: 0.25,
-                ease: 'power2.out',
-                boxShadow: CARD_SHADOW,
-              });
-            }}
+            onMouseEnter={() => lift(i)}
+            onMouseLeave={() => settle(i)}
+            onFocus={() => lift(i)}
+            onBlur={() => settle(i)}
             style={{
+              border: 'none',
+              display: 'block',
               ['--h' as string]: CARD_HEIGHT,
               height: 'var(--h)',
               aspectRatio: String(POLAROID_RATIO),
@@ -196,7 +224,7 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={src}
-              alt={`Foto ${n}`}
+              alt=""
               style={{
                 width: '100%',
                 height: '100%',
@@ -205,7 +233,7 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
                 background: '#1a1a22',
               }}
             />
-          </div>
+          </button>
         ))}
       </div>
 
@@ -235,32 +263,73 @@ export function PhotoAlbumExperience({ onContinue }: { onContinue: () => void })
 
       {/* Lightbox */}
       {lightbox !== null && (
-        <div
-          onClick={() => setLightbox(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 200,
-            background: 'rgba(0,0,0,0.85)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'zoom-out',
-          }}
+        <Modal
+          onClose={() => setLightbox(null)}
+          labelledBy="album-lightbox-count"
+          dismissOnBackdrop
+          className="w-fit max-w-none overflow-visible backdrop:bg-black/85 backdrop:backdrop-blur-none"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ALBUM_PHOTOS[lightbox].src}
-            alt={`Foto ${ALBUM_PHOTOS[lightbox].n}`}
-            style={{
-              maxWidth: '90vw',
-              maxHeight: '90vh',
-              objectFit: 'contain',
-              borderRadius: '2px',
-              boxShadow: '0 0 60px rgba(199,125,255,0.3)',
+          <div
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight') step(1);
+              if (e.key === 'ArrowLeft') step(-1);
             }}
-          />
-        </div>
+            style={{ display: 'flex', alignItems: 'center', gap: 16 }}
+          >
+            <button
+              type="button"
+              aria-label="Foto precedente"
+              onClick={() => step(-1)}
+              style={LIGHTBOX_BTN}
+            >
+              <CaretLeft size={22} aria-hidden />
+            </button>
+            <figure style={{ margin: 0, textAlign: 'center' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={ALBUM_PHOTOS[lightbox].src}
+                alt={`Foto ${ALBUM_PHOTOS[lightbox].n} dell'album`}
+                style={{
+                  maxWidth: 'calc(100vw - 180px)',
+                  maxHeight: 'calc(100vh - 120px)',
+                  objectFit: 'contain',
+                  borderRadius: '2px',
+                  boxShadow: '0 0 60px rgba(199,125,255,0.3)',
+                  display: 'block',
+                }}
+              />
+              <figcaption
+                id="album-lightbox-count"
+                style={{
+                  marginTop: 12,
+                  color: '#cbd5e1',
+                  fontFamily: 'var(--font-commit-mono)',
+                  fontSize: '0.8125rem',
+                  letterSpacing: '0.1em',
+                }}
+              >
+                {ALBUM_PHOTOS[lightbox].n} / {total}
+              </figcaption>
+            </figure>
+            <button
+              type="button"
+              aria-label="Foto successiva"
+              onClick={() => step(1)}
+              style={LIGHTBOX_BTN}
+            >
+              <CaretRight size={22} aria-hidden />
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-label="Chiudi"
+            autoFocus
+            onClick={() => setLightbox(null)}
+            style={{ ...LIGHTBOX_BTN, position: 'fixed', top: 16, right: 16 }}
+          >
+            <X size={20} aria-hidden />
+          </button>
+        </Modal>
       )}
     </div>
   );

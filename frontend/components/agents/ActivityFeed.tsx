@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface FeedEvent {
   id: string;
@@ -20,7 +20,6 @@ function formatEvent(evt: FeedEvent): string {
 export function ActivityFeed() {
   const [events, setEvents] = useState<FeedEvent[]>([]);
   const [connected, setConnected] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -73,21 +72,22 @@ export function ActivityFeed() {
     };
   }, []);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [events]);
+  // No scrollIntoView here: it scrolled the whole page on mount. The flex-col-reverse list
+  // already keeps the newest event in view.
 
   return (
     <div className="flex flex-col rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)]">
       <div className="flex items-center justify-between border-b border-[var(--brain-border)] px-4 py-3">
-        <span className="text-sm font-medium text-[var(--color-foreground)]">Activity Feed</span>
+        <span className="text-sm font-medium text-[var(--color-foreground)]">
+          Attività in tempo reale
+        </span>
         <span
           className={`flex items-center gap-1.5 text-xs ${connected ? 'text-green-500' : 'text-gray-500'}`}
         >
           <span
             className={`inline-block h-1.5 w-1.5 rounded-full ${connected ? 'bg-green-500' : 'bg-gray-500'}`}
           />
-          {connected ? 'Live' : 'Disconnesso'}
+          {connected ? 'In diretta' : 'Disconnesso'}
         </span>
       </div>
 
@@ -112,7 +112,6 @@ export function ActivityFeed() {
             </div>
           ))
         )}
-        <div ref={bottomRef} />
       </div>
     </div>
   );

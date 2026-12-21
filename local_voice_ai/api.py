@@ -295,9 +295,19 @@ def build_app(
 
         @app.get("/{path:path}")
         async def spa(path: str, request: Request) -> Any:
-            try:
-                return await static.get_response(path or "index.html", request.scope)
-            except Exception:
-                return FileResponse(f"{cfg.frontend_dir}/index.html")
+            # Next's static export writes routes as "<route>.html". With a 404.html present,
+            # StaticFiles(html=True) *returns* a 404 response instead of raising, so the exact
+            # path must be tried first, then "<path>.html", then the SPA entry point.
+            candidates = [path or "index.html"]
+            if path and not path.endswith(".html"):
+                candidates.append(f"{path.rstrip('/')}.html")
+            for candidate in candidates:
+                try:
+                    response = await static.get_response(candidate, request.scope)
+                except Exception:
+                    continue
+                if response.status_code != 404:
+                    return response
+            return FileResponse(f"{cfg.frontend_dir}/index.html")
 
     return app

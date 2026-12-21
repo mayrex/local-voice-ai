@@ -29,7 +29,7 @@ function statusColor(status: Agent['status']): string {
   }
 }
 
-function statusLabel(status: Agent['status']): string {
+export function statusLabel(status: string): string {
   switch (status) {
     case 'IDLE':
       return 'Inattivo';
@@ -58,7 +58,7 @@ export function AgentCard({ agent, onClick }: AgentCardProps) {
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--brain-accent)]/20">
-            <Robot size={18} style={{ color: '#7c6af7' }} />
+            <Robot size={18} aria-hidden className="text-[var(--brand-text)]" />
           </div>
           <div>
             <p className="text-sm font-medium text-[var(--color-foreground)]">{agent.name}</p>
@@ -84,7 +84,7 @@ export function AgentCard({ agent, onClick }: AgentCardProps) {
       )}
 
       {!agent.enabled && (
-        <span className="mt-2 inline-block rounded-full bg-gray-700 px-2 py-0.5 text-[10px] text-gray-400">
+        <span className="mt-2 inline-block rounded-full bg-gray-700 px-2 py-0.5 text-xs text-gray-400">
           Disabilitato
         </span>
       )}

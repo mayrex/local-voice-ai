@@ -25,7 +25,7 @@ interface SigmaCanvasProps {
 }
 
 const NODE_COLORS: Record<string, string> = {
-  memory: '#7c6af7',
+  memory: '#a78bfa',
   concept: '#4a9eff',
   person: '#10e09a',
   project: '#f59e0b',
@@ -63,7 +63,7 @@ export function SigmaCanvas({ graphData, onNodeClick }: SigmaCanvasProps) {
           x: Math.random(),
           y: Math.random(),
           size: 5,
-          color: NODE_COLORS[node.type] || '#7c6af7',
+          color: NODE_COLORS[node.type] || '#a78bfa',
           label,
         });
       }
@@ -72,7 +72,7 @@ export function SigmaCanvas({ graphData, onNodeClick }: SigmaCanvasProps) {
         if (nodeSet.has(edge.from_entity_id) && nodeSet.has(edge.to_entity_id)) {
           try {
             graph.addEdge(edge.from_entity_id, edge.to_entity_id, {
-              color: 'rgba(124,106,247,0.25)',
+              color: 'rgba(167,139,250,0.25)',
               size: 1,
             });
           } catch {

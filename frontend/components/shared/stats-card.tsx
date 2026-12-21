@@ -17,7 +17,7 @@ export function StatsCard({ label, value, icon: Icon, accent, trend, onClick }: 
       className={cn(
         'flex flex-col gap-3 rounded-xl border border-[var(--brain-border)] p-4 text-left',
         'bg-[var(--brain-surface)] transition-colors duration-150',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brain-accent)]',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]',
         onClick ? 'cursor-pointer hover:bg-[var(--brain-surface-hover)]' : 'cursor-default'
       )}
     >

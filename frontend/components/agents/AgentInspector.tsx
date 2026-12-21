@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, FloppyDisk } from '@phosphor-icons/react';
+import { statusLabel } from '@/components/agents/AgentCard';
 import type { Run } from '@/components/agents/TaskBoard';
 import { PageHeader } from '@/components/shared/page-header';
 
@@ -37,14 +39,18 @@ function statusColor(status: string): string {
 
 export function AgentInspector() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const router = useRouter();
-  const agentId = params?.id as string;
+  const routeId = params?.id as string | undefined;
+  // Exported links use /agents/_?id=<id>; a real /agents/<id> path still works under `next dev`.
+  const agentId = routeId && routeId !== '_' ? routeId : (searchParams.get('id') ?? '');
 
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -52,10 +58,13 @@ export function AgentInspector() {
   const [enabled, setEnabled] = useState(true);
 
   useEffect(() => {
-    if (!agentId) return;
+    if (!agentId) {
+      setLoading(false);
+      return;
+    }
     Promise.all([
-      fetch(`/api/agents/${agentId}`)
-        .then((r) => r.json())
+      fetch(`/api/agents/${encodeURIComponent(agentId)}`)
+        .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
       fetch('/api/runs')
         .then((r) => r.json())
@@ -77,16 +86,19 @@ export function AgentInspector() {
   const handleSave = async () => {
     if (!agentId) return;
     setSaving(true);
+    setSaveError('');
     try {
-      await fetch(`/api/agents/${agentId}`, {
+      const res = await fetch(`/api/agents/${encodeURIComponent(agentId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, description, system_prompt: systemPrompt, enabled }),
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (err) {
       console.error(err);
+      setSaveError('Modifiche non salvate. Controlla che Jarvis sia avviato e riprova.');
     } finally {
       setSaving(false);
     }
@@ -103,7 +115,23 @@ export function AgentInspector() {
   if (!agent) {
     return (
       <div className="p-6">
-        <p className="text-sm text-red-500">Agente non trovato.</p>
+        <div className="max-w-md rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-6">
+          <h1 className="text-base font-semibold text-[var(--color-foreground)]">
+            Agente non trovato
+          </h1>
+          <p className="mt-2 text-sm text-[var(--color-muted-foreground)]">
+            {agentId
+              ? 'Questo agente non esiste più oppure Jarvis non è raggiungibile.'
+              : 'Nessun agente selezionato.'}
+          </p>
+          <Link
+            href="/agents"
+            className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-[var(--brand-text)] hover:underline"
+          >
+            <ArrowLeft size={14} aria-hidden />
+            Torna agli agenti
+          </Link>
+        </div>
       </div>
     );
   }
@@ -112,10 +140,11 @@ export function AgentInspector() {
     <div className="p-6">
       <div className="max-w-3xl">
         <button
+          type="button"
           onClick={() => router.back()}
           className="mb-4 flex items-center gap-2 text-sm text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-foreground)]"
         >
-          <ArrowLeft size={14} />
+          <ArrowLeft size={14} aria-hidden />
           Indietro
         </button>
 
@@ -128,22 +157,30 @@ export function AgentInspector() {
               disabled={saving}
               className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] disabled:opacity-50"
             >
-              <FloppyDisk size={14} />
+              <FloppyDisk size={14} aria-hidden />
               {saved ? 'Salvato!' : saving ? 'Salvo…' : 'Salva'}
             </button>
           }
         />
+
+        {saveError && (
+          <p role="alert" className="mb-4 text-sm text-[var(--brain-error)]">
+            {saveError}
+          </p>
+        )}
 
         <div className="flex flex-col gap-6">
           {/* Status + meta */}
           <div className="flex flex-wrap gap-4 rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-4">
             <div>
               <p className="text-xs text-[var(--color-muted-foreground)]">Stato</p>
-              <p className={`text-sm font-medium ${statusColor(agent.status)}`}>{agent.status}</p>
+              <p className={`text-sm font-medium ${statusColor(agent.status)}`}>
+                {statusLabel(agent.status)}
+              </p>
             </div>
             {agent.provider && (
               <div>
-                <p className="text-xs text-[var(--color-muted-foreground)]">Provider</p>
+                <p className="text-xs text-[var(--color-muted-foreground)]">Fornitore</p>
                 <p className="text-sm text-[var(--color-foreground)]">{agent.provider}</p>
               </div>
             )}
@@ -179,38 +216,50 @@ export function AgentInspector() {
           {/* Editable fields */}
           <div className="flex flex-col gap-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+              <label
+                htmlFor="agent-field-1"
+                className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+              >
                 Nome
               </label>
               <input
+                id="agent-field-1"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+              <label
+                htmlFor="agent-field-2"
+                className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+              >
                 Descrizione
               </label>
               <input
+                id="agent-field-2"
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]">
+              <label
+                htmlFor="agent-field-3"
+                className="mb-1 block text-xs font-medium text-[var(--color-muted-foreground)]"
+              >
                 System Prompt
               </label>
               <textarea
+                id="agent-field-3"
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
                 rows={8}
-                className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 font-mono text-xs text-[var(--color-foreground)] focus:border-[var(--brain-accent)] focus:outline-none"
+                className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 font-mono text-xs text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
               />
             </div>
           </div>

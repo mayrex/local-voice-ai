@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
-import { startAudio } from '@/lib/audio-manager';
+import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
@@ -353,8 +353,8 @@ function WrappedPage0() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
           marginBottom: 'clamp(1rem,3vh,1.5rem)',
         }}
       >
@@ -394,7 +394,7 @@ function WrappedPage0() {
         style={{
           fontFamily: 'var(--font-public-sans)',
           fontSize: 'clamp(0.75rem,1.5vw,0.95rem)',
-          color: 'rgba(255,255,255,0.45)',
+          color: 'rgba(255,255,255,0.6)',
           marginTop: 'clamp(1rem,2.5vh,1.5rem)',
         }}
       >
@@ -476,8 +476,8 @@ function WrappedPage1() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
           padding: 'clamp(2rem,5vh,3rem) 1rem clamp(1rem,3vh,2rem)',
         }}
@@ -539,7 +539,7 @@ function WrappedPage1() {
                 style={{
                   fontFamily: 'var(--font-public-sans)',
                   fontSize: 'clamp(0.75rem,1.5vw,0.9rem)',
-                  color: 'rgba(255,255,255,0.4)',
+                  color: 'rgba(255,255,255,0.6)',
                 }}
               >
                 76.771 msg
@@ -612,7 +612,7 @@ function WrappedPage1() {
                 style={{
                   fontFamily: 'var(--font-public-sans)',
                   fontSize: 'clamp(0.75rem,1.5vw,0.9rem)',
-                  color: 'rgba(255,255,255,0.4)',
+                  color: 'rgba(255,255,255,0.6)',
                 }}
               >
                 50.911 msg
@@ -724,7 +724,7 @@ function WrappedPage2() {
             style={{
               fontFamily: 'var(--font-public-sans)',
               fontSize: 'clamp(0.75rem,1.5vw,0.95rem)',
-              color: 'rgba(255,255,255,0.45)',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.25rem',
             }}
           >
@@ -735,10 +735,10 @@ function WrappedPage2() {
           style={{
             fontFamily: 'var(--font-public-sans)',
             fontWeight: 700,
-            fontSize: 'clamp(0.55rem,1vw,0.7rem)',
+            fontSize: 'clamp(0.75rem,1vw,0.85rem)',
             letterSpacing: '0.18em',
             textTransform: 'uppercase',
-            color: 'rgba(255,255,255,0.3)',
+            color: 'rgba(255,255,255,0.6)',
             textAlign: 'right',
             lineHeight: 1.5,
           }}
@@ -756,6 +756,7 @@ function WrappedPage2() {
         width="100%"
         style={{ flex: 1, minHeight: 0, display: 'block', cursor: 'crosshair' }}
         onClick={handleSvgClick}
+        onMouseMove={handleSvgClick}
       >
         <defs>
           <linearGradient id="w2-heat" gradientUnits="userSpaceOnUse" x1="0" x2={W2} y1="0" y2="0">
@@ -800,7 +801,7 @@ function WrappedPage2() {
           marginTop: 'clamp(0.5rem,1.5vh,1rem)',
           fontFamily: 'var(--font-public-sans)',
           fontSize: 'clamp(0.7rem,1.4vw,0.9rem)',
-          color: 'rgba(255,255,255,0.4)',
+          color: 'rgba(255,255,255,0.6)',
           flexShrink: 0,
         }}
       >
@@ -856,8 +857,8 @@ function WrappedPage3() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
         }}
       >
         IL GIORNO DI TUTTI I RECORD
@@ -880,7 +881,7 @@ function WrappedPage3() {
             fontFamily: 'var(--font-public-sans)',
             fontWeight: 900,
             fontSize: 'clamp(2rem,8vw,5rem)',
-            color: 'rgba(255,255,255,0.45)',
+            color: 'rgba(255,255,255,0.6)',
             letterSpacing: '-0.02em',
           }}
         >
@@ -933,8 +934,8 @@ function WrappedPage3() {
           <div
             style={{
               fontFamily: 'var(--font-public-sans)',
-              fontSize: '0.65rem',
-              color: 'rgba(255,255,255,0.3)',
+              fontSize: '0.75rem',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.2rem',
             }}
           >
@@ -969,8 +970,8 @@ function WrappedPage3() {
           <div
             style={{
               fontFamily: 'var(--font-public-sans)',
-              fontSize: '0.65rem',
-              color: 'rgba(255,255,255,0.3)',
+              fontSize: '0.75rem',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.2rem',
             }}
           >
@@ -986,7 +987,7 @@ function WrappedPage3() {
           fontWeight: 600,
           letterSpacing: '0.12em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.65rem,1.2vw,0.8rem)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.9rem)',
           color: '#c77dff',
           border: '1px solid #c77dff44',
           borderRadius: '999px',
@@ -1063,8 +1064,8 @@ function WrappedPage4() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
         }}
       >
         NOTTI FONDE
@@ -1102,12 +1103,12 @@ function WrappedPage4() {
         style={{
           fontFamily: 'var(--font-public-sans)',
           fontSize: 'clamp(0.75rem,1.5vw,0.95rem)',
-          color: 'rgba(255,255,255,0.45)',
+          color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
           maxWidth: '400px',
         }}
       >
-        Il 19.2% di tutti i vostri messaggi era nel silenzio della notte.
+        Il 19,2% di tutti i vostri messaggi era nel silenzio della notte.
       </div>
     </div>
   );
@@ -1255,8 +1256,8 @@ function WrappedPage5() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
         }}
       >
         FOTO, VIDEO E STICKER
@@ -1293,7 +1294,7 @@ function WrappedPage5() {
         style={{
           fontFamily: 'var(--font-public-sans)',
           fontSize: 'clamp(0.75rem,1.5vw,0.95rem)',
-          color: 'rgba(255,255,255,0.45)',
+          color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
           maxWidth: '400px',
         }}
@@ -1345,8 +1346,8 @@ function WrappedPage6() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
           marginBottom: 'clamp(0.5rem,1.5vh,1rem)',
         }}
       >
@@ -1371,8 +1372,8 @@ function WrappedPage6() {
           cazzo
           <div
             style={{
-              fontSize: 'clamp(0.6rem,1.1vw,0.75rem)',
-              color: 'rgba(255,255,255,0.45)',
+              fontSize: 'clamp(0.75rem,1.1vw,0.85rem)',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.1rem',
             }}
           >
@@ -1395,8 +1396,8 @@ function WrappedPage6() {
           vabbè
           <div
             style={{
-              fontSize: 'clamp(0.55rem,1vw,0.7rem)',
-              color: 'rgba(255,255,255,0.45)',
+              fontSize: 'clamp(0.75rem,1vw,0.85rem)',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.1rem',
             }}
           >
@@ -1419,8 +1420,8 @@ function WrappedPage6() {
           bro
           <div
             style={{
-              fontSize: 'clamp(0.55rem,1vw,0.7rem)',
-              color: 'rgba(255,255,255,0.45)',
+              fontSize: 'clamp(0.75rem,1vw,0.85rem)',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.1rem',
             }}
           >
@@ -1443,8 +1444,8 @@ function WrappedPage6() {
           puahaha
           <div
             style={{
-              fontSize: 'clamp(0.5rem,0.9vw,0.65rem)',
-              color: 'rgba(255,255,255,0.45)',
+              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.1rem',
             }}
           >
@@ -1467,8 +1468,8 @@ function WrappedPage6() {
           <div
             style={{
               fontFamily: 'var(--font-public-sans)',
-              fontSize: 'clamp(0.55rem,1vw,0.7rem)',
-              color: 'rgba(255,255,255,0.45)',
+              fontSize: 'clamp(0.75rem,1vw,0.85rem)',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.1rem',
             }}
           >
@@ -1532,7 +1533,7 @@ function WrappedPage7() {
 
   const chipStyle = (color: string): React.CSSProperties => ({
     fontFamily: 'var(--font-public-sans)',
-    fontSize: 'clamp(0.55rem,1vw,0.7rem)',
+    fontSize: 'clamp(0.75rem,1vw,0.85rem)',
     fontWeight: 600,
     letterSpacing: '0.08em',
     color,
@@ -1562,8 +1563,8 @@ function WrappedPage7() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
           padding: 'clamp(1.5rem,4vh,2.5rem) 1rem clamp(1rem,2vh,1.5rem)',
         }}
@@ -1599,7 +1600,7 @@ function WrappedPage7() {
               fontWeight: 700,
               letterSpacing: '0.15em',
               textTransform: 'uppercase',
-              fontSize: 'clamp(0.5rem,0.9vw,0.65rem)',
+              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
               color: '#e879f9',
               border: '1px solid #e879f944',
               borderRadius: '999px',
@@ -1635,8 +1636,8 @@ function WrappedPage7() {
           <div
             style={{
               fontFamily: 'var(--font-public-sans)',
-              fontSize: 'clamp(0.5rem,0.9vw,0.65rem)',
-              color: 'rgba(255,255,255,0.3)',
+              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
+              color: 'rgba(255,255,255,0.6)',
               letterSpacing: '0.1em',
               marginBottom: '0.25rem',
             }}
@@ -1671,7 +1672,7 @@ function WrappedPage7() {
               fontWeight: 700,
               letterSpacing: '0.15em',
               textTransform: 'uppercase',
-              fontSize: 'clamp(0.5rem,0.9vw,0.65rem)',
+              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
               color: '#00f0ff',
               border: '1px solid #00f0ff44',
               borderRadius: '999px',
@@ -1707,8 +1708,8 @@ function WrappedPage7() {
           <div
             style={{
               fontFamily: 'var(--font-public-sans)',
-              fontSize: 'clamp(0.5rem,0.9vw,0.65rem)',
-              color: 'rgba(255,255,255,0.3)',
+              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
+              color: 'rgba(255,255,255,0.6)',
               letterSpacing: '0.1em',
               marginBottom: '0.25rem',
             }}
@@ -1829,7 +1830,7 @@ function WrappedPage8() {
           right: '5%',
           color: '#fff',
           opacity: 0.15,
-          fontSize: '0.7rem',
+          fontSize: '0.75rem',
           pointerEvents: 'none',
         }}
       >
@@ -1853,7 +1854,7 @@ function WrappedPage8() {
       <div
         className="w8-punch"
         style={{
-          fontFamily: 'Georgia, serif',
+          fontFamily: 'var(--font-public-sans)',
           fontStyle: 'italic',
           fontSize: 'clamp(1.1rem,3vw,1.8rem)',
           color: '#ffffff',
@@ -1886,7 +1887,7 @@ function WrappedPage8() {
         style={{
           fontFamily: 'var(--font-public-sans)',
           fontSize: 'clamp(0.7rem,1.5vw,0.85rem)',
-          color: 'rgba(255,255,255,0.3)',
+          color: 'rgba(255,255,255,0.6)',
           marginTop: 'clamp(1rem,2.5vh,1.5rem)',
         }}
       >
@@ -1977,7 +1978,7 @@ function WrappedPage9() {
             style={{
               fontFamily: 'var(--font-public-sans)',
               fontSize: 'clamp(0.75rem,1.5vw,0.95rem)',
-              color: 'rgba(255,255,255,0.45)',
+              color: 'rgba(255,255,255,0.6)',
               marginTop: '0.25rem',
             }}
           >
@@ -1988,10 +1989,10 @@ function WrappedPage9() {
           style={{
             fontFamily: 'var(--font-public-sans)',
             fontWeight: 700,
-            fontSize: 'clamp(0.55rem,1vw,0.7rem)',
+            fontSize: 'clamp(0.75rem,1vw,0.85rem)',
             letterSpacing: '0.18em',
             textTransform: 'uppercase',
-            color: 'rgba(255,255,255,0.3)',
+            color: 'rgba(255,255,255,0.6)',
             textAlign: 'right',
             lineHeight: 1.5,
           }}
@@ -2009,6 +2010,7 @@ function WrappedPage9() {
         width="100%"
         style={{ flex: 1, minHeight: 0, display: 'block', cursor: 'crosshair' }}
         onClick={handleSvgClick}
+        onMouseMove={handleSvgClick}
       >
         <defs>
           <linearGradient id="w9-heat" gradientUnits="userSpaceOnUse" x1="0" x2={W9} y1="0" y2="0">
@@ -2050,9 +2052,9 @@ function WrappedPage9() {
           x={selX}
           y={CY9 + 14}
           textAnchor="middle"
-          fill="rgba(255,255,255,0.5)"
-          fontSize={10}
-          fontFamily="sans-serif"
+          fill="rgba(255,255,255,0.75)"
+          fontSize={12}
+          fontFamily="var(--font-public-sans)"
         >
           {MONTHLY_LABELS[selectedMonth]}
         </text>
@@ -2064,7 +2066,7 @@ function WrappedPage9() {
           marginTop: 'clamp(0.5rem,1.5vh,1rem)',
           fontFamily: 'var(--font-public-sans)',
           fontSize: 'clamp(0.7rem,1.4vw,0.9rem)',
-          color: 'rgba(255,255,255,0.4)',
+          color: 'rgba(255,255,255,0.6)',
           flexShrink: 0,
         }}
       >
@@ -2133,8 +2135,8 @@ function WrappedPage10() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
         }}
       >
         ANNO PER ANNO
@@ -2155,11 +2157,17 @@ function WrappedPage10() {
           const h = Math.round((v / YEARLY_MAX) * 100);
           const isSelected = i === selectedYear;
           return (
-            <div
+            <button
+              type="button"
               key={i}
               className="w10-bar"
+              aria-label={`Anno ${YEARLY_LABELS[i]}`}
+              aria-pressed={isSelected}
               onClick={() => setSelectedYear(i)}
+              onMouseEnter={() => setSelectedYear(i)}
               style={{
+                border: 'none',
+                padding: 0,
                 flex: 1,
                 height: `${h}%`,
                 background: isSelected
@@ -2167,7 +2175,7 @@ function WrappedPage10() {
                   : 'linear-gradient(to top, #c77dff44, #e879f944)',
                 borderRadius: '2px 2px 0 0',
                 cursor: 'pointer',
-                outline: isSelected ? '1px solid rgba(255,255,255,0.7)' : 'none',
+                outline: isSelected ? '1px solid rgba(255,255,255,0.7)' : undefined,
                 boxShadow: isSelected ? '0 0 12px #c77dff55' : 'none',
                 transition: 'background 0.2s, outline 0.15s, box-shadow 0.15s',
               }}
@@ -2192,7 +2200,7 @@ function WrappedPage10() {
               flex: 1,
               textAlign: 'center',
               fontFamily: 'var(--font-public-sans)',
-              fontSize: 'clamp(0.5rem,1vw,0.7rem)',
+              fontSize: 'clamp(0.75rem,1vw,0.85rem)',
               color: i === selectedYear ? '#c77dff' : 'rgba(255,255,255,0.35)',
             }}
           >
@@ -2219,7 +2227,7 @@ function WrappedPage10() {
         style={{
           fontFamily: 'var(--font-public-sans)',
           fontWeight: 600,
-          fontSize: 'clamp(0.65rem,1.2vw,0.8rem)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.9rem)',
           color: '#e879f9',
           textAlign: 'center',
           letterSpacing: '0.05em',
@@ -2298,8 +2306,8 @@ function WrappedPage11() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
           padding: 'clamp(1.5rem,4vh,2.5rem) 1rem clamp(0.5rem,1.5vh,1rem)',
         }}
@@ -2355,7 +2363,7 @@ function WrappedPage11() {
               fontWeight: 600,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              fontSize: 'clamp(0.5rem,0.9vw,0.65rem)',
+              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
               color: '#e879f9',
               border: '1px solid #e879f944',
               borderRadius: '999px',
@@ -2404,7 +2412,7 @@ function WrappedPage11() {
               fontWeight: 600,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              fontSize: 'clamp(0.5rem,0.9vw,0.65rem)',
+              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
               color: '#00f0ff',
               border: '1px solid #00f0ff44',
               borderRadius: '999px',
@@ -2440,8 +2448,8 @@ function WrappedPage11() {
           style={{
             fontFamily: 'var(--font-public-sans)',
             fontStyle: 'italic',
-            fontSize: 'clamp(0.6rem,1.1vw,0.75rem)',
-            color: 'rgba(255,255,255,0.3)',
+            fontSize: 'clamp(0.75rem,1.1vw,0.85rem)',
+            color: 'rgba(255,255,255,0.6)',
             textAlign: 'center',
             marginTop: '0.25rem',
           }}
@@ -2512,8 +2520,8 @@ function WrappedPage12() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.6rem,1.2vw,0.75rem)',
-          color: 'rgba(255,255,255,0.45)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
+          color: 'rgba(255,255,255,0.6)',
         }}
       >
         LEGAME
@@ -2539,7 +2547,7 @@ function WrappedPage12() {
                 fontWeight: 600,
                 letterSpacing: '0.12em',
                 textTransform: 'uppercase',
-                fontSize: 'clamp(0.55rem,1vw,0.7rem)',
+                fontSize: 'clamp(0.75rem,1vw,0.85rem)',
                 color,
               }}
             >
@@ -2591,10 +2599,10 @@ function WrappedPage12() {
       <div
         className="w12-ref"
         style={{
-          fontFamily: 'Georgia, serif',
+          fontFamily: 'var(--font-public-sans)',
           fontStyle: 'italic',
-          fontSize: 'clamp(0.6rem,1.1vw,0.75rem)',
-          color: 'rgba(0,240,255,0.5)',
+          fontSize: 'clamp(0.75rem,1.1vw,0.85rem)',
+          color: 'rgba(0,240,255,0.75)',
           textAlign: 'center',
           maxWidth: '380px',
           lineHeight: 1.5,
@@ -2610,7 +2618,7 @@ function WrappedPage12() {
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
-          fontSize: 'clamp(0.65rem,1.2vw,0.8rem)',
+          fontSize: 'clamp(0.75rem,1.2vw,0.9rem)',
           color: '#00f0ff',
           textAlign: 'center',
         }}
@@ -2623,10 +2631,46 @@ function WrappedPage12() {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
+// Slide arrows sit on the side edges, vertically centred: the bottom corners belong to
+// the slides' own captions.
+const NAV_BTN: React.CSSProperties = {
+  position: 'absolute',
+  top: '50%',
+  transform: 'translateY(-50%)',
+  zIndex: 10,
+  height: 44,
+  width: 44,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: 999,
+  border: '1px solid rgba(255,255,255,0.28)',
+  background: 'rgba(10,6,20,0.6)',
+  backdropFilter: 'blur(6px)',
+  color: 'rgba(255,255,255,0.9)',
+  cursor: 'pointer',
+};
+
 export function StoryJourney({ onComplete }: { onComplete: () => void }) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<string>('w0');
   const [transitioning, setTransitioning] = useState(false);
+  const isLastScene = SCENE_SEQUENCE.indexOf(scene) === SCENE_SEQUENCE.length - 1;
+  const wheelGesture = useRef<{ locked: boolean; quiet?: ReturnType<typeof setTimeout> }>({
+    locked: false,
+  });
+  useEffect(() => () => clearTimeout(wheelGesture.current.quiet), []);
+
+  // Reduced motion: every slide's entrance (slides, slams, count-ups) plays near-instantly.
+  // Restored when the Wrapped closes so nothing else is affected.
+  useEffect(() => {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const previous = gsap.globalTimeline.timeScale();
+    gsap.globalTimeline.timeScale(12);
+    return () => {
+      gsap.globalTimeline.timeScale(previous);
+    };
+  }, []);
 
   const navigate = useCallback(
     (dir: 'forward' | 'back') => {
@@ -2646,12 +2690,29 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
 
   useEffect(() => {
     let touchY = 0;
+    // One wheel *gesture* = one slide. Touchpad inertia keeps firing wheel events for a second
+    // or more, which used to skip slides once the 800ms transition lock expired: stay locked
+    // until the wheel has been quiet for a moment.
+    // The lock lives in a ref: this effect re-subscribes on every slide change.
+    const wheel = wheelGesture.current;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (e.deltaY > 30) navigate('forward');
-      else if (e.deltaY < -30) navigate('back');
+      clearTimeout(wheel.quiet);
+      wheel.quiet = setTimeout(() => {
+        wheel.locked = false;
+      }, 220);
+      if (wheel.locked) return;
+      if (e.deltaY > 30) {
+        wheel.locked = true;
+        navigate('forward');
+      } else if (e.deltaY < -30) {
+        wheel.locked = true;
+        navigate('back');
+      }
     };
     const onKey = (e: KeyboardEvent) => {
+      // Space/Enter on a focused button already activates it: don't navigate twice.
+      if (e.code === 'Space' && (e.target as HTMLElement | null)?.closest('button')) return;
       if (['ArrowDown', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
         navigate('forward');
@@ -2733,25 +2794,34 @@ export function StoryJourney({ onComplete }: { onComplete: () => void }) {
 
       {SCENE_SEQUENCE.indexOf(scene) > 0 && (
         <button
+          type="button"
+          aria-label="Slide precedente"
+          title="Indietro (←)"
           onClick={() => navigate('back')}
-          style={{
-            position: 'absolute',
-            bottom: '1.5rem',
-            left: '1.5rem',
-            background: 'none',
-            border: 'none',
-            color: 'rgba(255,255,255,0.3)',
-            fontFamily: 'var(--font-public-sans)',
-            fontSize: '0.8rem',
-            cursor: 'pointer',
-            letterSpacing: '0.1em',
-            zIndex: 10,
-            padding: '0.3rem',
-          }}
+          style={{ ...NAV_BTN, left: 'clamp(0.75rem, 2vw, 1.5rem)' }}
         >
-          ← indietro
+          <CaretLeft size={20} aria-hidden />
         </button>
       )}
+      <button
+        type="button"
+        aria-label={isLastScene ? 'Vai a Jarvis' : 'Slide successiva'}
+        title={isLastScene ? 'Vai a Jarvis' : 'Avanti (→)'}
+        onClick={() => navigate('forward')}
+        style={{
+          ...NAV_BTN,
+          right: 'clamp(0.75rem, 2vw, 1.5rem)',
+          width: 'auto',
+          padding: '0 1.1rem 0 1.25rem',
+          gap: '0.4rem',
+          fontFamily: 'var(--font-public-sans)',
+          fontSize: '0.875rem',
+          fontWeight: 600,
+        }}
+      >
+        {isLastScene ? 'Vai a Jarvis' : 'Avanti'}
+        <CaretRight size={18} aria-hidden />
+      </button>
     </div>
   );
 }

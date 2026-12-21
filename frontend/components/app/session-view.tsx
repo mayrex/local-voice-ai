@@ -91,7 +91,7 @@ export const SessionView = ({
       {/* Chat Transcript */}
       <div
         className={cn(
-          'fixed inset-0 grid grid-cols-1 grid-rows-1',
+          'fixed top-[var(--topbar-height)] right-0 bottom-0 left-[var(--sidebar-width)] grid grid-cols-1 grid-rows-1',
           !chatOpen && 'pointer-events-none'
         )}
       >
@@ -111,7 +111,7 @@ export const SessionView = ({
       {/* Bottom */}
       <MotionBottom
         {...BOTTOM_VIEW_MOTION_PROPS}
-        className="fixed inset-x-3 bottom-0 z-50 md:inset-x-12"
+        className="fixed right-3 bottom-0 left-[calc(var(--sidebar-width)+0.75rem)] z-40 md:right-12 md:left-[calc(var(--sidebar-width)+3rem)]"
       >
         {appConfig.isPreConnectBufferEnabled && (
           <PreConnectMessage messages={messages} className="pb-4" />

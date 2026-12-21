@@ -174,6 +174,10 @@ class TestStaticFrontend:
         with tempfile.TemporaryDirectory() as td:
             out = pathlib.Path(td)
             (out / "index.html").write_text("<h1>HOME</h1>")
+            # Real `next build` output: a 404.html plus one "<route>.html" per page.
+            (out / "404.html").write_text("<h1>NOT FOUND</h1>")
+            (out / "voice.html").write_text("<h1>VOICE</h1>")
+            (out / "knowledge-graph.html").write_text("<h1>GRAPH</h1>")
             (out / "favicon.ico").write_bytes(b"\x00\x00")
             (out / "_next").mkdir()
             (out / "_next" / "static.js").write_text("// stub")
@@ -195,6 +199,17 @@ class TestStaticFrontend:
         r = client.get("/_next/static.js")
         assert r.status_code == 200
         assert "stub" in r.text
+
+    @pytest.mark.parametrize(
+        ("url", "marker"),
+        [("/voice", "VOICE"), ("/knowledge-graph", "GRAPH"), ("/voice/", "VOICE")],
+    )
+    def test_direct_url_serves_exported_route_html(
+        self, client: TestClient, url: str, marker: str
+    ) -> None:
+        r = client.get(url)
+        assert r.status_code == 200
+        assert marker in r.text
 
     def test_spa_fallback_for_unknown_route(self, client: TestClient) -> None:
         r = client.get("/some/client-side/route")

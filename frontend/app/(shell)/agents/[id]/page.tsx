@@ -1,7 +1,8 @@
+import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 
-// AgentInspector uses useParams() at runtime for the actual agent ID.
-// Static export requires at least one entry; the SPA router handles all real IDs.
+// The static export has a single page, /agents/_; the real agent id travels as ?id=…
+// (a /agents/<id> URL has no exported .html/.txt, so it 404s on refresh and on client navigation).
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -13,5 +14,9 @@ const AgentInspector = dynamic(() =>
 );
 
 export default function AgentInspectorPage() {
-  return <AgentInspector />;
+  return (
+    <Suspense>
+      <AgentInspector />
+    </Suspense>
+  );
 }

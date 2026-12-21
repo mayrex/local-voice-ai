@@ -61,7 +61,7 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
       <div className="flex items-start justify-between gap-2 border-b border-[var(--brain-border)] p-4">
         <div className="min-w-0">
           <span
-            className="mb-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium"
+            className="mb-1.5 inline-block rounded px-1.5 py-0.5 text-xs font-medium"
             style={{ background: `color-mix(in oklch, ${accent} 15%, transparent)`, color: accent }}
           >
             {catLabel}
@@ -120,7 +120,7 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
         {/* Tags */}
         {memory.tags.length > 0 && (
           <div className="mb-4">
-            <p className="mb-1.5 text-[11px] font-medium tracking-wide text-[var(--color-muted-foreground)] uppercase">
+            <p className="mb-1.5 text-xs font-medium tracking-wide text-[var(--color-muted-foreground)] uppercase">
               Tag
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -129,7 +129,7 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
                   key={tag}
                   className="flex items-center gap-1 rounded bg-[var(--brain-surface)] px-2 py-1 text-xs text-[var(--color-muted-foreground)]"
                 >
-                  <Tag size={9} />
+                  <Tag size={11} />
                   {tag}
                 </span>
               ))}
