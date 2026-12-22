@@ -11,10 +11,10 @@ import uuid
 from datetime import datetime
 
 from .database import get_connection
-from .embeddings import blob_to_embedding, embed_text, embedding_to_blob
+from .embeddings import embed_text, embedding_to_blob
 from .exceptions import MemoryNotFoundError
 from . import knowledge_graph as _knowledge_graph
-from .models import Memory, MemoryCategory, MemoryCreate, MemoryStatus, MemoryUpdate, MemoryVersion
+from .models import Memory, MemoryCreate, MemoryStatus, MemoryUpdate, MemoryVersion
 from .utils import _now_iso
 
 logger = logging.getLogger("brain.memory")
@@ -71,11 +71,6 @@ def _create_memory_sync(data: MemoryCreate, embedding: list[float] | None) -> Me
                 now,
                 now,
             ),
-        )
-        # Keep FTS in sync
-        conn.execute(
-            "INSERT INTO memories_fts(id, title, content, tags) VALUES (?,?,?,?)",
-            (mem_id, data.title, data.content, json.dumps(data.tags)),
         )
         conn.commit()
         row = conn.execute("SELECT * FROM memories WHERE id=?", (mem_id,)).fetchone()
@@ -158,21 +153,6 @@ def _update_memory_sync(
             vals.append(memory_id)
             conn.execute(f"UPDATE memories SET {', '.join(fields)} WHERE id=?", vals)
 
-            # Refresh FTS
-            updated_row = conn.execute(
-                "SELECT * FROM memories WHERE id=?", (memory_id,)
-            ).fetchone()
-            conn.execute("DELETE FROM memories_fts WHERE id=?", (memory_id,))
-            conn.execute(
-                "INSERT INTO memories_fts(id, title, content, tags) VALUES (?,?,?,?)",
-                (
-                    memory_id,
-                    updated_row["title"],
-                    updated_row["content"],
-                    updated_row["tags"],
-                ),
-            )
-
         conn.commit()
         final_row = conn.execute("SELECT * FROM memories WHERE id=?", (memory_id,)).fetchone()
         return _row_to_memory(final_row)
@@ -187,7 +167,6 @@ def _delete_memory_sync(memory_id: str) -> None:
         if row is None:
             raise MemoryNotFoundError(memory_id)
         conn.execute("DELETE FROM memories WHERE id=?", (memory_id,))
-        conn.execute("DELETE FROM memories_fts WHERE id=?", (memory_id,))
         conn.commit()
     finally:
         conn.close()
@@ -198,6 +177,7 @@ def _list_memories_sync(
     status: str | None = "active",
     category: str | None = None,
     project_id: str | None = None,
+    search: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[Memory], int]:
@@ -215,6 +195,9 @@ def _list_memories_sync(
         if project_id:
             conditions.append("project_id=?")
             params.append(project_id)
+        if search:
+            conditions.append("(instr(lower(title), ?) OR instr(lower(content), ?) OR instr(lower(tags), ?))")
+            params.extend([search.lower()] * 3)
 
         where = "WHERE " + " AND ".join(conditions) if conditions else ""
 
@@ -320,6 +303,7 @@ async def list_memories(
     status: str | None = "active",
     category: str | None = None,
     project_id: str | None = None,
+    search: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[Memory], int]:
@@ -328,6 +312,7 @@ async def list_memories(
         status=status,
         category=category,
         project_id=project_id,
+        search=search,
         limit=limit,
         offset=offset,
     )

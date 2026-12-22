@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import os
-import queue
 import shutil
 import subprocess
 import threading
@@ -32,7 +31,6 @@ class ScreenRecorder:
         self._stop_event = threading.Event()
         self._pause_event = threading.Event()
         self._pause_event.set()  # not paused by default
-        self._frame_queue: queue.Queue = queue.Queue(maxsize=60)
         self._ffmpeg_proc: subprocess.Popen | None = None
         self._start_time: float = 0.0
         self._pause_start: float = 0.0

@@ -164,8 +164,7 @@ export function AgentControlBar({
             className="font-mono"
           >
             <PhoneDisconnectIcon weight="bold" />
-            <span className="hidden md:inline">CHIUDI</span>
-            <span className="inline md:hidden">CHIUDI</span>
+            <span>CHIUDI</span>
           </Button>
         )}
       </div>

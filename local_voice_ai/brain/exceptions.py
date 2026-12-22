@@ -21,13 +21,5 @@ class ProjectNotFoundError(BrainError):
     """Raised when a project cannot be found."""
 
 
-class BrainDatabaseError(BrainError):
-    """Raised on database-level errors."""
-
-
-class EmbeddingError(BrainError):
-    """Raised when embedding generation fails."""
-
-
 class DocumentParseError(BrainError):
     """Raised when a document cannot be parsed."""

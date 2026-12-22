@@ -85,7 +85,7 @@
   --brain-category-episodic: var(--brand-text);
   --brain-category-semantic: oklch(0.65 0.18 160);
   --brain-category-procedural: oklch(0.68 0.18 55);
-  --brain-category-preference: oklch(0.62 0.22 300);
+  --brain-category-preference: oklch(0.68 0.2 300);
   --brain-category-project: oklch(0.64 0.22 20);
   --nebula-node-memory: var(--brand-text);
   --nebula-node-concept: #4a9eff;
@@ -161,7 +161,7 @@
   --brain-category-episodic: var(--brand-text);
   --brain-category-semantic: oklch(0.65 0.18 160);
   --brain-category-procedural: oklch(0.68 0.18 55);
-  --brain-category-preference: oklch(0.62 0.22 300);
+  --brain-category-preference: oklch(0.68 0.2 300);
   --brain-category-project: oklch(0.64 0.22 20);
   --nebula-node-memory: var(--brand-text);
   --nebula-node-concept: #4a9eff;
@@ -192,6 +192,13 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  p {
+    text-wrap: pretty; /* no lone word on the last line */
+  }
+  /* The story is made for a whole screen: past a laptop's size everything in rem grows with it. */
+  :root:has([data-story]) {
+    font-size: clamp(100%, min(1.0417vw, 1.852vh), 200%);
   }
   :focus-visible {
     outline: 2px solid var(--ring);

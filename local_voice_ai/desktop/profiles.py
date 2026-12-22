@@ -5,7 +5,7 @@ vision model give better answers for a specific application.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass

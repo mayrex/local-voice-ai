@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle, Clock, PencilSimple, Tag, Trash } from '@phosphor-icons/react';
+import { memoryCategory, memorySource } from '@/lib/memory-labels';
 import { cn } from '@/lib/utils';
 
 interface Memory {
@@ -19,22 +20,6 @@ interface Memory {
   project_id?: string;
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  episodic: 'var(--brain-category-episodic)',
-  semantic: 'var(--brain-category-semantic)',
-  procedural: 'var(--brain-category-procedural)',
-  preference: 'var(--brain-category-preference)',
-  project: 'var(--brain-category-project)',
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  episodic: 'Evento',
-  semantic: 'Concetto',
-  procedural: 'Procedura',
-  preference: 'Preferenza',
-  project: 'Progetto',
-};
-
 interface MemoryCardProps {
   memory: Memory;
   onEdit?: (m: Memory) => void;
@@ -44,8 +29,7 @@ interface MemoryCardProps {
 }
 
 export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: MemoryCardProps) {
-  const accent = CATEGORY_COLORS[memory.category] || 'var(--brain-accent)';
-  const label = CATEGORY_LABELS[memory.category] || memory.category;
+  const { label, color: accent } = memoryCategory(memory.category);
   const date = new Date(memory.created_at).toLocaleDateString('it-IT', {
     day: '2-digit',
     month: 'short',
@@ -57,15 +41,10 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
       onClick={() => onSelect?.(memory)}
       className={cn(
         'group flex cursor-pointer flex-col gap-2.5 rounded-xl border p-4 transition-colors',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]',
         selected
           ? 'border-[var(--brain-accent)] bg-[var(--brain-surface-hover)]'
           : 'border-[var(--brain-border)] bg-[var(--brain-surface)] hover:bg-[var(--brain-surface-hover)]'
       )}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') onSelect?.(memory);
-      }}
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
@@ -82,41 +61,48 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
               style={{ color: 'var(--brain-success)' }}
               weight="fill"
               className="shrink-0"
+              aria-label="Verificata"
             />
           )}
         </div>
-        <div
-          className="flex shrink-0 items-center gap-1 opacity-50 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
           {onEdit && (
             <button
               onClick={() => onEdit(memory)}
-              className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-surface)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
-              aria-label="Modifica"
+              className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-surface)] hover:text-[var(--color-foreground)] focus-visible:outline-2 pointer-coarse:size-10"
+              aria-label={`Modifica ${memory.title}`}
+              title="Modifica"
             >
-              <PencilSimple size={12} />
+              <PencilSimple size={14} aria-hidden />
             </button>
           )}
           {onDelete && (
             <button
               onClick={() => onDelete(memory.id)}
-              className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-error)]/10 hover:text-[var(--brain-error)] focus-visible:outline-2"
-              aria-label="Elimina"
+              className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-error)]/10 hover:text-[var(--brain-error)] focus-visible:outline-2 pointer-coarse:size-10"
+              aria-label={`Elimina ${memory.title}`}
+              title="Elimina"
             >
-              <Trash size={12} />
+              <Trash size={14} aria-hidden />
             </button>
           )}
         </div>
       </div>
 
       {/* Title */}
-      <h3 className="line-clamp-1 text-sm font-medium text-[var(--color-foreground)]">
-        {memory.title}
-      </h3>
+      <h2 className="text-sm font-medium text-[var(--color-foreground)]">
+        {/* The whole card is clickable; this button is the same action for the keyboard. */}
+        <button
+          type="button"
+          aria-pressed={selected}
+          className="line-clamp-2 w-full cursor-pointer text-left break-words"
+        >
+          {memory.title}
+        </button>
+      </h2>
 
       {/* Content preview */}
-      <p className="line-clamp-2 text-xs leading-relaxed text-[var(--color-muted-foreground)]">
+      <p className="line-clamp-2 text-xs leading-relaxed break-words text-[var(--color-muted-foreground)]">
         {memory.content}
       </p>
 
@@ -128,7 +114,7 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
               key={tag}
               className="flex items-center gap-0.5 rounded bg-[var(--brain-surface)] px-1.5 py-0.5 text-xs text-[var(--color-muted-foreground)]"
             >
-              <Tag size={8} />
+              <Tag size={8} aria-hidden />
               {tag}
             </span>
           ))}
@@ -142,12 +128,14 @@ export function MemoryCard({ memory, onEdit, onDelete, onSelect, selected }: Mem
 
       {/* Footer */}
       <div className="flex items-center gap-1.5 text-xs text-[var(--color-muted-foreground)]">
-        <Clock size={11} />
+        <Clock size={11} aria-hidden />
         {date}
         {memory.source && (
           <>
-            <span className="mx-1 opacity-30">·</span>
-            <span className="truncate opacity-70">{memory.source_type}</span>
+            <span aria-hidden className="mx-1">
+              ·
+            </span>
+            <span className="truncate">{memorySource(memory.source_type)}</span>
           </>
         )}
       </div>

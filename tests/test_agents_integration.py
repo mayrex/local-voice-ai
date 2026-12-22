@@ -10,13 +10,12 @@ import asyncio
 import shutil
 import sqlite3
 import subprocess
-import sys
 import time
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from local_voice_ai.agents.models import AgentDef, AgentMessage, MessageType, TaskSpec, TaskStatus
+from local_voice_ai.agents.models import AgentMessage, MessageType, TaskSpec, TaskStatus
 
 
 # ---------------------------------------------------------------------------

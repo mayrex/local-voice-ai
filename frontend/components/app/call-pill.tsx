@@ -21,12 +21,12 @@ export function CallPill() {
   const micLabel = isMicrophoneEnabled ? 'Spegni il microfono' : 'Accendi il microfono';
   return (
     <div
-      role="group"
+      role="region"
       aria-label="Chiamata con Jarvis"
       className={cn(
         'fixed z-[160] flex h-11 items-center gap-0.5 rounded-full border border-violet-400/50 bg-[#0a0614]/90 pr-1 pl-4 text-sm font-semibold text-violet-100 backdrop-blur-sm',
         // On the story, between "Salta la storia" and Indietro / Avanti.
-        pathname === '/' ? 'right-80 bottom-3' : 'right-5 bottom-5'
+        pathname === '/' ? 'right-4 bottom-17 sm:right-80 sm:bottom-3' : 'right-5 bottom-5'
       )}
     >
       <Link

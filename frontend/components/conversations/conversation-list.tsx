@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ChatCircle, MagnifyingGlass } from '@phosphor-icons/react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { LoadError } from '@/components/shared/load-error';
@@ -29,8 +29,9 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
   const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
+  const fetchConversations = useCallback(() => {
     setLoading(true);
+    setLoadError(false);
     fetchJson<{ items?: Conversation[] }>('/api/brain/conversations?limit=50')
       .then((d) => {
         setConversations(d.items || []);
@@ -41,6 +42,10 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    fetchConversations();
+  }, [fetchConversations]);
 
   const filtered = conversations.filter((c) => {
     if (!search) return true;
@@ -79,7 +84,11 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
       {/* Count */}
       <div className="border-b border-[var(--brain-border)] px-3 py-2">
         <p className="text-xs text-[var(--color-muted-foreground)]">
-          {loading ? 'Carico…' : `${filtered.length} conversazioni`}
+          {loading
+            ? 'Carico…'
+            : loadError
+              ? 'Conversazioni non disponibili'
+              : `${visible.length} ${visible.length === 1 ? 'conversazione' : 'conversazioni'}`}
         </p>
       </div>
 
@@ -87,14 +96,14 @@ export function ConversationList({ onSelect, selectedId }: ConversationListProps
       <div className="flex-1 overflow-y-auto">
         {loadError && (
           <div className="p-3">
-            <LoadError what="le conversazioni" />
+            <LoadError what="le conversazioni" onRetry={fetchConversations} />
           </div>
         )}
         {!loading && !loadError && visible.length === 0 && emptyCount === 0 && (
           <EmptyState
             icon={ChatCircle}
-            title="Nessuna conversazione"
-            description="Le conversazioni salvate appariranno qui."
+            title={search ? `Nessun risultato per “${search}”` : 'Nessuna conversazione'}
+            description={search ? undefined : 'Le conversazioni salvate appariranno qui.'}
           />
         )}
         {visible.map((c) => (

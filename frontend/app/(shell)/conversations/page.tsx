@@ -1,18 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Brain, ChatCircle, Clock, X } from '@phosphor-icons/react';
 import { ConversationList } from '@/components/conversations/conversation-list';
 import { EmptyState } from '@/components/shared/empty-state';
 import { ActionNotice, LoadError } from '@/components/shared/load-error';
 import { PageHeader } from '@/components/shared/page-header';
+import { useHighlight } from '@/hooks/useHighlight';
 import { fetchJson, sendOk } from '@/lib/fetch-json';
+import { cn } from '@/lib/utils';
 
+// Same field names as `Message` in local_voice_ai/brain/models.py.
 interface Message {
   id: string;
   role: string;
   content: string;
-  created_at: string;
+  timestamp: string;
 }
 
 interface Conversation {
@@ -24,7 +27,7 @@ interface Conversation {
   message_count: number;
 }
 
-export default function ConversationsPage() {
+function ConversationsPage() {
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
@@ -32,12 +35,19 @@ export default function ConversationsPage() {
   const [extracting, setExtracting] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
-  useEffect(() => {
-    if (!selected) return;
+  useHighlight((id) => {
+    fetchJson<Conversation>(`/api/brain/conversations/${encodeURIComponent(id)}`)
+      .then(setSelected)
+      .catch(console.error);
+  });
+
+  const selectedId = selected?.id;
+  const fetchMessages = useCallback(() => {
+    if (!selectedId) return;
     setLoadingMsgs(true);
     setMsgsError(false);
     fetchJson<Message[] | { items?: Message[] }>(
-      `/api/brain/conversations/${encodeURIComponent(selected.id)}/messages`
+      `/api/brain/conversations/${encodeURIComponent(selectedId)}/messages`
     )
       // The endpoint returns a bare list; reading `.items` left every conversation empty.
       .then((d) => setMessages(Array.isArray(d) ? d : (d.items ?? [])))
@@ -47,7 +57,11 @@ export default function ConversationsPage() {
         setMsgsError(true);
       })
       .finally(() => setLoadingMsgs(false));
-  }, [selected]);
+  }, [selectedId]);
+
+  useEffect(() => {
+    fetchMessages();
+  }, [fetchMessages]);
 
   const extractMemories = async () => {
     if (!selected) return;
@@ -76,7 +90,7 @@ export default function ConversationsPage() {
 
   return (
     <div className="p-6">
-      <div className="mx-auto flex h-[calc(100vh-var(--topbar-height)-3rem)] max-w-6xl flex-col">
+      <div className="mx-auto flex h-[calc(100dvh-var(--topbar-height)-3rem)] max-w-6xl flex-col">
         <PageHeader title="Conversazioni" description="Archivio delle sessioni vocali con Jarvis" />
 
         {notice && (
@@ -86,8 +100,13 @@ export default function ConversationsPage() {
         )}
 
         <div className="flex flex-1 gap-4 overflow-hidden">
-          {/* Sidebar list */}
-          <div className="w-72 shrink-0 overflow-hidden rounded-xl border border-[var(--brain-border)]">
+          {/* Sidebar list: on a phone the list and the open conversation take turns. */}
+          <div
+            className={cn(
+              'w-full overflow-hidden rounded-xl border border-[var(--brain-border)] md:block md:w-72 md:shrink-0',
+              selected && 'hidden'
+            )}
+          >
             <ConversationList
               selectedId={selected?.id}
               onSelect={(c) => setSelected(c as Conversation)}
@@ -95,7 +114,12 @@ export default function ConversationsPage() {
           </div>
 
           {/* Detail */}
-          <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)]">
+          <div
+            className={cn(
+              'min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] md:flex',
+              selected ? 'flex' : 'hidden'
+            )}
+          >
             {!selected ? (
               <EmptyState
                 icon={ChatCircle}
@@ -105,7 +129,7 @@ export default function ConversationsPage() {
             ) : (
               <>
                 {/* Header */}
-                <div className="flex items-start justify-between border-b border-[var(--brain-border)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--brain-border)] p-4">
                   <div className="min-w-0">
                     <h2 className="truncate text-sm font-semibold text-[var(--color-foreground)]">
                       {selected.title || 'Conversazione'}
@@ -119,7 +143,8 @@ export default function ConversationsPage() {
                         minute: '2-digit',
                       })}
                       <span className="opacity-50">·</span>
-                      {selected.message_count} messaggi
+                      {selected.message_count}{' '}
+                      {selected.message_count === 1 ? 'messaggio' : 'messaggi'}
                     </div>
                     {selected.summary && (
                       <p className="mt-1.5 line-clamp-2 text-xs text-[var(--color-muted-foreground)]">
@@ -139,7 +164,7 @@ export default function ConversationsPage() {
                     <button
                       onClick={() => setSelected(null)}
                       className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
-                      aria-label="Chiudi"
+                      aria-label="Chiudi la conversazione"
                     >
                       <X size={14} />
                     </button>
@@ -147,9 +172,9 @@ export default function ConversationsPage() {
                 </div>
 
                 {/* Messages */}
-                <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                <div className="flex-1 space-y-3 overflow-y-auto p-4 pb-16">
                   {msgsError ? (
-                    <LoadError what="i messaggi" />
+                    <LoadError what="i messaggi" onRetry={fetchMessages} />
                   ) : loadingMsgs ? (
                     <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
                   ) : messages.length === 0 ? (
@@ -163,7 +188,7 @@ export default function ConversationsPage() {
                         className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
                       >
                         <div
-                          className={`max-w-[75%] rounded-xl px-3 py-2 text-sm leading-relaxed ${
+                          className={`max-w-[75%] rounded-xl px-3 py-2 text-sm leading-relaxed break-words ${
                             msg.role === 'user'
                               ? 'bg-[var(--brain-accent)] text-white'
                               : 'border border-[var(--brain-border)] bg-[var(--color-card)] text-[var(--color-foreground)]'
@@ -172,7 +197,7 @@ export default function ConversationsPage() {
                           {msg.content}
                         </div>
                         <span className="shrink-0 self-end text-xs text-[var(--color-muted-foreground)]">
-                          {fmtTime(msg.created_at)}
+                          {fmtTime(msg.timestamp)}
                         </span>
                       </div>
                     ))
@@ -184,5 +209,13 @@ export default function ConversationsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <ConversationsPage />
+    </Suspense>
   );
 }

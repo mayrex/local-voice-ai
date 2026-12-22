@@ -10,6 +10,13 @@ interface FeedEvent {
   type?: string;
 }
 
+// Events broadcast by local_voice_ai/api_agents.py.
+const EVENT_LABELS: Record<string, string> = {
+  run_started: 'Missione avviata',
+  run_cancelled: 'Missione annullata',
+  agent_created: 'Agente creato',
+};
+
 function formatEvent(evt: FeedEvent): string {
   if (evt.sender) {
     return `[${evt.sender}] ${evt.message}`;
@@ -45,7 +52,10 @@ export function ActivityFeed() {
           const evt: FeedEvent = {
             id: data.id ?? crypto.randomUUID(),
             sender: data.sender ?? data.agent_name,
-            message: data.message ?? data.content ?? JSON.stringify(data),
+            message:
+              data.message ??
+              data.content ??
+              [EVENT_LABELS[data.event] ?? data.event, data.title].filter(Boolean).join(': '),
             timestamp: data.timestamp ?? new Date().toISOString(),
             type: data.type,
           };
@@ -78,14 +88,14 @@ export function ActivityFeed() {
   return (
     <div className="flex flex-col rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)]">
       <div className="flex items-center justify-between border-b border-[var(--brain-border)] px-4 py-3">
-        <span className="text-sm font-medium text-[var(--color-foreground)]">
-          Attività in tempo reale
-        </span>
+        <span className="text-sm font-medium text-[var(--color-foreground)]">In tempo reale</span>
         <span
-          className={`flex items-center gap-1.5 text-xs ${connected ? 'text-green-500' : 'text-gray-500'}`}
+          role="status"
+          className="flex items-center gap-1.5 text-xs text-[var(--color-muted-foreground)]"
         >
           <span
-            className={`inline-block h-1.5 w-1.5 rounded-full ${connected ? 'bg-green-500' : 'bg-gray-500'}`}
+            aria-hidden
+            className={`inline-block h-1.5 w-1.5 rounded-full ${connected ? 'bg-[var(--brain-success)]' : 'bg-white/30'}`}
           />
           {connected ? 'In diretta' : 'Disconnesso'}
         </span>
@@ -105,7 +115,11 @@ export function ActivityFeed() {
                 })}
               </span>{' '}
               <span
-                className={evt.type === 'error' ? 'text-red-400' : 'text-[var(--color-foreground)]'}
+                className={
+                  evt.type === 'error'
+                    ? 'text-[var(--brain-error)]'
+                    : 'text-[var(--color-foreground)]'
+                }
               >
                 {formatEvent(evt)}
               </span>

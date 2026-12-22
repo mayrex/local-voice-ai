@@ -1,50 +1,29 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { gsap } from 'gsap';
-import { CaretLeft, CaretRight, X } from '@phosphor-icons/react';
+import { Reenie_Beanie } from 'next/font/google';
+import {
+  CaretLeft,
+  CaretRight,
+  Pause,
+  Play,
+  SpeakerHigh,
+  SpeakerSlash,
+  X,
+} from '@phosphor-icons/react';
+import { ALBUM, ALBUM_DIR } from '@/components/app/album-items';
+import type { PhotoTable } from '@/components/app/photo-table';
 import { StoryNav } from '@/components/app/story-nav';
-import { STATIONS } from '@/components/app/story-stations';
 import { Modal } from '@/components/shared/modal';
+import { duckMusic } from '@/lib/audio-manager';
 
-// Photos 05–20 are test placeholders (public/experience/photos/prova/) until the real ones are chosen.
-const ALBUM_PHOTOS = [
-  ...STATIONS.map((s) => ({ src: s.photo, alt: s.alt })),
-  ...Array.from({ length: 16 }, (_, i) => ({
-    src: `/experience/photos/prova/prova_${String(i + 5).padStart(2, '0')}.jpg`,
-    alt: 'Foto di prova',
-  })),
-].map((p, i) => ({ n: i + 1, ...p }));
+// The pen the captions are written with.
+const handwriting = Reenie_Beanie({ weight: '400', subsets: ['latin'] });
 
-// Desktop-only layout: every polaroid must fit on one screen, so card size is derived from the
-// grid box (container query units) instead of the column width.
-const COLS = 7;
-const ROWS = Math.ceil(ALBUM_PHOTOS.length / COLS);
-const GAP = 'clamp(10px, 1.6vw, 28px)';
-const POLAROID_RATIO = 0.82; // width / height, classic instant-film card
-const CARD_HEIGHT = `min((100cqh - ${ROWS - 1} * ${GAP}) / ${ROWS}, (100cqw - ${COLS - 1} * ${GAP}) / ${COLS} / ${POLAROID_RATIO})`;
-const CARD_SHADOW = '0 6px 18px rgba(0,0,0,0.55), 0 0 24px rgba(199,125,255,0.12)';
-const CARD_SHADOW_HOVER = '0 18px 40px rgba(0,0,0,0.6), 0 0 36px rgba(199,125,255,0.45)';
+const TITLE = 'Album';
 
-// Deterministic rotation −3° to +3°, no Math.random() at render time
-const CARD_ROTATIONS = ALBUM_PHOTOS.map((_, i) => {
-  const v = ((i * 137 + 42) % 100) / 100;
-  return (v - 0.5) * 6;
-});
-
-const LIGHTBOX_BTN: React.CSSProperties = {
-  width: 44,
-  height: 44,
-  flexShrink: 0,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: 999,
-  border: '1px solid rgba(255,255,255,0.25)',
-  background: 'rgba(15,10,25,0.7)',
-  color: '#fff',
-  cursor: 'pointer',
-};
+const ROUND_BTN =
+  'pointer-events-auto flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-[rgba(15,10,8,0.72)] text-white transition-colors hover:bg-[rgba(60,42,28,0.9)]';
 
 export function PhotoAlbumExperience({
   onContinue,
@@ -53,263 +32,247 @@ export function PhotoAlbumExperience({
   onContinue: () => void;
   onBack: () => void;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [lightbox, setLightbox] = useState<number | null>(null);
-  const [hoveredCard, setHoveredCard] = useState<number | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const tableRef = useRef<PhotoTable | null>(null);
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [open, setOpen] = useState<number | null>(null);
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const [ready, setReady] = useState(false);
+  // No WebGL on this computer: the same photos as a plain list.
+  const [flat, setFlat] = useState(false);
 
   useEffect(() => {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const ctx = gsap.context(() => {
-      // Cards land one after another, in reading order
-      gsap.from(cardRefs.current, {
-        scale: reduceMotion ? 1 : 0.6,
-        opacity: 0,
-        duration: reduceMotion ? 0.3 : 0.5,
-        stagger: { each: reduceMotion ? 0 : 0.04, from: 'start' },
-        ease: 'power3.out',
-        delay: 0.1,
+    let cancelled = false;
+    (async () => {
+      const font = handwriting.style.fontFamily;
+      const [{ createPhotoTable }] = await Promise.all([
+        import('@/components/app/photo-table'),
+        document.fonts.load(`40px ${font}`).catch(() => []),
+      ]);
+      if (cancelled || !canvasRef.current) return;
+      tableRef.current = createPhotoTable({
+        canvas: canvasRef.current,
+        items: ALBUM,
+        title: TITLE,
+        font,
+        reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        onPick: (i) => {
+          // The dialog gives focus back to whatever had it: the photo she took.
+          buttonRefs.current[i]?.focus({ preventScroll: true });
+          setOpen(i);
+        },
+        onVideo: setVideo,
       });
-      gsap.from('.alb-header', { opacity: 0, y: -10, duration: 0.5 });
-    }, containerRef);
-    return () => ctx.revert();
+      setReady(true);
+    })().catch((e) => {
+      console.error(e);
+      if (!cancelled) setFlat(true);
+    });
+    return () => {
+      cancelled = true;
+      tableRef.current?.dispose();
+      tableRef.current = null;
+    };
   }, []);
 
-  const lift = (i: number) => {
-    setHoveredCard(i);
-    gsap.to(cardRefs.current[i], {
-      scale: 1.12,
-      y: -10,
-      rotation: 0,
-      duration: 0.2,
-      ease: 'power2.out',
-      boxShadow: CARD_SHADOW_HOVER,
-    });
-  };
-  const settle = (i: number) => {
-    setHoveredCard(null);
-    gsap.to(cardRefs.current[i], {
-      scale: 1,
-      y: 0,
-      rotation: CARD_ROTATIONS[i],
-      duration: 0.25,
-      ease: 'power2.out',
-      boxShadow: CARD_SHADOW,
-    });
-  };
+  useEffect(() => {
+    tableRef.current?.show(open);
+  }, [open]);
 
-  const total = ALBUM_PHOTOS.length;
+  useEffect(() => {
+    if (!video) return;
+    duckMusic(true, 'album');
+    return () => duckMusic(false, 'album');
+  }, [video]);
+
+  const total = ALBUM.length;
   const step = (delta: number) =>
-    setLightbox((cur) => (cur === null ? cur : (cur + delta + total) % total));
+    setOpen((cur) => (cur === null ? cur : (cur + delta + total) % total));
+  const item = open === null ? null : ALBUM[open];
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: '#09090f',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        // Bottom padding keeps the polaroids clear of the "Continua" button
-        padding: 'clamp(1rem,3vw,2rem) clamp(1rem,3vw,2rem) clamp(5rem,11vh,7rem)',
-        overflow: 'hidden',
-        zIndex: 100,
-      }}
-    >
-      {/* Background glows */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '-20%',
-          right: '-20%',
-          width: '60vw',
-          height: '60vw',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, #c77dff0d 0%, transparent 70%)',
-          pointerEvents: 'none',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '-20%',
-          left: '-20%',
-          width: '50vw',
-          height: '50vw',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, #e879f90a 0%, transparent 70%)',
-          pointerEvents: 'none',
-        }}
-      />
+    <div className="fixed inset-0 z-[100] overflow-hidden bg-[#0b0705]">
+      <h2 className="sr-only">{TITLE}</h2>
 
-      {/* Header */}
-      <div
-        className="alb-header"
-        style={{
-          alignSelf: 'flex-start',
-          marginBottom: 'clamp(1.25rem,3.5vh,2.25rem)',
-        }}
-      >
-        <h2
-          style={{
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 900,
-            fontSize: 'clamp(1.8rem,5vw,3.2rem)',
-            color: '#ffffff',
-            lineHeight: 1,
-            letterSpacing: '-0.03em',
-            margin: 0,
-          }}
-        >
-          Le prime foto.
-        </h2>
-      </div>
+      {!flat && (
+        <>
+          <canvas
+            ref={canvasRef}
+            aria-hidden
+            className="absolute inset-0 size-full transition-opacity duration-1000"
+            style={{ opacity: ready ? 1 : 0 }}
+          />
+          {/* The room is dark around the table */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse at 46% 42%, transparent 52%, rgba(8, 4, 3, 0.62) 100%)',
+            }}
+          />
+        </>
+      )}
 
-      {/* Polaroid grid — sized to the remaining viewport so all photos are visible at once */}
-      <div
+      {/* The prints for keyboard and screen readers: the canvas shows which one has the focus. */}
+      <ul
         data-own-keys
-        style={{
-          containerType: 'size',
-          flex: 1,
-          minHeight: 0,
-          width: '100%',
-          display: 'grid',
-          placeContent: 'center',
-        }}
+        className={
+          flat
+            ? 'absolute inset-0 flex flex-wrap content-start justify-center gap-4 overflow-y-auto p-6 pb-24'
+            : 'pointer-events-none absolute inset-0 opacity-0'
+        }
       >
-        {/* Exactly COLS cards wide (+1px for rounding); a shorter last row stays centred. */}
-        <div
-          style={{
-            width: `calc(${COLS} * ${CARD_HEIGHT} * ${POLAROID_RATIO} + ${COLS - 1} * ${GAP} + 1px)`,
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: GAP,
-          }}
-        >
-          {ALBUM_PHOTOS.map(({ n, src }, i) => (
+        {ALBUM.map((it, i) => (
+          <li key={it.id} className={flat ? '' : 'absolute'}>
             <button
               type="button"
-              key={n}
               ref={(el) => {
-                cardRefs.current[i] = el;
+                buttonRefs.current[i] = el;
               }}
-              aria-label={`Apri la foto ${n} di ${total}`}
-              onClick={() => setLightbox(i)}
-              onMouseEnter={() => lift(i)}
-              onMouseLeave={() => settle(i)}
-              onFocus={() => lift(i)}
-              onBlur={() => settle(i)}
-              style={{
-                border: 'none',
-                display: 'block',
-                ['--h' as string]: CARD_HEIGHT,
-                height: 'var(--h)',
-                aspectRatio: String(POLAROID_RATIO),
-                transform: `rotate(${CARD_ROTATIONS[i]}deg)`,
-                // Instant-film frame: thin even border, thick bottom strip (sized off card height,
-                // since % padding would resolve against the auto-sized grid column)
-                background: '#f3efe6',
-                padding: 'calc(var(--h) * 0.045) calc(var(--h) * 0.045) calc(var(--h) * 0.16)',
-                boxShadow: CARD_SHADOW,
-                borderRadius: '2px',
-                cursor: 'zoom-in',
-                position: 'relative',
-                zIndex: hoveredCard === i ? 10 : 1,
-              }}
+              aria-label={`Apri ${it.video ? 'il video' : 'la foto'} ${i + 1} di ${total}: ${it.caption}`}
+              onClick={() => setOpen(i)}
+              onFocus={(e) =>
+                e.currentTarget.matches(':focus-visible') && tableRef.current?.point(i, true)
+              }
+              onBlur={() => tableRef.current?.point(null)}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={src}
-                alt=""
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  display: 'block',
-                  background: '#1a1a22',
-                }}
-              />
+              {flat && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`${ALBUM_DIR}/${it.id}.jpg`} alt="" className="h-40 w-auto" />
+              )}
             </button>
-          ))}
-        </div>
-      </div>
+          </li>
+        ))}
+      </ul>
 
-      <StoryNav onBack={onBack} onNext={onContinue} paused={lightbox !== null} />
+      <StoryNav onBack={onBack} onNext={onContinue} paused={open !== null} />
 
-      {/* Lightbox */}
-      {lightbox !== null && (
+      {item && open !== null && (
         <Modal
-          onClose={() => setLightbox(null)}
-          labelledBy="album-lightbox-count"
-          dismissOnBackdrop
-          className="w-fit max-w-none overflow-visible backdrop:bg-black/85 backdrop:backdrop-blur-none"
+          onClose={() => setOpen(null)}
+          labelledBy="album-caption"
+          className="h-dvh max-h-none w-screen max-w-none overflow-hidden backdrop:bg-transparent backdrop:backdrop-blur-none"
         >
           <div
+            className={`relative flex h-dvh items-center justify-between p-4 ${flat ? 'bg-black/75' : ''}`}
+            onClick={(e) => {
+              // Anywhere but on a button: she puts the photo down.
+              if (!(e.target as HTMLElement).closest('button')) setOpen(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'ArrowRight') step(1);
               if (e.key === 'ArrowLeft') step(-1);
             }}
-            style={{ display: 'flex', alignItems: 'center', gap: 16 }}
           >
             <button
               type="button"
               aria-label="Foto precedente"
               onClick={() => step(-1)}
-              style={LIGHTBOX_BTN}
+              className={ROUND_BTN}
             >
               <CaretLeft size={22} aria-hidden />
             </button>
-            <figure style={{ margin: 0, textAlign: 'center' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={ALBUM_PHOTOS[lightbox].src}
-                alt={ALBUM_PHOTOS[lightbox].alt}
-                style={{
-                  maxWidth: 'calc(100vw - 180px)',
-                  maxHeight: 'calc(100vh - 120px)',
-                  objectFit: 'contain',
-                  borderRadius: '2px',
-                  boxShadow: '0 0 60px rgba(199,125,255,0.3)',
-                  display: 'block',
-                }}
-              />
-              <figcaption
-                id="album-lightbox-count"
-                style={{
-                  marginTop: 12,
-                  color: '#cbd5e1',
-                  fontFamily: 'var(--font-commit-mono)',
-                  fontSize: '0.8125rem',
-                  letterSpacing: '0.1em',
-                }}
-              >
-                {ALBUM_PHOTOS[lightbox].n} / {total}
-              </figcaption>
-            </figure>
+
+            {flat && (
+              <div className="flex max-h-full flex-col items-center bg-[#f3efe5] p-3">
+                {item.video ? (
+                  <video
+                    src={`${ALBUM_DIR}/${item.id}.mp4`}
+                    controls
+                    autoPlay
+                    loop
+                    className="max-h-[70vh]"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`${ALBUM_DIR}/${item.id}.jpg`}
+                    alt=""
+                    className="max-h-[70vh] max-w-[70vw]"
+                  />
+                )}
+                <p
+                  aria-hidden
+                  className="max-w-md pt-2 text-center text-3xl leading-none text-[#1b2a5c]"
+                  style={handwriting.style}
+                >
+                  {item.caption}
+                </p>
+              </div>
+            )}
+            {/* On the table the caption is written on the print itself: this one is read aloud. */}
+            <div className="sr-only" aria-live="polite">
+              <h3 id="album-caption">{item.caption}</h3>
+              <p>{item.alt}</p>
+            </div>
+
             <button
               type="button"
               aria-label="Foto successiva"
               onClick={() => step(1)}
-              style={LIGHTBOX_BTN}
+              className={ROUND_BTN}
             >
               <CaretRight size={22} aria-hidden />
             </button>
-            {/* Inside this div: it opens focused, and the arrows must work from it too. */}
+
             <button
               type="button"
-              aria-label="Chiudi"
+              aria-label="Rimetti sul tavolo"
+              title="Rimetti sul tavolo"
               data-autofocus
-              onClick={() => setLightbox(null)}
-              style={{ ...LIGHTBOX_BTN, position: 'fixed', top: 16, right: 16 }}
+              onClick={() => setOpen(null)}
+              className={`${ROUND_BTN} absolute top-4 right-4`}
             >
               <X size={20} aria-hidden />
             </button>
+
+            <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2">
+              {video && <VideoButtons key={item.id} video={video} />}
+              <span className="rounded-full bg-[rgba(15,10,8,0.72)] px-3 py-1.5 text-sm text-[#e8dfd0] tabular-nums">
+                {open + 1} / {total}
+              </span>
+            </div>
           </div>
         </Modal>
       )}
     </div>
+  );
+}
+
+function VideoButtons({ video }: { video: HTMLVideoElement }) {
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const update = () => refresh((n) => n + 1);
+    const events = ['play', 'pause', 'volumechange'];
+    events.forEach((e) => video.addEventListener(e, update));
+    return () => events.forEach((e) => video.removeEventListener(e, update));
+  }, [video]);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={video.paused ? 'Riprendi il video' : 'Ferma il video'}
+        onClick={() => (video.paused ? video.play().catch(() => {}) : video.pause())}
+        className={ROUND_BTN}
+      >
+        {video.paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}
+      </button>
+      <button
+        type="button"
+        aria-label={video.muted ? 'Attiva l’audio del video' : 'Togli l’audio del video'}
+        onClick={() => {
+          video.muted = !video.muted;
+        }}
+        className={ROUND_BTN}
+      >
+        {video.muted ? (
+          <SpeakerSlash size={18} aria-hidden />
+        ) : (
+          <SpeakerHigh size={18} aria-hidden />
+        )}
+      </button>
+    </>
   );
 }

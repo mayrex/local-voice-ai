@@ -12,10 +12,10 @@ export function LoadError({ what, onRetry }: LoadErrorProps) {
   return (
     <div
       role="alert"
-      className="flex items-center gap-3 rounded-xl border border-[var(--brain-error)]/40 bg-[var(--brain-error)]/10 px-4 py-3 text-sm text-[var(--color-foreground)]"
+      className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--brain-error)]/40 bg-[var(--brain-error)]/10 px-4 py-3 text-sm text-[var(--color-foreground)]"
     >
       <WarningCircle size={16} aria-hidden className="shrink-0 text-[var(--brain-error)]" />
-      <p className="flex-1">
+      <p className="min-w-0 flex-1 basis-48">
         Non riesco a caricare {what}. {IF_IT_PERSISTS}
       </p>
       {onRetry && (

@@ -14,11 +14,10 @@ import { Modal } from '@/components/shared/modal';
 import { PageHeader } from '@/components/shared/page-header';
 import { IF_IT_PERSISTS } from '@/lib/copy';
 import { fetchJson, sendOk } from '@/lib/fetch-json';
+import { TEAM_LABELS, isActiveRun, runStatus } from '@/lib/run-status';
 
 const TEAM_TEMPLATES = [
-  { value: 'research_team', label: 'Team Ricerca' },
-  { value: 'development_team', label: 'Team Sviluppo' },
-  { value: 'document_team', label: 'Team Documenti' },
+  ...Object.entries(TEAM_LABELS).map(([value, label]) => ({ value, label })),
   { value: '', label: 'Personalizzato' },
 ];
 
@@ -52,9 +51,14 @@ export default function AgentsPage() {
 
   useEffect(() => {
     fetchData();
+    // Missions advance on their own; one poll feeds both "Missioni attive" and the board.
+    const id = setInterval(() => {
+      fetchJson<Run[]>('/api/runs').then(setRuns).catch(console.error);
+    }, 5000);
+    return () => clearInterval(id);
   }, [fetchData]);
 
-  const activeRuns = runs.filter((r) => r.status === 'RUNNING' || r.status === 'PENDING');
+  const activeRuns = runs.filter((r) => isActiveRun(r.status));
 
   const handleStartMission = async () => {
     if (!userRequest.trim()) return;
@@ -82,7 +86,7 @@ export default function AgentsPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-6 pb-20">
       <div className="mx-auto max-w-6xl">
         <PageHeader
           title="Agenti"
@@ -117,12 +121,12 @@ export default function AgentsPage() {
                     Nessun agente registrato.
                   </p>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {agents.map((agent) => (
                       <Link
                         key={agent.id}
                         href={`/agents/_?id=${encodeURIComponent(agent.id)}`}
-                        className="block rounded-xl"
+                        className="block min-w-0 rounded-xl"
                       >
                         <AgentCard agent={agent} />
                       </Link>
@@ -148,16 +152,18 @@ export default function AgentsPage() {
                         onClick={() => setSelectedRun(run.id)}
                         className="flex w-full items-start gap-2 rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-3 text-left transition-colors hover:border-[var(--brain-accent)]"
                       >
-                        <span className="mt-0.5 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-violet-400" />
-                        <div>
-                          <p className="text-sm font-medium text-[var(--color-foreground)]">
+                        <span
+                          aria-hidden
+                          className="mt-1.5 size-2 shrink-0 rounded-full"
+                          style={{ background: runStatus(run.status).color }}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium break-words text-[var(--color-foreground)]">
                             {run.title}
                           </p>
-                          {run.agent_name && (
-                            <p className="text-xs text-[var(--color-muted-foreground)]">
-                              {run.agent_name}
-                            </p>
-                          )}
+                          <p className="text-xs text-[var(--color-muted-foreground)]">
+                            {runStatus(run.status).label}
+                          </p>
                         </div>
                       </button>
                     ))
@@ -171,7 +177,7 @@ export default function AgentsPage() {
               <h2 className="mb-3 text-sm font-medium text-[var(--color-muted-foreground)]">
                 Bacheca delle missioni
               </h2>
-              <TaskBoard onSelectRun={(run) => setSelectedRun(run.id)} />
+              <TaskBoard runs={runs} onSelectRun={(run) => setSelectedRun(run.id)} />
             </div>
 
             {/* Activity Feed */}

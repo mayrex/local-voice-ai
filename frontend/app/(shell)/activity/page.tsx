@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Brain, ChatCircle, Clock, Graph, Pulse, Warning } from '@phosphor-icons/react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { LoadError } from '@/components/shared/load-error';
@@ -31,10 +31,12 @@ const ACTION_ICONS: Record<string, React.ElementType> = {
   error: Warning,
 };
 
+// Only what the backend records (ActivityType in local_voice_ai/brain/models.py).
 const ACTION_TYPES = [
   { value: '', label: 'Tutti' },
   { value: 'memory_created', label: 'Memoria creata' },
   { value: 'memory_updated', label: 'Memoria aggiornata' },
+  { value: 'memory_deleted', label: 'Memoria eliminata' },
   { value: 'document_imported', label: 'Documento importato' },
   { value: 'document_indexed', label: 'Documento indicizzato' },
   { value: 'search_performed', label: 'Ricerca' },
@@ -42,8 +44,6 @@ const ACTION_TYPES = [
   { value: 'brain_chat', label: 'Domande alla memoria' },
   { value: 'capability_used', label: 'Capacità usata' },
   { value: 'project_created', label: 'Progetto creato' },
-  { value: 'graph_extracted', label: 'Grafo estratto' },
-  { value: 'error', label: 'Errori' },
 ];
 
 // The backend writes English descriptions ("Memory created: …", "Memory deleted: <uuid>").
@@ -71,10 +71,9 @@ function describe(description: string): string {
   return description;
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  memory_deleted: 'Memoria eliminata',
-  ...Object.fromEntries(ACTION_TYPES.filter((t) => t.value).map((t) => [t.value, t.label])),
-};
+const TYPE_LABELS: Record<string, string> = Object.fromEntries(
+  ACTION_TYPES.filter((t) => t.value).map((t) => [t.value, t.label])
+);
 
 export default function PulsePage() {
   const [activity, setPulse] = useState<PulseEntry[]>([]);
@@ -84,8 +83,10 @@ export default function PulsePage() {
   const [actionType, setActionType] = useState('');
   const [page, setPage] = useState(0);
   const limit = 50;
+  const requestId = useRef(0);
 
   const fetchPulse = useCallback(() => {
+    const id = ++requestId.current;
     setLoading(true);
     const params = new URLSearchParams({
       limit: limit.toString(),
@@ -95,19 +96,19 @@ export default function PulsePage() {
     setLoadError(false);
     fetchJson<{ items?: PulseEntry[]; total?: number }>(`/api/brain/activity?${params}`)
       .then((d) => {
+        if (id !== requestId.current) return;
         setPulse(d.items || []);
         setTotal(d.total || 0);
       })
       .catch((e) => {
         console.error(e);
-        setLoadError(true);
+        if (id === requestId.current) setLoadError(true);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (id === requestId.current) setLoading(false);
+      });
   }, [actionType, page]);
 
-  useEffect(() => {
-    setPage(0);
-  }, [actionType]);
   useEffect(() => {
     fetchPulse();
   }, [fetchPulse]);
@@ -122,7 +123,7 @@ export default function PulsePage() {
     });
 
   return (
-    <div className="p-6">
+    <div className="p-6 pb-20">
       <div className="mx-auto max-w-3xl">
         <PageHeader
           title="Attività"
@@ -131,8 +132,12 @@ export default function PulsePage() {
 
         <div className="mb-4 flex items-center gap-2">
           <select
+            aria-label="Filtra per tipo di attività"
             value={actionType}
-            onChange={(e) => setActionType(e.target.value)}
+            onChange={(e) => {
+              setActionType(e.target.value);
+              setPage(0);
+            }}
             className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus-visible:outline-2"
           >
             {ACTION_TYPES.map((t) => (
@@ -141,8 +146,8 @@ export default function PulsePage() {
               </option>
             ))}
           </select>
-          <span className="text-xs text-[var(--color-muted-foreground)]">
-            {loading ? 'Carico…' : `${total} eventi`}
+          <span role="status" className="text-xs text-[var(--color-muted-foreground)]">
+            {loading ? 'Carico…' : loadError ? '' : `${total} ${total === 1 ? 'evento' : 'eventi'}`}
           </span>
         </div>
 
@@ -151,8 +156,12 @@ export default function PulsePage() {
         ) : !loading && activity.length === 0 ? (
           <EmptyState
             icon={Pulse}
-            title="Nessuna attività"
-            description="Le operazioni della memoria di Jarvis appariranno qui."
+            title={actionType ? 'Nessuna attività di questo tipo' : 'Nessuna attività'}
+            description={
+              actionType
+                ? 'Scegli “Tutti” per vedere il resto.'
+                : 'Le operazioni della memoria di Jarvis appariranno qui.'
+            }
           />
         ) : (
           <div className="divide-y divide-[var(--brain-border)] overflow-hidden rounded-xl border border-[var(--brain-border)]">
@@ -178,11 +187,12 @@ export default function PulsePage() {
                       >
                         <Icon
                           size={13}
-                          style={{ color: isError ? 'var(--brain-error)' : 'var(--brain-accent)' }}
+                          style={{ color: isError ? 'var(--brain-error)' : 'var(--brand-text)' }}
+                          aria-hidden
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-[var(--color-foreground)]">
+                        <p className="line-clamp-2 text-sm break-words text-[var(--color-foreground)]">
                           {describe(a.description)}
                         </p>
                         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--color-muted-foreground)]">

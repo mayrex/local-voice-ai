@@ -2,33 +2,25 @@
 
 import { useEffect, useState } from 'react';
 import { Trash, X } from '@phosphor-icons/react';
-import { ActionNotice } from '@/components/shared/load-error';
+import { useConfirm } from '@/components/shared/confirm-dialog';
+import { ActionNotice, LoadError } from '@/components/shared/load-error';
 import { Modal } from '@/components/shared/modal';
 import { fetchJson, sendOk } from '@/lib/fetch-json';
+import { TEAM_LABELS, runStatus } from '@/lib/run-status';
 import type { Run } from './TaskBoard';
 
-interface RunDetail extends Run {
-  output?: string;
-  error?: string;
-  steps?: { agent: string; action: string; result?: string; timestamp: string }[];
-  team_template?: string;
+// Same field names as GET /api/runs/{id} (local_voice_ai/api_agents.py).
+interface RunTask {
+  id: string;
+  title: string;
+  agent_id: string;
+  status: string;
+  output?: string | null;
+  error?: string | null;
 }
 
-function statusColor(status: string): string {
-  switch (status) {
-    case 'PENDING':
-      return 'text-yellow-500';
-    case 'RUNNING':
-      return 'text-violet-400 animate-pulse';
-    case 'REVIEW':
-      return 'text-blue-400';
-    case 'COMPLETED':
-      return 'text-green-500';
-    case 'FAILED':
-      return 'text-red-500';
-    default:
-      return 'text-gray-500';
-  }
+interface RunDetail extends Run {
+  tasks?: RunTask[];
 }
 
 interface RunInspectorProps {
@@ -40,13 +32,21 @@ interface RunInspectorProps {
 export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
   const [run, setRun] = useState<RunDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     const fetchRun = () => {
       fetchJson<RunDetail>(`/api/runs/${encodeURIComponent(runId)}`)
-        .then(setRun)
-        .catch(console.error)
+        .then((d) => {
+          setRun(d);
+          setLoadError(false);
+        })
+        .catch((e) => {
+          console.error(e);
+          setLoadError(true);
+        })
         .finally(() => setLoading(false));
     };
     fetchRun();
@@ -55,7 +55,7 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
   }, [runId]);
 
   const handleDelete = async () => {
-    if (!confirm('Eliminare questa missione?')) return;
+    if (!(await confirm({ title: 'Eliminare questa missione?' }))) return;
     setDeleteError('');
     try {
       await sendOk(`/api/runs/${encodeURIComponent(runId)}`, { method: 'DELETE' });
@@ -89,9 +89,12 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
             Carico…
           </p>
         ) : !run ? (
-          <p id="run-inspector-title" className="text-sm text-[var(--brain-error)]">
-            Missione non trovata.
-          </p>
+          <div className="pr-8">
+            <h2 id="run-inspector-title" className="sr-only">
+              Missione
+            </h2>
+            <LoadError what="la missione" />
+          </div>
         ) : (
           <>
             <h2
@@ -101,76 +104,87 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
               {run.title}
             </h2>
             <div className="mt-1 flex items-center gap-3">
-              <span className={`text-xs font-medium ${statusColor(run.status)}`}>{run.status}</span>
-              {run.agent_name && (
-                <span className="text-xs text-[var(--color-muted-foreground)]">
-                  {run.agent_name}
+              <span className="text-xs font-medium" style={{ color: runStatus(run.status).color }}>
+                {runStatus(run.status).label}
+              </span>
+              {loadError && (
+                <span role="status" className="text-xs text-[var(--color-muted-foreground)]">
+                  Aggiornamento in pausa: Jarvis non risponde.
                 </span>
               )}
               {run.team_template && (
                 <span className="rounded-full bg-[var(--brain-accent)]/20 px-2 py-0.5 text-xs text-[var(--brand-text)]">
-                  {run.team_template}
+                  {TEAM_LABELS[run.team_template] ?? run.team_template}
                 </span>
               )}
             </div>
 
-            {run.user_request && (
+            {run.description && (
               <div className="mt-4">
                 <p className="mb-1 text-xs font-medium text-[var(--color-muted-foreground)]">
                   Richiesta
                 </p>
-                <p className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] p-3 text-sm text-[var(--color-foreground)]">
-                  {run.user_request}
+                <p className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] p-3 text-sm break-words whitespace-pre-wrap text-[var(--color-foreground)]">
+                  {run.description}
                 </p>
               </div>
             )}
 
-            {run.output && (
+            {run.final_output ? (
               <div className="mt-4">
                 <p className="mb-1 text-xs font-medium text-[var(--color-muted-foreground)]">
-                  Output
+                  Risultato
                 </p>
-                <pre className="max-h-40 overflow-y-auto rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] p-3 text-xs whitespace-pre-wrap text-[var(--color-foreground)]">
-                  {run.output}
-                </pre>
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Risultato"
+                  className="max-h-[40dvh] overflow-y-auto rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] p-3 text-sm leading-relaxed break-words whitespace-pre-wrap text-[var(--color-foreground)]"
+                >
+                  {run.final_output}
+                </div>
               </div>
+            ) : (
+              run.status === 'COMPLETED' && (
+                <p className="mt-4 text-sm text-[var(--color-muted-foreground)]">
+                  La missione è finita senza un risultato scritto.
+                </p>
+              )
             )}
 
-            {run.error && (
-              <div className="mt-4">
-                <p className="mb-1 text-xs font-medium text-red-400">Errore</p>
-                <pre className="max-h-32 overflow-y-auto rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs whitespace-pre-wrap text-red-400">
-                  {run.error}
-                </pre>
-              </div>
-            )}
-
-            {run.steps && run.steps.length > 0 && (
+            {run.tasks && run.tasks.length > 0 && (
               <div className="mt-4">
                 <p className="mb-2 text-xs font-medium text-[var(--color-muted-foreground)]">
-                  Passi ({run.steps.length})
+                  Attività ({run.tasks.length})
                 </p>
-                <div className="flex max-h-48 flex-col gap-2 overflow-y-auto">
-                  {run.steps.map((step, i) => (
-                    <div
-                      key={i}
-                      className="rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] p-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-violet-400">{step.agent}</span>
-                        <span className="text-xs text-[var(--color-muted-foreground)]">
-                          {new Date(step.timestamp).toLocaleTimeString('it-IT')}
+                <ul className="divide-y divide-[var(--brain-border)] rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)]">
+                  {run.tasks.map((task) => (
+                    <li key={task.id} className="p-3 text-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0 font-medium break-words text-[var(--color-foreground)]">
+                          {task.title}
+                        </span>
+                        <span className="shrink-0" style={{ color: runStatus(task.status).color }}>
+                          {runStatus(task.status).label}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-[var(--color-foreground)]">{step.action}</p>
-                      {step.result && (
-                        <p className="mt-0.5 text-xs text-[var(--color-muted-foreground)]">
-                          {step.result}
-                        </p>
+                      <p className="mt-0.5 text-[var(--color-muted-foreground)]">{task.agent_id}</p>
+                      {task.error && (
+                        <p className="mt-1 break-words text-[var(--brain-error)]">{task.error}</p>
                       )}
-                    </div>
+                      {task.output && (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer text-[var(--brand-text)]">
+                            Mostra il testo prodotto
+                          </summary>
+                          <p className="mt-1 break-words whitespace-pre-wrap text-[var(--color-foreground)]">
+                            {task.output}
+                          </p>
+                        </details>
+                      )}
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             )}
 
@@ -187,6 +201,7 @@ export function RunInspector({ runId, onClose, onDeleted }: RunInspectorProps) {
           </>
         )}
       </div>
+      {confirmDialog}
     </Modal>
   );
 }

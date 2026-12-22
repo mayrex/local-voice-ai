@@ -13,8 +13,8 @@ from typing import Optional
 
 from .application_detector import get_active_app
 from .context_manager import ContextManager
-from .exceptions import DesktopVisionError, PrivacyBlockedError, VisionProviderError
-from .models import AppInfo, TeachMode, WatchMode, WidgetState
+from .exceptions import PrivacyBlockedError, VisionProviderError
+from .models import TeachMode, WatchMode
 from .overlay import OverlayWindow
 from .teach_mode import TeachModeEngine
 from .vision import VisionEngine
@@ -45,7 +45,6 @@ class DesktopVisionSystem:
         self._teach_engine: Optional[TeachModeEngine] = None
         self._overlay: Optional[OverlayWindow] = None
         self._initialized = False
-        self._proactive_callback = None  # type: ignore[assignment]
 
     def _ensure_initialized(self) -> None:
         if self._initialized:
@@ -191,13 +190,6 @@ class DesktopVisionSystem:
             return {"error": "Watcher non inizializzato"}
         await self._watcher.stop()
         return {"watch_mode": "disabled", "status": "fermato"}
-
-    async def pause_watch(self) -> dict:
-        """Pause screen watching without stopping."""
-        self._ensure_initialized()
-        if self._watcher:
-            self._watcher.pause()
-        return {"watch_mode": "paused"}
 
     # ------------------------------------------------------------------
     # Teach mode

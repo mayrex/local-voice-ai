@@ -32,14 +32,6 @@ class BrainSystem:
             "enabled" if embeddings_available() else "disabled (FTS only)",
         )
 
-    @property
-    def db_path(self) -> str:
-        return get_db_path()
-
-    @property
-    def embeddings_enabled(self) -> bool:
-        return embeddings_available()
-
 
 def get_brain_system() -> BrainSystem:
     """Return (and lazily initialize) the global BrainSystem singleton."""

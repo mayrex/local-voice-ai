@@ -333,7 +333,8 @@ export function EntryExperience() {
   );
 
   return (
-    <>
+    // data-story: the text grows with the screen (globals.css); the album has its own measures.
+    <main data-story={appPhase === 'album' ? undefined : ''}>
       <div ref={wrapperRef} inert={appPhase !== 'entry'} onClick={() => startAudio(STORY_MUSIC)}>
         {/* Fixed BH layer — always in viewport */}
         <div
@@ -520,7 +521,7 @@ export function EntryExperience() {
                     startAudio(STORY_MUSIC);
                     window.scrollTo({
                       top: (secondBeat.current?.start ?? 0) + 160,
-                      behavior: 'smooth',
+                      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
                     });
                   }}
                   style={STORY_BTN}
@@ -561,8 +562,8 @@ export function EntryExperience() {
               zIndex: 2,
             }}
           >
-            {/* Photo + text side by side: the photos are phone portraits, so a portrait frame
-                keeps the faces whole and the caption sits beside it on a landscape screen. */}
+            {/* Photo + text side by side. Each frame has its photo's own shape, so nobody in a
+                group is cut off, and leaves the caption at least 18rem. */}
             <div
               ref={(el) => {
                 stationPhotoRefs.current[i] = el;
@@ -594,14 +595,17 @@ export function EntryExperience() {
                 <Image
                   src={station.photo}
                   alt={station.alt}
-                  width={480}
-                  height={600}
+                  width={Math.round(900 * Math.min(1, station.ratio))}
+                  height={Math.round(900 / Math.max(1, station.ratio))}
                   style={{
                     objectFit: 'cover',
                     display: 'block',
-                    width: 'min(480px, 40vw, calc(70vh * 0.8))',
+                    width:
+                      station.ratio > 1
+                        ? `min(75rem, 54vw, calc(66vh * ${station.ratio}))`
+                        : 'min(30rem, 40vw, calc(70vh * 0.8))',
                     height: 'auto',
-                    aspectRatio: '4 / 5',
+                    aspectRatio: station.ratio,
                   }}
                 />
               </div>
@@ -612,6 +616,7 @@ export function EntryExperience() {
                 }}
                 style={{
                   maxWidth: '26rem',
+                  minWidth: 'min(18rem, 30vw)',
                   textAlign: 'left',
                   // The zoomed disk lands behind the caption: a dark plate keeps it legible.
                   background: 'rgba(5, 3, 12, 0.78)',
@@ -718,6 +723,6 @@ export function EntryExperience() {
         onSkip={goToJarvis}
         showSkip={!(appPhase === 'wrapped' && wrappedAtEnd)}
       />
-    </>
+    </main>
   );
 }

@@ -84,13 +84,3 @@ class CursorContext:
     region: Optional[ScreenRegion] = None
     timestamp: datetime = field(default_factory=datetime.now)
     is_stable: bool = False
-
-
-@dataclass
-class OverlayCommand:
-    command: str   # "move" | "set_state" | "set_text" | "show" | "hide" | "destroy"
-    x: int = 0
-    y: int = 0
-    state: WidgetState = WidgetState.IDLE
-    text: str = ""
-    title: str = ""

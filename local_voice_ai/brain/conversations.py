@@ -86,11 +86,6 @@ def _add_message_sync(conversation_id: str, data: MessageCreate) -> Message:
                 json.dumps(data.tools_used),
             ),
         )
-        # Keep FTS in sync
-        conn.execute(
-            "INSERT INTO messages_fts(id, conversation_id, content) VALUES (?,?,?)",
-            (msg_id, conversation_id, data.content),
-        )
         # Update message count
         conn.execute(
             "UPDATE conversations SET message_count = message_count + 1 WHERE id=?",

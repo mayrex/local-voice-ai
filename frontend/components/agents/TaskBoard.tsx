@@ -1,52 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { Clock } from '@phosphor-icons/react';
-import { fetchJson } from '@/lib/fetch-json';
 
+// Same field names as GET /api/runs (local_voice_ai/api_agents.py).
 export interface Run {
   id: string;
   title: string;
-  status: 'PENDING' | 'RUNNING' | 'REVIEW' | 'COMPLETED' | 'FAILED';
-  agent_id?: string;
-  agent_name?: string;
+  description?: string;
+  status: string;
+  agent_ids?: string[];
+  team_template?: string | null;
   created_at: string;
-  updated_at?: string;
-  user_request?: string;
-}
-
-function statusColor(status: Run['status']): string {
-  switch (status) {
-    case 'PENDING':
-      return 'text-yellow-500';
-    case 'RUNNING':
-      return 'text-violet-400 animate-pulse';
-    case 'REVIEW':
-      return 'text-blue-400';
-    case 'COMPLETED':
-      return 'text-green-500';
-    case 'FAILED':
-      return 'text-red-500';
-    default:
-      return 'text-gray-500';
-  }
-}
-
-function columnBorderColor(status: Run['status']): string {
-  switch (status) {
-    case 'PENDING':
-      return 'border-yellow-500/30';
-    case 'RUNNING':
-      return 'border-violet-400/30';
-    case 'REVIEW':
-      return 'border-blue-400/30';
-    case 'COMPLETED':
-      return 'border-green-500/30';
-    case 'FAILED':
-      return 'border-red-500/30';
-    default:
-      return 'border-[var(--brain-border)]';
-  }
+  final_output?: string | null;
 }
 
 function elapsedTime(createdAt: string): string {
@@ -59,40 +24,31 @@ function elapsedTime(createdAt: string): string {
   return `${Math.floor(hours / 24)}g`;
 }
 
-const COLUMNS: { status: Run['status']; label: string }[] = [
-  { status: 'PENDING', label: 'In attesa' },
-  { status: 'RUNNING', label: 'In esecuzione' },
-  { status: 'REVIEW', label: 'Revisione' },
-  { status: 'COMPLETED', label: 'Completati' },
-  { status: 'FAILED', label: 'Falliti' },
+const COLUMNS: { label: string; color: string; statuses: string[] }[] = [
+  {
+    label: 'In attesa',
+    color: 'var(--brain-warning)',
+    statuses: ['PENDING', 'PLANNING', 'READY', 'BLOCKED', 'WAITING_APPROVAL'],
+  },
+  { label: 'In esecuzione', color: 'var(--brand-text)', statuses: ['RUNNING'] },
+  { label: 'In revisione', color: 'var(--brand-text)', statuses: ['REVIEW'] },
+  { label: 'Completate', color: 'var(--brain-success)', statuses: ['COMPLETED'] },
+  { label: 'Fallite', color: 'var(--brain-error)', statuses: ['FAILED'] },
 ];
 
 interface TaskBoardProps {
+  runs: Run[];
   onSelectRun?: (run: Run) => void;
 }
 
-export function TaskBoard({ onSelectRun }: TaskBoardProps) {
-  const [runs, setRuns] = useState<Run[]>([]);
-
-  useEffect(() => {
-    const fetchRuns = () => {
-      fetchJson<Run[] | { items?: Run[] }>('/api/runs')
-        .then((d) => setRuns(Array.isArray(d) ? d : (d.items ?? [])))
-        .catch(console.error);
-    };
-    fetchRuns();
-    const id = setInterval(fetchRuns, 5000);
-    return () => clearInterval(id);
-  }, []);
-
-  const grouped = COLUMNS.map(({ status, label }) => ({
-    status,
-    label,
-    items: runs.filter((r) => r.status === status),
+export function TaskBoard({ runs, onSelectRun }: TaskBoardProps) {
+  const grouped = COLUMNS.map((column) => ({
+    ...column,
+    items: runs.filter((r) => column.statuses.includes(r.status)),
   }));
 
   // Five empty columns read as noise: one sentence says the same thing.
-  if (runs.length === 0) {
+  if (grouped.every((column) => column.items.length === 0)) {
     return (
       <p className="rounded-xl border border-dashed border-[var(--brain-border)] px-4 py-6 text-center text-sm text-[var(--color-muted-foreground)]">
         Nessuna missione per ora. Avviane una con “Nuova missione”.
@@ -102,13 +58,15 @@ export function TaskBoard({ onSelectRun }: TaskBoardProps) {
 
   return (
     <div className="flex gap-3 overflow-x-auto pb-2">
-      {grouped.map(({ status, label, items }) => (
+      {grouped.map(({ label, color, items }) => (
         <div
-          key={status}
-          className={`flex min-w-[180px] flex-1 flex-col gap-2 rounded-xl border ${columnBorderColor(status)} bg-[var(--brain-surface)] p-3`}
+          key={label}
+          className="flex min-w-[180px] flex-1 flex-col gap-2 rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-3"
         >
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-medium ${statusColor(status)}`}>{label}</span>
+            <h3 className="text-xs font-medium" style={{ color }}>
+              {label}
+            </h3>
             <span className="text-xs text-[var(--color-muted-foreground)]">{items.length}</span>
           </div>
           <div className="flex flex-col gap-2">
@@ -122,11 +80,6 @@ export function TaskBoard({ onSelectRun }: TaskBoardProps) {
                 <p className="line-clamp-2 text-xs font-medium text-[var(--color-foreground)]">
                   {run.title}
                 </p>
-                {run.agent_name && (
-                  <p className="mt-1 text-xs text-[var(--color-muted-foreground)]">
-                    {run.agent_name}
-                  </p>
-                )}
                 <div className="mt-1 flex items-center gap-1 text-xs text-[var(--color-muted-foreground)]">
                   <Clock size={10} aria-hidden />
                   <span>{elapsedTime(run.created_at)}</span>

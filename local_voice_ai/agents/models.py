@@ -43,6 +43,7 @@ class AgentDef:
     model: str
     tool_names: list[str] = field(default_factory=list)
     max_tokens: int = 4096
+    enabled: bool = True
 
 
 @dataclass
@@ -62,18 +63,6 @@ class TaskSpec:
     completed_at: str | None = None
     error: str | None = None
     output: str | None = None
-
-
-@dataclass
-class RunRecord:
-    id: str
-    title: str
-    description: str | None
-    status: TaskStatus
-    team_template: str | None
-    created_at: str
-    completed_at: str | None
-    final_output: str | None
 
 
 @dataclass

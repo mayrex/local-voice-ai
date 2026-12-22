@@ -11,7 +11,6 @@ requires-python = ">=3.11"
 dependencies = [
     # Agent framework
     "livekit-agents[google,images,openai,silero,turn-detector]~=1.8",
-    "livekit-plugins-noise-cancellation~=0.2",
     "livekit-api>=0.8",
     "livekit-wakeword>=0.2",  # optional wake word gate (numpy + onnxruntime only)
     "python-dotenv",

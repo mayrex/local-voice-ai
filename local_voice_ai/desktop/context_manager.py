@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import time
 from datetime import datetime
 from typing import Optional
 
@@ -63,11 +62,6 @@ class ContextManager:
             if self._context:
                 self._context.is_valid = False
 
-    async def get_or_none(self) -> Optional[ScreenContext]:
-        """Return the context even if expired — useful for background tasks."""
-        async with self._lock:
-            return self._context
-
     @property
     def has_valid_context(self) -> bool:
         if self._context is None:
@@ -79,8 +73,3 @@ class ContextManager:
         if self._context:
             return self._context.app_info
         return None
-
-    def get_last_description(self) -> str:
-        if self._context and self._context.vision_result:
-            return self._context.vision_result.description
-        return ""

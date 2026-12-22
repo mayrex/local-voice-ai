@@ -16,6 +16,7 @@ import secrets
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -25,6 +26,8 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from livekit import api as lk_api
 from starlette.background import BackgroundTask
+from starlette.middleware.gzip import GZipMiddleware
+from starlette.types import Receive, Scope, Send
 
 from .api_agents import agents_router, calendar_router, ws_router
 from .api_brain import router as brain_router
@@ -220,11 +223,25 @@ def _mount_gateway(app: FastAPI, cfg: Config) -> None:
         return JSONResponse({"object": "list", "data": entries})
 
 
+class _AssetGZip(GZipMiddleware):
+    """Compress the site's text assets only.
+
+    API answers may be streams and music is read in ranges: gzip would break both.
+    """
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"].endswith((".js", ".css", ".svg", ".txt")):
+            await super().__call__(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
 def build_app(
     cfg: Config,
     status_provider: Callable[[], list[dict[str, Any]]] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="local-voice-ai", version="0.1.0", lifespan=_gateway_lifespan(cfg))
+    app.add_middleware(_AssetGZip, minimum_size=1024)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(cfg.client_origins),
@@ -290,14 +307,14 @@ def build_app(
         _mount_gateway(app, cfg)
 
     if cfg.frontend_dir:
-        # SPA-style: serve static export, falling back to index.html for unknown paths.
+        # Serve the static export; unknown paths get its 404 page.
         static = StaticFiles(directory=cfg.frontend_dir, html=True)
 
         @app.get("/{path:path}")
         async def spa(path: str, request: Request) -> Any:
             # Next's static export writes routes as "<route>.html". With a 404.html present,
             # StaticFiles(html=True) *returns* a 404 response instead of raising, so the exact
-            # path must be tried first, then "<path>.html", then the SPA entry point.
+            # path must be tried first, then "<path>.html", then the 404 page.
             candidates = [path or "index.html"]
             if path and not path.endswith(".html"):
                 candidates.append(f"{path.rstrip('/')}.html")
@@ -308,6 +325,9 @@ def build_app(
                     continue
                 if response.status_code != 404:
                     return response
+            not_found = Path(cfg.frontend_dir) / "404.html"
+            if not_found.is_file():
+                return FileResponse(not_found, status_code=404)
             return FileResponse(f"{cfg.frontend_dir}/index.html")
 
     return app

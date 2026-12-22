@@ -14,7 +14,6 @@ from datetime import datetime
 from typing import Any
 
 from .database import get_connection
-from .exceptions import BrainError
 from .models import GraphEntity, GraphEntityType, GraphRelationship, GraphRelationType
 from .utils import _now_iso
 
@@ -132,23 +131,6 @@ def _list_entities_sync(
             params + [limit, offset],
         ).fetchall()
         return [_row_to_entity(r) for r in rows], total
-    finally:
-        conn.close()
-
-
-def _list_relationships_sync(
-    entity_id: str | None = None,
-) -> list[GraphRelationship]:
-    conn = get_connection()
-    try:
-        if entity_id:
-            rows = conn.execute(
-                "SELECT * FROM graph_relationships WHERE from_entity_id=? OR to_entity_id=?",
-                (entity_id, entity_id),
-            ).fetchall()
-        else:
-            rows = conn.execute("SELECT * FROM graph_relationships").fetchall()
-        return [_row_to_rel(r) for r in rows]
     finally:
         conn.close()
 
@@ -348,10 +330,6 @@ async def delete_entity(entity_id: str) -> None:
     await asyncio.to_thread(_delete_entity_sync, entity_id)
 
 
-async def list_relationships(entity_id: str | None = None) -> list[GraphRelationship]:
-    return await asyncio.to_thread(_list_relationships_sync, entity_id)
-
-
 async def add_entity(
     name: str,
     entity_type: str,
@@ -359,14 +337,3 @@ async def add_entity(
     source_id: str | None = None,
 ) -> GraphEntity:
     return await asyncio.to_thread(_upsert_entity_sync, name, entity_type, description, source_id, 1.0)
-
-
-async def add_relationship(
-    from_entity_id: str,
-    to_entity_id: str,
-    relation_type: str,
-    source: str | None = None,
-) -> GraphRelationship:
-    return await asyncio.to_thread(
-        _add_relationship_sync, from_entity_id, to_entity_id, relation_type, 1.0, source
-    )

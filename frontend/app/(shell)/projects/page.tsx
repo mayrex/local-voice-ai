@@ -11,6 +11,8 @@ import {
   Trash,
   X,
 } from '@phosphor-icons/react';
+import { useConfirm } from '@/components/shared/confirm-dialog';
+import { DetailPanel } from '@/components/shared/detail-panel';
 import { EmptyState } from '@/components/shared/empty-state';
 import { ActionNotice, LoadError } from '@/components/shared/load-error';
 import { Modal } from '@/components/shared/modal';
@@ -38,7 +40,7 @@ interface ProjectFormProps {
 function ProjectForm({ project, onSave, onClose }: ProjectFormProps) {
   const [name, setName] = useState(project?.name ?? '');
   const [description, setDescription] = useState(project?.description ?? '');
-  const [color, setColor] = useState(project?.color ?? '#4F7FFF');
+  const [color, setColor] = useState(project?.color ?? '#7c3aed');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
@@ -167,6 +169,8 @@ export default function ProjectsPage() {
   const [editing, setEditing] = useState<Project | null>(null);
   const [selected, setSelected] = useState<Project | null>(null);
 
+  const { confirm, confirmDialog } = useConfirm();
+
   const fetchProjects = () => {
     setLoading(true);
     setLoadError(false);
@@ -183,8 +187,8 @@ export default function ProjectsPage() {
     fetchProjects();
   }, []);
 
-  const remove = async (id: string) => {
-    if (!confirm('Eliminare questo progetto?')) return;
+  const remove = async ({ id, name }: Project) => {
+    if (!(await confirm({ title: `Eliminare «${name}»?` }))) return;
     setNotice(null);
     try {
       await sendOk(`/api/brain/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -202,7 +206,7 @@ export default function ProjectsPage() {
   );
 
   return (
-    <div className="p-6">
+    <div className="p-6 pb-20">
       <div className="mx-auto max-w-6xl">
         <PageHeader
           title="Progetti"
@@ -213,15 +217,16 @@ export default function ProjectsPage() {
               className="flex items-center gap-2 rounded-lg bg-[var(--brain-accent)] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] focus-visible:outline-2"
             >
               <FolderPlus size={14} />
-              {notice && (
-                <div className="mb-4">
-                  <ActionNotice tone={notice.tone} text={notice.text} />
-                </div>
-              )}
               Nuovo progetto
             </button>
           }
         />
+
+        {notice && (
+          <div className="mb-4">
+            <ActionNotice tone={notice.tone} text={notice.text} />
+          </div>
+        )}
 
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
           <MagnifyingGlass size={14} aria-hidden className="text-[var(--color-muted-foreground)]" />
@@ -241,6 +246,11 @@ export default function ProjectsPage() {
               <LoadError what="i progetti" onRetry={fetchProjects} />
             ) : loading ? (
               <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
+            ) : filtered.length === 0 && projects.length > 0 ? (
+              <EmptyState
+                icon={MagnifyingGlass}
+                title={`Nessun progetto corrisponde a “${search}”`}
+              />
             ) : filtered.length === 0 ? (
               <EmptyState
                 icon={FolderOpen}
@@ -257,63 +267,82 @@ export default function ProjectsPage() {
                 }
               />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div
+                className={cn(
+                  'grid grid-cols-1 gap-3 sm:grid-cols-2',
+                  !selected && 'lg:grid-cols-3'
+                )}
+              >
                 {filtered.map((p) => (
                   <article
                     key={p.id}
                     onClick={() => setSelected(p)}
                     className={cn(
-                      'group flex cursor-pointer flex-col gap-3 rounded-xl border p-4 transition-colors',
+                      'flex min-w-0 cursor-pointer flex-col gap-3 rounded-xl border p-4 transition-colors',
                       selected?.id === p.id
                         ? 'border-[var(--brain-accent)] bg-[var(--brain-surface-hover)]'
                         : 'border-[var(--brain-border)] bg-[var(--brain-surface)] hover:bg-[var(--brain-surface-hover)]'
                     )}
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
                           className="h-3 w-3 shrink-0 rounded-full"
                           style={{ background: p.color || 'var(--brain-accent)' }}
                         />
-                        <h3 className="truncate text-sm font-medium text-[var(--color-foreground)]">
-                          {p.name}
-                        </h3>
+                        <h2 className="min-w-0 text-sm font-medium text-[var(--color-foreground)]">
+                          {/* The whole card is clickable; this button is the same action for the keyboard. */}
+                          <button
+                            type="button"
+                            aria-pressed={selected?.id === p.id}
+                            className="line-clamp-2 w-full cursor-pointer text-left break-words"
+                          >
+                            {p.name}
+                          </button>
+                        </h2>
                       </div>
                       <div
-                        className="flex shrink-0 items-center gap-1 opacity-50 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+                        className="flex shrink-0 items-center gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
                           onClick={() => setEditing(p)}
                           aria-label={`Modifica ${p.name}`}
-                          className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
+                          className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2 pointer-coarse:size-10"
                         >
-                          <PencilSimple size={12} />
+                          <PencilSimple size={14} aria-hidden />
                         </button>
                         <button
-                          onClick={() => remove(p.id)}
+                          onClick={() => remove(p)}
                           aria-label={`Elimina ${p.name}`}
-                          className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--brain-error)] focus-visible:outline-2"
+                          className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--brain-error)] focus-visible:outline-2 pointer-coarse:size-10"
                         >
-                          <Trash size={12} />
+                          <Trash size={14} aria-hidden />
                         </button>
                       </div>
                     </div>
                     {p.description && (
-                      <p className="line-clamp-2 text-xs text-[var(--color-muted-foreground)]">
+                      <p className="line-clamp-2 text-xs break-words text-[var(--color-muted-foreground)]">
                         {p.description}
                       </p>
                     )}
-                    <div className="flex items-center gap-3 text-xs text-[var(--color-muted-foreground)]">
-                      <span className="flex items-center gap-1">
-                        <Brain size={11} />
-                        {p.memory_count ?? 0}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <ChatCircle size={11} />
-                        {p.conversation_count ?? 0}
-                      </span>
-                    </div>
+                    {/* The API may leave the counts out: say nothing rather than a false 0. */}
+                    {(p.memory_count !== undefined || p.conversation_count !== undefined) && (
+                      <div className="flex items-center gap-3 text-xs text-[var(--color-muted-foreground)]">
+                        {p.memory_count !== undefined && (
+                          <span className="flex items-center gap-1" title="Memorie">
+                            <Brain size={11} aria-label="Memorie" />
+                            {p.memory_count}
+                          </span>
+                        )}
+                        {p.conversation_count !== undefined && (
+                          <span className="flex items-center gap-1" title="Conversazioni">
+                            <ChatCircle size={11} aria-label="Conversazioni" />
+                            {p.conversation_count}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>
@@ -321,26 +350,28 @@ export default function ProjectsPage() {
           </div>
 
           {selected && (
-            <aside className="w-64 shrink-0 self-start rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-4">
-              <div className="mb-3 flex items-start justify-between">
+            <DetailPanel label="Dettaglio del progetto">
+              <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
                     className="h-3 w-3 shrink-0 rounded-full"
                     style={{ background: selected.color || 'var(--brain-accent)' }}
                   />
-                  <p className="truncate text-sm font-semibold text-[var(--color-foreground)]">
+                  <h2 className="min-w-0 text-sm font-semibold break-words text-[var(--color-foreground)]">
                     {selected.name}
-                  </p>
+                  </h2>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Chiudi dettagli"
                   onClick={() => setSelected(null)}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
+                  className="flex size-7 shrink-0 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
                 >
-                  <X size={12} />
+                  <X size={14} aria-hidden />
                 </button>
               </div>
               {selected.description && (
-                <p className="mb-3 text-xs text-[var(--color-foreground)]">
+                <p className="mb-3 text-xs break-words text-[var(--color-foreground)]">
                   {selected.description}
                 </p>
               )}
@@ -352,7 +383,7 @@ export default function ProjectsPage() {
                   </dd>
                 </div>
               </dl>
-            </aside>
+            </DetailPanel>
           )}
         </div>
 
@@ -370,6 +401,7 @@ export default function ProjectsPage() {
             }}
           />
         )}
+        {confirmDialog}
       </div>
     </div>
   );

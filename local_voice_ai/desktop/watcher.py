@@ -9,14 +9,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from datetime import datetime
 from typing import Callable, Optional
 
 from .application_detector import get_active_app
-from .capture import compute_image_hash, hash_distance
+from .capture import hash_distance
 from .context_manager import ContextManager
 from .exceptions import PrivacyBlockedError, ScreenCaptureError, VisionProviderError
-from .models import AppInfo, WatchMode
+from .models import WatchMode
 from .privacy import capture_allowed
 from .vision import VisionEngine
 

@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Literal
+from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -128,12 +128,18 @@ async def list_memories(
     status: str = Query("active"),
     category: str | None = Query(None),
     project_id: str | None = Query(None),
+    search: str | None = Query(None),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> JSONResponse:
     _ensure_brain()
     memories, total = await _memory.list_memories(
-        status=status, category=category, project_id=project_id, limit=limit, offset=offset
+        status=status,
+        category=category,
+        project_id=project_id,
+        search=search,
+        limit=limit,
+        offset=offset,
     )
     return JSONResponse({
         "items": [m.model_dump(mode="json") for m in memories],

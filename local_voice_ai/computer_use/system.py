@@ -66,7 +66,6 @@ class ComputerUseSystem:
         self._require_enabled()
 
         def _work():
-            import mss
 
             from . import mouse as _mouse
             from . import windows as _win
@@ -257,15 +256,6 @@ class ComputerUseSystem:
     # ------------------------------------------------------------------
     # Window management
     # ------------------------------------------------------------------
-
-    async def _find_window_or_error(self, title_fragment: str) -> dict | None:
-        """Find a window, returning an error dict if not found."""
-        from . import windows as _win
-
-        win = await asyncio.to_thread(_win.find_window, title_fragment)
-        if not win:
-            return {"error": f"No window found matching '{title_fragment}'"}
-        return None
 
     async def focus_app_window(self, title_fragment: str) -> dict:
         self._require_enabled()

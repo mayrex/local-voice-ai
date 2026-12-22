@@ -1,9 +1,13 @@
 import asyncio
-
-import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from local_voice_ai.agents.models import TaskStatus, AgentDef, TaskSpec, RunRecord, AgentMessage, MessageType
+import pytest
+
+from local_voice_ai.agents.models import (
+    AgentDef,
+    TaskSpec,
+    TaskStatus,
+)
 from local_voice_ai.agents.registry import AgentRegistry, get_registry
 
 
@@ -54,7 +58,7 @@ async def test_openrouter_provider_calls_openai_client(monkeypatch):
 
 
 def test_get_provider_missing_key_raises():
-    from local_voice_ai.agents.providers import get_provider, ProviderUnavailableError
+    from local_voice_ai.agents.providers import ProviderUnavailableError, get_provider
     from local_voice_ai.config import Config
     cfg = Config.__new__(Config)
     cfg.openrouter_api_key = None
@@ -93,7 +97,6 @@ async def test_runtime_returns_string_result(monkeypatch, tmp_path):
     from local_voice_ai.agents.models import AgentDef, TaskSpec, TaskStatus
     from local_voice_ai.agents.runtime import AgentRuntime
     from local_voice_ai.agents.workspace import SharedWorkspace
-    from local_voice_ai.config import Config
 
     agent_def = AgentDef(id="researcher", name="Researcher", role="research",
                          description="", system_prompt="You research.",
@@ -124,7 +127,7 @@ async def test_runtime_tool_call_round_limit(monkeypatch, tmp_path):
     """Runtime must stop after MAX_TOOL_ROUNDS rounds even if the model keeps requesting tools."""
     monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
     from local_voice_ai.agents.models import AgentDef, TaskSpec, TaskStatus
-    from local_voice_ai.agents.runtime import AgentRuntime, MAX_TOOL_ROUNDS
+    from local_voice_ai.agents.runtime import MAX_TOOL_ROUNDS, AgentRuntime
     from local_voice_ai.agents.workspace import SharedWorkspace
 
     assert MAX_TOOL_ROUNDS == 10
@@ -214,3 +217,39 @@ async def test_message_bus_pubsub():
     await bus.publish(msg)
     received = await asyncio.wait_for(q.get(), timeout=1.0)
     assert received.content == "Found 3 libraries"
+
+
+def test_disabled_agent_hands_its_tasks_over():
+    def agent(agent_id: str, enabled: bool = True) -> AgentDef:
+        return AgentDef(id=agent_id, name=agent_id, role="r", description="", system_prompt="",
+                        provider="openrouter", model="m", enabled=enabled)
+
+    registry = AgentRegistry()
+    registry.register(agent("researcher"))
+    registry.register(agent("developer", enabled=False))
+    assert registry.resolve("developer").id == "researcher"
+    assert registry.resolve("unknown").id == "researcher"
+
+    registry.get("researcher").enabled = False
+    with pytest.raises(LookupError):
+        registry.resolve("developer")
+
+
+def test_patch_agent_enabled_is_kept(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from local_voice_ai.agents import registry as registry_module
+    from local_voice_ai.api_agents import agents_router
+
+    registry = AgentRegistry()
+    registry.register(AgentDef(id="a", name="A", role="r", description="", system_prompt="",
+                               provider="openrouter", model="m"))
+    monkeypatch.setattr(registry_module, "_registry", registry)
+    app = FastAPI()
+    app.include_router(agents_router)
+    client = TestClient(app)
+    assert client.get("/api/agents/a").json()["enabled"] is True
+    assert client.patch("/api/agents/a", json={"enabled": False}).status_code == 200
+    assert client.get("/api/agents/a").json()["enabled"] is False
+    assert client.patch("/api/agents/a", json={"enabled": "no"}).status_code == 422

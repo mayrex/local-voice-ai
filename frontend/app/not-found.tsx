@@ -1,7 +1,6 @@
 import Link from 'next/link';
 
-// Exported as out/404.html. The FastAPI SPA fallback serves index.html for unknown paths,
-// so this is mostly reached through client-side navigation to a route that does not exist.
+// Exported as out/404.html, which FastAPI (api.py) serves for unknown paths.
 export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[var(--color-background)] px-6 text-center">

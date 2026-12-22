@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useConfirm } from '@/components/shared/confirm-dialog';
 import { IF_IT_PERSISTS } from '@/lib/copy';
 
 interface MemoryEntry {
@@ -33,7 +34,13 @@ export default function AdminPage() {
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const { confirm, confirmDialog } = useConfirm();
   const photoInputRef = useRef<HTMLInputElement>(null);
+
+  // Outside the app shell, which names the window for the other pages.
+  useEffect(() => {
+    document.title = 'Gestione ricordi · Jarvis';
+  }, []);
 
   const fetchMemories = async () => {
     setListLoading(true);
@@ -56,7 +63,8 @@ export default function AdminPage() {
     }
   }, [adminKey]);
 
-  const handleLogin = async () => {
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!inputKey.trim()) return;
     setAuthLoading(true);
     setAuthError('');
@@ -90,7 +98,7 @@ export default function AdminPage() {
   };
 
   const handleDelete = async (m: MemoryEntry) => {
-    if (!window.confirm(`Eliminare «${m.title}»? L’operazione non si può annullare.`)) return;
+    if (!(await confirm({ title: `Eliminare «${m.title}»?` }))) return;
     setListError('');
     try {
       const r = await fetch(`/api/scrapbook/${encodeURIComponent(m.id)}`, {
@@ -180,14 +188,20 @@ export default function AdminPage() {
     return (
       <main
         className="flex min-h-screen items-center justify-center"
-        style={{ background: '#0a0a0f' }}
+        style={{ background: 'var(--color-background)' }}
       >
-        <div
+        <form
+          onSubmit={handleLogin}
           className="w-full max-w-sm rounded-2xl p-8"
-          style={{ background: '#0f0f1a', border: '1px solid rgba(139,92,246,0.3)' }}
+          style={{ background: 'var(--color-card)', border: '1px solid var(--brain-border)' }}
         >
-          <h1 className="mb-6 text-2xl font-bold text-violet-300">Admin Ricordi</h1>
-          <label htmlFor="admin-key" className="mb-1.5 block text-sm text-gray-300">
+          <h1 className="mb-6 text-2xl font-semibold text-[var(--color-foreground)]">
+            Admin Ricordi
+          </h1>
+          <label
+            htmlFor="admin-key"
+            className="mb-1.5 block text-sm text-[var(--color-muted-foreground)]"
+          >
             Chiave admin
           </label>
           <input
@@ -196,53 +210,61 @@ export default function AdminPage() {
             autoComplete="current-password"
             value={inputKey}
             onChange={(e) => setInputKey(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-            className="mb-4 w-full rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+            className="mb-4 w-full rounded-lg px-4 py-2 text-[var(--color-foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-text)]"
             style={{
-              background: 'rgba(255,255,255,0.08)',
-              border: '1px solid rgba(139,92,246,0.3)',
+              background: 'var(--brain-surface)',
+              border: '1px solid var(--brain-border)',
             }}
           />
           {authError && (
-            <p role="alert" className="mb-3 text-sm text-red-300">
+            <p role="alert" className="mb-3 text-sm text-[var(--brain-error)]">
               {authError}
             </p>
           )}
           <button
-            onClick={handleLogin}
+            type="submit"
             disabled={authLoading}
-            className="w-full rounded-lg py-2 font-semibold text-white transition-opacity disabled:opacity-50"
-            style={{ background: 'rgba(139,92,246,0.7)' }}
+            className="w-full rounded-lg bg-[var(--brand)] py-2 font-semibold text-white transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
           >
             {authLoading ? 'Accesso…' : 'Accedi'}
           </button>
           <Link
             href="/memories"
-            className="mt-4 block text-center text-sm text-violet-300 hover:underline"
+            className="mt-4 block text-center text-sm text-[var(--brand-text)] hover:underline"
           >
             Torna all’Universo dei Ricordi
           </Link>
-        </div>
+        </form>
       </main>
     );
   }
 
   // --- Admin panel ---
   return (
-    <main className="min-h-screen p-8 text-white" style={{ background: '#0a0a0f' }}>
-      <Link href="/memories" className="mb-4 inline-block text-sm text-violet-300 hover:underline">
+    <main
+      className="min-h-screen p-8 text-[var(--color-foreground)] max-sm:p-4"
+      style={{ background: 'var(--color-background)' }}
+    >
+      <Link
+        href="/memories"
+        className="mb-4 inline-block text-sm text-[var(--brand-text)] hover:underline"
+      >
         <span aria-hidden>← </span>Torna all’Universo dei Ricordi
       </Link>
-      <h1 className="mb-8 text-2xl font-bold text-violet-300">Gestione Ricordi</h1>
+      <h1 className="mb-8 text-2xl font-semibold text-[var(--color-foreground)]">
+        Gestione Ricordi
+      </h1>
 
       {/* Add form */}
       <div
         className="mb-10 rounded-2xl p-6"
-        style={{ background: '#0f0f1a', border: '1px solid rgba(139,92,246,0.3)' }}
+        style={{ background: 'var(--color-card)', border: '1px solid var(--brain-border)' }}
       >
-        <h2 className="mb-5 text-lg font-semibold text-violet-300">Aggiungi Ricordo</h2>
+        <h2 className="mb-5 text-lg font-semibold text-[var(--color-foreground)]">
+          Aggiungi Ricordo
+        </h2>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label htmlFor="f-title" className="-mb-2 text-sm text-gray-300">
+          <label htmlFor="f-title" className="-mb-2 text-sm text-[var(--color-muted-foreground)]">
             Titolo
           </label>
           <input
@@ -251,13 +273,13 @@ export default function AdminPage() {
             onChange={(e) => setFormTitle(e.target.value)}
             id="f-title"
             placeholder="Titolo"
-            className="rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+            className="rounded-lg px-4 py-2 text-[var(--color-foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-text)]"
             style={{
-              background: 'rgba(255,255,255,0.08)',
-              border: '1px solid rgba(139,92,246,0.2)',
+              background: 'var(--brain-surface)',
+              border: '1px solid var(--brain-border)',
             }}
           />
-          <label htmlFor="f-body" className="-mb-2 text-sm text-gray-300">
+          <label htmlFor="f-body" className="-mb-2 text-sm text-[var(--color-muted-foreground)]">
             Testo
           </label>
           <textarea
@@ -266,14 +288,14 @@ export default function AdminPage() {
             id="f-body"
             placeholder="Testo del ricordo…"
             rows={4}
-            className="rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+            className="rounded-lg px-4 py-2 text-[var(--color-foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-text)]"
             style={{
-              background: 'rgba(255,255,255,0.08)',
-              border: '1px solid rgba(139,92,246,0.2)',
+              background: 'var(--brain-surface)',
+              border: '1px solid var(--brain-border)',
               resize: 'vertical',
             }}
           />
-          <label htmlFor="f-date" className="-mb-2 text-sm text-gray-300">
+          <label htmlFor="f-date" className="-mb-2 text-sm text-[var(--color-muted-foreground)]">
             Data (opzionale)
           </label>
           <input
@@ -281,15 +303,15 @@ export default function AdminPage() {
             type="date"
             value={formDate}
             onChange={(e) => setFormDate(e.target.value)}
-            className="rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+            className="rounded-lg px-4 py-2 text-[var(--color-foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-text)]"
             style={{
-              background: 'rgba(255,255,255,0.08)',
-              border: '1px solid rgba(139,92,246,0.2)',
+              background: 'var(--brain-surface)',
+              border: '1px solid var(--brain-border)',
               colorScheme: 'dark',
             }}
           />
           <div className="flex items-center gap-4">
-            <label htmlFor="f-weight" className="text-sm text-gray-300">
+            <label htmlFor="f-weight" className="text-sm text-[var(--color-muted-foreground)]">
               Importanza: {formWeight} su 5
             </label>
             <input
@@ -299,11 +321,14 @@ export default function AdminPage() {
               max={5}
               value={formWeight}
               onChange={(e) => setFormWeight(Number(e.target.value))}
-              className="flex-1"
+              className="flex-1 accent-[var(--brand)]"
             />
           </div>
           <div>
-            <label htmlFor="f-photo" className="mb-1 block text-sm text-gray-300">
+            <label
+              htmlFor="f-photo"
+              className="mb-1 block text-sm text-[var(--color-muted-foreground)]"
+            >
               Foto (opzionale)
             </label>
             <input
@@ -312,67 +337,74 @@ export default function AdminPage() {
               type="file"
               accept="image/*"
               onChange={(e) => setFormPhoto(e.target.files?.[0] ?? null)}
-              className="text-sm text-gray-300"
+              className="text-sm text-[var(--color-muted-foreground)]"
             />
           </div>
           {formError && (
-            <p role="alert" className="text-sm text-red-300">
+            <p role="alert" className="text-sm text-[var(--brain-error)]">
               {formError}
             </p>
           )}
           <button
             type="submit"
             disabled={formSubmitting}
-            className="rounded-lg py-2 font-semibold text-white transition-opacity disabled:opacity-50"
-            style={{ background: 'rgba(139,92,246,0.7)' }}
+            className="rounded-lg bg-[var(--brand)] py-2 font-semibold text-white transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
           >
-            {formSubmitting ? 'Salvataggio…' : 'Salva Ricordo'}
+            {formSubmitting ? 'Salvo…' : 'Salva Ricordo'}
           </button>
         </form>
       </div>
 
       {/* Memories list */}
       <div>
-        <h2 className="mb-5 text-lg font-semibold text-violet-300">Ricordi Salvati</h2>
+        <h2 className="mb-5 text-lg font-semibold text-[var(--color-foreground)]">
+          Ricordi Salvati
+        </h2>
         {listError && (
-          <p role="alert" className="mb-3 text-sm text-red-300">
+          <p role="alert" className="mb-3 text-sm text-[var(--brain-error)]">
             {listError}
           </p>
         )}
         {listLoading ? (
-          <p className="text-sm text-gray-400">Caricamento…</p>
+          <p className="text-sm text-[var(--color-muted-foreground)]">Carico…</p>
         ) : memories.length === 0 ? (
-          <p className="text-sm text-gray-400">Nessun ricordo.</p>
+          <p className="text-sm text-[var(--color-muted-foreground)]">Nessun ricordo.</p>
         ) : (
           <div className="flex flex-col gap-3">
             {memories.map((m) => (
               <div
                 key={m.id}
                 className="flex items-start justify-between rounded-xl p-4"
-                style={{ background: '#0f0f1a', border: '1px solid rgba(139,92,246,0.2)' }}
+                style={{ background: 'var(--color-card)', border: '1px solid var(--brain-border)' }}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-white">{m.title}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 font-semibold break-words text-[var(--color-foreground)]">
+                      {m.title}
+                    </span>
                     <span
-                      className="rounded-full px-2 py-0.5 text-xs text-violet-300"
-                      style={{ background: 'rgba(139,92,246,0.2)' }}
+                      className="rounded-full px-2 py-0.5 text-xs text-[var(--brand-text)]"
+                      style={{ background: 'var(--brand-tint)' }}
                     >
                       peso {m.weight}
                     </span>
-                    {m.has_photo && <span className="text-xs text-gray-400">con foto</span>}
+                    {m.has_photo && (
+                      <span className="text-xs text-[var(--color-muted-foreground)]">con foto</span>
+                    )}
                   </div>
                   {m.date && (
-                    <p className="mt-0.5 text-xs text-gray-400">
+                    <p className="mt-0.5 text-xs text-[var(--color-muted-foreground)]">
                       {new Date(m.date).toLocaleDateString('it-IT')}
                     </p>
                   )}
-                  <p className="mt-1 line-clamp-2 text-sm text-gray-400">{m.body}</p>
+                  <p className="mt-1 line-clamp-2 text-sm text-[var(--color-muted-foreground)]">
+                    {m.body}
+                  </p>
                 </div>
                 <button
                   onClick={() => handleDelete(m)}
                   aria-label={`Elimina ${m.title}`}
-                  className="ml-4 shrink-0 rounded-lg px-3 py-1.5 text-sm text-red-400 transition-colors hover:bg-red-900/30"
+                  className="ml-4 shrink-0 rounded-lg px-3 py-1.5 text-sm text-[var(--brain-error)] transition-colors hover:bg-[var(--brain-error)]/10"
                 >
                   Elimina
                 </button>
@@ -381,6 +413,7 @@ export default function AdminPage() {
           </div>
         )}
       </div>
+      {confirmDialog}
     </main>
   );
 }

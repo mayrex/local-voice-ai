@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle, Lightning, MagnifyingGlass, Warning, X } from '@phosphor-icons/react';
+import { DetailPanel } from '@/components/shared/detail-panel';
 import { EmptyState } from '@/components/shared/empty-state';
 import { LoadError } from '@/components/shared/load-error';
 import { localizeCapability } from '@/lib/capability-labels';
@@ -20,8 +21,8 @@ interface Capability {
 }
 
 const STATUS_STYLES: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  active: { label: 'Attivo', color: 'var(--brain-success)', icon: CheckCircle },
-  available: { label: 'Disponibile', color: 'var(--brain-accent)', icon: CheckCircle },
+  active: { label: 'Attiva', color: 'var(--brain-success)', icon: CheckCircle },
+  available: { label: 'Disponibile', color: 'var(--brand-text)', icon: CheckCircle },
   unavailable: { label: 'Non disponibile', color: 'var(--color-muted-foreground)', icon: X },
   error: { label: 'Errore', color: 'var(--brain-error)', icon: Warning },
 };
@@ -39,7 +40,7 @@ function CapabilityCard({ cap, onClick }: CapabilityCardProps) {
     <button
       onClick={onClick}
       className={cn(
-        'flex flex-col gap-2.5 rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-4 text-left',
+        'flex min-w-0 flex-col gap-2.5 rounded-xl border border-[var(--brain-border)] bg-[var(--brain-surface)] p-4 text-left',
         'transition-colors hover:bg-[var(--brain-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-text)]'
       )}
     >
@@ -73,8 +74,9 @@ export function CapabilityList() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [selected, setSelected] = useState<Capability | null>(null);
 
-  useEffect(() => {
+  const fetchCapabilities = useCallback(() => {
     setLoading(true);
+    setLoadError(false);
     fetchJson<unknown>('/api/brain/capabilities')
       .then((data) =>
         setCapabilities(Array.isArray(data) ? (data as Capability[]).map(localizeCapability) : [])
@@ -85,6 +87,10 @@ export function CapabilityList() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    fetchCapabilities();
+  }, [fetchCapabilities]);
 
   const categories = [...new Set(capabilities.map((c) => c.category))].sort();
 
@@ -103,23 +109,27 @@ export function CapabilityList() {
   };
 
   return (
-    <div className="flex h-full gap-6">
+    <div className="flex gap-6">
       {/* Main list */}
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {/* Summary bar */}
-        <div className="flex items-center gap-4 text-xs">
-          <span style={{ color: 'var(--brain-success)' }}>
-            {counts.active} {counts.active === 1 ? 'attiva' : 'attive'}
-          </span>
-          <span style={{ color: 'var(--brain-accent)' }}>{counts.available} disponibili</span>
-          <span className="text-[var(--color-muted-foreground)]">
-            {counts.unavailable} non disponibili
-          </span>
-        </div>
+        {!loading && !loadError && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span style={{ color: 'var(--brain-success)' }}>
+              {counts.active} {counts.active === 1 ? 'attiva' : 'attive'}
+            </span>
+            <span style={{ color: 'var(--brand-text)' }}>
+              {counts.available} {counts.available === 1 ? 'disponibile' : 'disponibili'}
+            </span>
+            <span className="text-[var(--color-muted-foreground)]">
+              {counts.unavailable} non disponibili
+            </span>
+          </div>
+        )}
 
         {/* Filters */}
-        <div className="flex gap-2">
-          <div className="flex flex-1 items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
+        <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-48 flex-1 items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
             <MagnifyingGlass
               size={14}
               aria-hidden
@@ -151,13 +161,13 @@ export function CapabilityList() {
 
         {/* Grid */}
         {loadError ? (
-          <LoadError what="le capacità" />
+          <LoadError what="le capacità" onRetry={fetchCapabilities} />
         ) : loading ? (
           <p className="text-sm text-[var(--color-muted-foreground)]">Carico capacità…</p>
         ) : filtered.length === 0 ? (
           <EmptyState icon={Lightning} title="Nessuna capacità trovata" />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((cap) => (
               <CapabilityCard key={cap.id} cap={cap} onClick={() => setSelected(cap)} />
             ))}
@@ -167,22 +177,19 @@ export function CapabilityList() {
 
       {/* Detail panel */}
       {selected && (
-        <aside
-          className="w-72 shrink-0 rounded-xl border border-[var(--brain-border)] p-4"
-          style={{ background: 'var(--color-card)' }}
-        >
-          <div className="mb-3 flex items-start justify-between">
-            <div>
-              <p className="text-sm font-semibold text-[var(--color-foreground)]">
+        <DetailPanel label="Dettaglio della capacità">
+          <div className="mb-3 flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold break-words text-[var(--color-foreground)]">
                 {selected.name}
-              </p>
+              </h2>
               <p className="text-xs text-[var(--color-muted-foreground)]">{selected.category}</p>
             </div>
             <button
               type="button"
               onClick={() => setSelected(null)}
               aria-label="Chiudi dettagli"
-              className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
+              className="flex size-7 shrink-0 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
             >
               <X size={14} aria-hidden />
             </button>
@@ -210,7 +217,7 @@ export function CapabilityList() {
               {selected.error_message}
             </p>
           )}
-        </aside>
+        </DetailPanel>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle, Clock, PencilSimple, Tag, Trash, X } from '@phosphor-icons/react';
+import { memoryCategory, memorySource } from '@/lib/memory-labels';
 
 interface Memory {
   id: string;
@@ -18,22 +19,6 @@ interface Memory {
   project_id?: string;
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  episodic: 'var(--brain-category-episodic)',
-  semantic: 'var(--brain-category-semantic)',
-  procedural: 'var(--brain-category-procedural)',
-  preference: 'var(--brain-category-preference)',
-  project: 'var(--brain-category-project)',
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  episodic: 'Evento episodico',
-  semantic: 'Conoscenza semantica',
-  procedural: 'Procedura',
-  preference: 'Preferenza',
-  project: 'Memoria di progetto',
-};
-
 interface MemoryDetailProps {
   memory: Memory;
   onEdit?: () => void;
@@ -43,8 +28,7 @@ interface MemoryDetailProps {
 }
 
 export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: MemoryDetailProps) {
-  const accent = CATEGORY_COLORS[memory.category] || 'var(--brain-accent)';
-  const catLabel = CATEGORY_LABELS[memory.category] || memory.category;
+  const { label: catLabel, color: accent } = memoryCategory(memory.category);
 
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString('it-IT', {
@@ -56,7 +40,7 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
     });
 
   return (
-    <aside className="flex flex-col" style={{ background: 'var(--color-card)' }}>
+    <div className="flex flex-col">
       {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-[var(--brain-border)] p-4">
         <div className="min-w-0">
@@ -66,32 +50,41 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
           >
             {catLabel}
           </span>
-          <h2 className="text-sm leading-tight font-semibold text-[var(--color-foreground)]">
+          <h2 className="text-sm leading-tight font-semibold break-words text-[var(--color-foreground)]">
             {memory.title}
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {onEdit && (
             <button
+              type="button"
               onClick={onEdit}
-              className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-2"
+              aria-label="Modifica la memoria"
+              title="Modifica"
+              className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-2 pointer-coarse:size-10"
             >
-              <PencilSimple size={14} />
+              <PencilSimple size={14} aria-hidden />
             </button>
           )}
           {onDelete && (
             <button
+              type="button"
               onClick={onDelete}
-              className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-error)]/10 hover:text-[var(--brain-error)] focus-visible:outline-2"
+              aria-label="Elimina la memoria"
+              title="Elimina"
+              className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-error)]/10 hover:text-[var(--brain-error)] focus-visible:outline-2 pointer-coarse:size-10"
             >
-              <Trash size={14} />
+              <Trash size={14} aria-hidden />
             </button>
           )}
           <button
+            type="button"
             onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-surface-hover)] focus-visible:outline-2"
+            aria-label="Chiudi dettagli"
+            title="Chiudi"
+            className="flex size-7 items-center justify-center rounded text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--brain-surface-hover)] focus-visible:outline-2 pointer-coarse:size-10"
           >
-            <X size={14} />
+            <X size={14} aria-hidden />
           </button>
         </div>
       </div>
@@ -101,7 +94,7 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
         <div className="border-b border-[var(--brain-border)] p-3">
           <button
             onClick={onApprove}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--brain-success)] px-3 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-2"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--brain-success)] px-3 py-2 text-sm font-medium text-black transition-opacity hover:opacity-90 focus-visible:outline-2"
           >
             <CheckCircle size={14} weight="fill" />
             Approva e salva
@@ -110,9 +103,9 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
       )}
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="p-4">
         <div className="mb-4 rounded-lg bg-[var(--brain-surface)] p-3">
-          <p className="text-sm leading-relaxed whitespace-pre-wrap text-[var(--color-foreground)]">
+          <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-[var(--color-foreground)]">
             {memory.content}
           </p>
         </div>
@@ -120,9 +113,7 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
         {/* Tags */}
         {memory.tags.length > 0 && (
           <div className="mb-4">
-            <p className="mb-1.5 text-xs font-medium tracking-wide text-[var(--color-muted-foreground)] uppercase">
-              Tag
-            </p>
+            <p className="mb-1.5 text-xs font-medium text-[var(--color-muted-foreground)]">Tag</p>
             <div className="flex flex-wrap gap-1.5">
               {memory.tags.map((tag) => (
                 <span
@@ -160,8 +151,8 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
           )}
           {memory.source && (
             <div className="text-xs text-[var(--color-muted-foreground)]">
-              <span className="font-medium">Fonte:</span> {memory.source}
-              <span className="ml-2 opacity-60">({memory.source_type})</span>
+              <span className="font-medium">Fonte:</span> {memory.source} (
+              {memorySource(memory.source_type)})
             </div>
           )}
           <div className="text-xs text-[var(--color-muted-foreground)]">
@@ -170,6 +161,6 @@ export function MemoryDetail({ memory, onEdit, onDelete, onClose, onApprove }: M
           </div>
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

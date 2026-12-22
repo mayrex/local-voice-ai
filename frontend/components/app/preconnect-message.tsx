@@ -36,7 +36,7 @@ const VIEW_MOTION_PROPS = {
   exit: 'hidden',
 };
 
-const NOT_HERE_YET = [
+export const NOT_HERE_YET = [
   'disconnected',
   'connecting',
   'pre-connect-buffering',

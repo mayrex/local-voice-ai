@@ -6,10 +6,9 @@ mss, subprocess, and PIL are mocked throughout.
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -711,7 +710,7 @@ class TestCommands:
         # Chained operators (;, &&, |) are NOT blocked — the agent gets unrestricted
         # shell access. This test exists so a future refactor that accidentally adds
         # sanitization breaks loudly instead of silently.
-        from local_voice_ai.computer_use.commands import run_command, _UTF8_PREFIX
+        from local_voice_ai.computer_use.commands import run_command
 
         payload = "echo first; echo second"
         mock_result = MagicMock()

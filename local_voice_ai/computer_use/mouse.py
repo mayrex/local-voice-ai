@@ -9,44 +9,6 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Cached scale factor (computed once per process)
-_DPI_SCALE: float | None = None
-
-
-def _get_dpi_scale() -> float:
-    """Return the DPI scale factor by comparing mss (physical) vs pyautogui (logical) screen width.
-
-    This approach works regardless of the process DPI-awareness setting, because:
-    - mss always captures physical pixels (via BitBlt)
-    - pyautogui.size() returns logical pixels (what the OS presents to non-DPI-aware apps)
-    The ratio is the true scale factor (e.g. 1.5 at 150% DPI).
-    """
-    global _DPI_SCALE
-    if _DPI_SCALE is not None:
-        return _DPI_SCALE
-    try:
-        import mss as _mss
-        pag = _get_pyautogui()
-        with _mss.MSS() as sct:
-            phys_w = sct.monitors[1]["width"]
-        log_w = pag.size().width
-        if log_w > 0 and phys_w > 0:
-            _DPI_SCALE = phys_w / log_w
-            logger.debug("DPI scale detected: %.3f (physical %d / logical %d)", _DPI_SCALE, phys_w, log_w)
-            return _DPI_SCALE
-    except Exception:
-        logger.debug("DPI scale detection failed, defaulting to 1.0", exc_info=True)
-    _DPI_SCALE = 1.0
-    return _DPI_SCALE
-
-
-def _to_logical(x: int, y: int) -> tuple[int, int]:
-    """Convert physical pixel coordinates (mss) to logical pixels (pyautogui)."""
-    scale = _get_dpi_scale()
-    if scale == 1.0:
-        return x, y
-    return round(x / scale), round(y / scale)
-
 
 def _get_pyautogui():
     """Lazy import with FAILSAFE=True enforced."""

@@ -18,7 +18,7 @@ from .capture import (
     compute_image_hash,
     resize_for_ai,
 )
-from .exceptions import ScreenCaptureError, VisionProviderError, PrivacyBlockedError
+from .exceptions import ScreenCaptureError, PrivacyBlockedError
 from .models import AppInfo, VisionResult
 from .privacy import capture_allowed
 from .profiles import AppProfile, get_profile
@@ -176,24 +176,6 @@ class VisionEngine:
         result.cursor_target = raw_text.strip()[:200]
         return result
 
-    async def analyze_for_errors(self, app_info: Optional[AppInfo] = None) -> VisionResult:
-        """Capture the full screen and look specifically for error messages."""
-        allowed, reason = capture_allowed()
-        if not allowed:
-            raise PrivacyBlockedError(reason)
-
-        if app_info is None:
-            app_info = await asyncio.to_thread(get_active_app)
-
-        profile = get_profile(app_info.profile_key)
-        jpeg_bytes = await asyncio.to_thread(capture_full_screen, 1, _IMAGE_QUALITY)
-        jpeg_bytes = await asyncio.to_thread(resize_for_ai, jpeg_bytes, _MAX_DIMENSION)
-
-        prompt = _build_error_prompt(profile, app_info)
-        raw_text = await self._provider.analyze_image(jpeg_bytes, prompt, _VISION_TIMEOUT)
-
-        return _build_vision_result(raw_text, app_info, "full_screen")
-
     async def capture_hash(self) -> tuple[bytes, str]:
         """Capture the screen and return (jpeg_bytes, hash) for change detection."""
         allowed, _ = capture_allowed()
@@ -227,12 +209,6 @@ def _build_cursor_element_prompt(profile: AppProfile, app_info: AppInfo) -> str:
 
 def _build_code_prompt(profile: AppProfile, app_info: AppInfo) -> str:
     return _CODE_ANALYSIS_TEMPLATE.format(
-        screen_context=f"Applicazione: {app_info.name}.\n{profile.screen_context}"
-    )
-
-
-def _build_error_prompt(profile: AppProfile, app_info: AppInfo) -> str:
-    return _ERROR_ANALYSIS_TEMPLATE.format(
         screen_context=f"Applicazione: {app_info.name}.\n{profile.screen_context}"
     )
 

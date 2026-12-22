@@ -2,16 +2,16 @@
 import asyncio
 import time
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
-from local_voice_ai.agents.models import AgentDef, TaskSpec, TaskStatus
+from local_voice_ai.agents.models import TaskSpec, TaskStatus
 from local_voice_ai.agents.orchestrator import (
     JarvisManager,
     CyclicDependencyError,
     build_dep_graph,
     get_ready_tasks,
 )
-from local_voice_ai.agents.tools import ToolRegistry, _registry
+from local_voice_ai.agents.tools import _registry
 from local_voice_ai.agents import tools as tools_mod
 
 
@@ -180,7 +180,6 @@ async def test_recover_runs_resets_interrupted_tasks(tmp_path, monkeypatch):
     cfg = MagicMock(); cfg.jarvis_max_agents = 5
     mgr = JarvisManager(cfg=cfg)
     with patch.object(mgr, "execute_run", new_callable=AsyncMock) as mock_exec:
-        import asyncio
         with patch("asyncio.create_task") as mock_ct:
             count = await mgr.recover_runs()
     assert count == 1

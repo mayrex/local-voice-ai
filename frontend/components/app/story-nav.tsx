@@ -8,8 +8,8 @@ export const STORY_BTN: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '0.5rem',
-  height: 44,
-  padding: '0 1.5rem',
+  height: '2.75rem',
+  padding: '0 clamp(0.8rem, 4vw, 1.5rem)',
   borderRadius: 999,
   border: '1px solid rgba(167, 139, 250, 0.55)',
   background: 'rgba(124, 58, 237, 0.3)',
@@ -24,7 +24,7 @@ export const STORY_BTN: React.CSSProperties = {
 
 const QUIET_BTN: React.CSSProperties = {
   ...STORY_BTN,
-  padding: '0 1.1rem',
+  padding: '0 clamp(0.7rem, 3vw, 1.1rem)',
   border: '1px solid rgba(167, 139, 250, 0.25)',
   background: 'rgba(10, 6, 20, 0.6)',
 };
@@ -122,13 +122,15 @@ export function StoryNav({
         right: 16,
         bottom: 12, // centred on the 36px pills at bottom: 16
         zIndex: 20,
+        visibility: paused ? 'hidden' : undefined, // a dialog is open: they would not answer
         display: 'flex',
         gap: 8,
       }}
     >
       <button type="button" onClick={onBack} title="Indietro (←)" style={QUIET_BTN}>
         <CaretLeft size={18} aria-hidden />
-        Indietro
+        {/* Arrow only on a phone, where the corner controls need the room. */}
+        <span className="max-sm:sr-only">Indietro</span>
       </button>
       <button type="button" onClick={onNext} title={`${nextLabel} (→)`} style={STORY_BTN}>
         {nextLabel}

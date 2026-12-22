@@ -12,6 +12,7 @@ credentials path.
 from __future__ import annotations
 
 import asyncio
+import datetime
 import os
 from pathlib import Path
 from typing import Any
@@ -67,9 +68,9 @@ def get_calendar_service() -> Any:
 
     if not creds_path.exists():
         raise CalendarError(
-            f"credentials file not found: {creds_path}. "
-            "Download it from Google Cloud Console and place it at that path "
-            "(or set JARVIS_CALENDAR_CREDENTIALS_FILE)."
+            f"Manca il file delle credenziali: {creds_path}. "
+            "Si scarica da Google Cloud Console e va messo in quella posizione "
+            "(oppure indicalo con JARVIS_CALENDAR_CREDENTIALS_FILE)."
         )
 
     creds: Credentials | None = None
@@ -99,10 +100,17 @@ def get_calendar_service() -> Any:
 
 
 def _to_google_datetime(value: str) -> dict[str, str]:
-    """Convert an ISO 8601 string to the Google Calendar date/dateTime dict."""
-    if "T" in value:
-        return {"dateTime": value, "timeZone": "UTC"}
-    return {"date": value}
+    """Convert an ISO 8601 string to the Google Calendar date/dateTime dict.
+
+    A datetime without an offset means this computer's local time: labelling it UTC saved
+    every event one or two hours late.
+    """
+    if "T" not in value:
+        return {"date": value}
+    parsed = datetime.datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.astimezone()
+    return {"dateTime": parsed.isoformat(), "timeZone": "UTC"}
 
 
 # ---------------------------------------------------------------------------
@@ -205,6 +213,11 @@ async def update_event(
     Returns:
         The updated event resource dict.
     """
+
+    for key in ("start", "end"):
+        if isinstance(fields.get(key), str):
+            # The unused one of date/dateTime must be cleared, or an all-day event stays all-day.
+            fields[key] = {"date": None, "dateTime": None, **_to_google_datetime(fields[key])}
 
     def _run() -> dict[str, Any]:
         service = get_calendar_service()

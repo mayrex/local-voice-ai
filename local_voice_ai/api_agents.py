@@ -48,7 +48,9 @@ def _list_runs_sync() -> list[dict[str, Any]]:
     try:
         rows = conn.execute(
             "SELECT id, title, description, status, team_template, "
-            "created_at, completed_at, final_output FROM agent_runs ORDER BY created_at DESC"
+            "created_at, completed_at, final_output, "
+            "(SELECT group_concat(DISTINCT agent_id) FROM run_tasks t WHERE t.run_id = r.id) "
+            "AS agent_ids FROM agent_runs r ORDER BY created_at DESC"
         ).fetchall()
     finally:
         conn.close()
@@ -63,6 +65,7 @@ def _list_runs_sync() -> list[dict[str, Any]]:
             "created_at": row["created_at"],
             "completed_at": row["completed_at"],
             "final_output": row["final_output"],
+            "agent_ids": row["agent_ids"].split(",") if row["agent_ids"] else [],
         }
         for row in rows
     ]
@@ -219,7 +222,9 @@ async def patch_agent(agent_id: str, request: Request) -> JSONResponse:
         raise HTTPException(status_code=400, detail="Invalid JSON body") from exc
 
     # Apply allowed field updates
-    allowed = {"name", "role", "description", "system_prompt", "provider", "model", "tool_names", "max_tokens"}
+    allowed = {"name", "role", "description", "system_prompt", "provider", "model", "tool_names", "max_tokens", "enabled"}
+    if "enabled" in body and not isinstance(body["enabled"], bool):
+        raise HTTPException(status_code=422, detail="enabled must be true or false")
     for field, value in body.items():
         if field in allowed:
             object.__setattr__(agent, field, value)
@@ -363,6 +368,23 @@ async def ws_agents(websocket: WebSocket) -> None:
 calendar_router = APIRouter(prefix="/api/calendar")
 
 
+def _flat_event(event: dict[str, Any]) -> dict[str, Any]:
+    """Google event resource -> the shape the calendar page reads (start/end as strings)."""
+
+    def when(key: str) -> str:
+        value = event.get(key) or {}
+        return value.get("dateTime") or value.get("date") or ""
+
+    return {
+        "id": event.get("id", ""),
+        "summary": event.get("summary") or "(Senza titolo)",
+        "description": event.get("description", ""),
+        "location": event.get("location", ""),
+        "start": when("start"),
+        "end": when("end"),
+    }
+
+
 @calendar_router.get("/auth")
 async def calendar_auth() -> JSONResponse:
     """Check calendar auth status. Returns {status: 'ok'} or {status: 'pending'}."""
@@ -392,7 +414,7 @@ async def list_calendar_events(
             time_max=time_max,
             max_results=max_results,
         )
-        return JSONResponse(events)
+        return JSONResponse([_flat_event(e) for e in events])
     except CalendarError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

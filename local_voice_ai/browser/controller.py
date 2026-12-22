@@ -104,15 +104,6 @@ async def reload(timeout: int = _DEFAULT_NAV_TIMEOUT) -> dict:
 # ---------------------------------------------------------------------------
 
 
-async def get_page_info() -> dict:
-    """Return basic info about the current page."""
-    try:
-        page = await _get_page()
-    except Exception as exc:
-        return {"error": str(exc)}
-    return {"url": page.url, "title": await page.title()}
-
-
 async def get_page_content(max_chars: int = _MAX_CONTENT_CHARS) -> dict:
     """Return the visible text content of the current page, truncated to *max_chars*."""
     try:

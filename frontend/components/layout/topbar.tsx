@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Bell, CircleNotch, MagnifyingGlass, X } from '@phosphor-icons/react';
+import { useDebounce } from '@/hooks/useDebounce';
 import { useStackStatus } from '@/hooks/useStackStatus';
 import { useDevMode } from '@/lib/dev-mode';
 import { cn } from '@/lib/utils';
@@ -15,32 +17,30 @@ interface SearchResult {
   score: number;
 }
 
-function useDebounce<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
-}
-
 function GlobalSearch() {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [active, setActive] = useState(-1); // highlighted result, moved with the arrows
+  const router = useRouter();
   const debouncedQuery = useDebounce(query, 300);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setActive(-1);
     if (!debouncedQuery.trim()) {
       setResults([]);
       setFailed(false);
       return;
     }
+    // A slow answer to the previous words must not replace this one.
+    const controller = new AbortController();
     setLoading(true);
-    fetch(`/api/brain/search?q=${encodeURIComponent(debouncedQuery)}&limit=6`)
+    fetch(`/api/brain/search?q=${encodeURIComponent(debouncedQuery)}&limit=6`, {
+      signal: controller.signal,
+    })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
@@ -50,10 +50,14 @@ function GlobalSearch() {
         setFailed(false);
       })
       .catch(() => {
+        if (controller.signal.aborted) return;
         setResults([]);
         setFailed(true);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [debouncedQuery]);
 
   useEffect(() => {
@@ -67,10 +71,10 @@ function GlobalSearch() {
   }, []);
 
   const typeHref = (r: SearchResult) => {
-    if (r.type === 'memory') return `/brain?highlight=${r.id}`;
-    if (r.type === 'document') return `/documents?highlight=${r.id}`;
-    // There is no per-conversation route in the static export.
-    if (r.type === 'conversation') return '/conversations';
+    const highlight = `?highlight=${encodeURIComponent(r.id)}`;
+    if (r.type === 'memory') return `/brain${highlight}`;
+    if (r.type === 'document') return `/documents${highlight}`;
+    if (r.type === 'conversation') return `/conversations${highlight}`;
     return '/knowledge-graph';
   };
 
@@ -109,6 +113,7 @@ function GlobalSearch() {
           aria-expanded={showPanel}
           aria-controls="global-search-results"
           aria-autocomplete="list"
+          aria-activedescendant={showPanel && active >= 0 ? `search-result-${active}` : undefined}
           placeholder="Cerca nei ricordi di Jarvis…"
           value={query}
           onChange={(e) => {
@@ -118,8 +123,23 @@ function GlobalSearch() {
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') setOpen(false);
+            if (!showPanel || results.length === 0) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              const step = e.key === 'ArrowDown' ? 1 : -1;
+              setActive((i) =>
+                i < 0 && step < 0
+                  ? results.length - 1
+                  : (i + step + results.length) % results.length
+              );
+            }
+            if (e.key === 'Enter' && results[active]) {
+              router.push(typeHref(results[active]));
+              setOpen(false);
+              setQuery('');
+            }
           }}
-          className="flex-1 bg-transparent text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="min-w-0 flex-1 bg-transparent text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {loading && (
           <CircleNotch
@@ -151,23 +171,26 @@ function GlobalSearch() {
           style={{ background: 'var(--color-popover)' }}
         >
           {results.length === 0 && (
-            <p className="px-3 py-3 text-sm text-[var(--color-muted-foreground)]">
+            <p role="status" className="px-3 py-3 text-sm text-[var(--color-muted-foreground)]">
               {failed
                 ? 'La ricerca non è disponibile in questo momento. Riprova tra poco.'
                 : `Nessun risultato per “${query.trim()}”.`}
             </p>
           )}
-          {results.map((r) => (
+          {results.map((r, i) => (
             <Link
+              id={`search-result-${i}`}
+              tabIndex={-1}
+              onMouseEnter={() => setActive(i)}
               key={`${r.type}-${r.id}`}
               role="option"
-              aria-selected={false}
+              aria-selected={i === active}
               href={typeHref(r)}
               onClick={() => {
                 setOpen(false);
                 setQuery('');
               }}
-              className="flex flex-col gap-0.5 px-3 py-2.5 text-sm hover:bg-[var(--brain-surface-hover)] focus-visible:outline-2"
+              className="flex flex-col gap-0.5 px-3 py-2.5 text-sm aria-selected:bg-[var(--brain-surface-hover)]"
             >
               <div className="flex items-center gap-2">
                 <span
@@ -264,7 +287,7 @@ export function Topbar() {
   const devMode = useDevMode();
   return (
     <header
-      className="fixed inset-x-0 top-0 z-20 flex items-center gap-4 border-b border-[var(--brain-border)] px-4"
+      className="fixed inset-x-0 top-0 z-20 flex items-center gap-4 border-b border-[var(--brain-border)] px-4 max-sm:gap-2 max-sm:px-3"
       style={{
         left: 'var(--sidebar-width)',
         height: 'var(--topbar-height)',
@@ -272,7 +295,7 @@ export function Topbar() {
       }}
     >
       {devMode && <GlobalSearch />}
-      <div className="ml-auto flex items-center gap-4">
+      <div className="ml-auto flex shrink-0 items-center gap-4">
         <StatusDot />
         {devMode && <PendingBell />}
       </div>

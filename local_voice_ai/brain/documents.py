@@ -13,9 +13,7 @@ Install the brain extra for all document parsers:
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
-import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,7 +21,7 @@ from pathlib import Path
 from .database import get_connection
 from .embeddings import embed_text, embedding_to_blob
 from .exceptions import DocumentNotFoundError, DocumentParseError
-from .models import Document, DocumentChunk, DocumentStatus
+from .models import Document, DocumentStatus
 from .utils import _now_iso
 
 logger = logging.getLogger("brain.documents")
@@ -220,10 +218,6 @@ def _save_chunks_sync(
             conn.execute(
                 "INSERT INTO document_chunks (id, document_id, content, chunk_index, page_number, section, embedding) VALUES (?,?,?,?,?,?,?)",
                 (chunk_id, doc_id, content, idx, page, section, blob),
-            )
-            conn.execute(
-                "INSERT INTO document_chunks_fts(id, document_id, content) VALUES (?,?,?)",
-                (chunk_id, doc_id, content),
             )
         conn.execute(
             "UPDATE documents SET status=?, chunk_count=?, error_message=NULL WHERE id=?",

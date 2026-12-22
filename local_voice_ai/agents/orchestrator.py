@@ -471,15 +471,11 @@ class JarvisManager:
 
         async def _run_one(task: TaskSpec) -> None:
             async with semaphore:
-                try:
-                    agent_def = registry.get(task.agent_id)
-                except KeyError:
-                    # Fallback: use researcher
-                    agent_def = registry.get("researcher")
-
-                runtime = AgentRuntime(agent_def=agent_def, cfg=self._cfg)
                 _TASK_TIMEOUT_S = 600  # 10 min hard cap; shortcut: make configurable if tasks regularly exceed this
                 try:
+                    runtime = AgentRuntime(
+                        agent_def=registry.resolve(task.agent_id), cfg=self._cfg
+                    )
                     result = await asyncio.wait_for(
                         runtime.execute(task, context={}, workspace=workspace),
                         timeout=_TASK_TIMEOUT_S,

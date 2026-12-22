@@ -60,6 +60,17 @@ class AgentRegistry:
         """
         return self._agents[agent_id]
 
+    def resolve(self, agent_id: str) -> AgentDef:
+        """Return the agent that should do a task meant for *agent_id*.
+
+        Unknown or disabled agents hand over to the researcher, then to any enabled agent.
+        Raises :class:`LookupError` when every agent is disabled.
+        """
+        for agent in (self._agents.get(agent_id), self._agents.get("researcher"), *self.list_all()):
+            if agent is not None and agent.enabled:
+                return agent
+        raise LookupError("Nessun agente abilitato.")
+
     def list_all(self) -> list[AgentDef]:
         """Return all registered agent definitions."""
         return list(self._agents.values())
@@ -80,7 +91,7 @@ class AgentRegistry:
                 INSERT OR REPLACE INTO agent_defs
                     (id, name, role, description, system_prompt, provider, model,
                      tool_names, max_tokens, enabled, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                         COALESCE(
                             (SELECT created_at FROM agent_defs WHERE id = ?),
                             ?
@@ -97,6 +108,7 @@ class AgentRegistry:
                     agent_def.model,
                     json.dumps(agent_def.tool_names),
                     agent_def.max_tokens,
+                    int(agent_def.enabled),
                     agent_def.id,  # for the COALESCE sub-select
                     now,           # fallback created_at
                     now,           # updated_at
@@ -109,42 +121,6 @@ class AgentRegistry:
     async def save_to_db(self, agent_def: AgentDef) -> None:
         """Persist *agent_def* to the ``agent_defs`` table in brain.db."""
         await asyncio.to_thread(self._save_to_db_sync, agent_def)
-
-    def _load_from_db_sync(self) -> None:
-        """Synchronous implementation — called via ``asyncio.to_thread``."""
-        from local_voice_ai.brain.database import get_connection
-
-        conn = get_connection()
-        try:
-            rows = conn.execute(
-                "SELECT id, name, role, description, system_prompt, provider, model, "
-                "tool_names, max_tokens FROM agent_defs WHERE enabled = 1"
-            ).fetchall()
-        finally:
-            conn.close()
-
-        for row in rows:
-            (agent_id, name, role, description, system_prompt,
-             provider, model, tool_names_json, max_tokens) = row
-            try:
-                tool_names = json.loads(tool_names_json)
-            except (json.JSONDecodeError, TypeError):
-                tool_names = []
-            self._agents[agent_id] = AgentDef(
-                id=agent_id,
-                name=name,
-                role=role,
-                description=description or "",
-                system_prompt=system_prompt,
-                provider=provider,
-                model=model,
-                tool_names=tool_names,
-                max_tokens=max_tokens,
-            )
-
-    async def load_from_db(self) -> None:
-        """Load all enabled agent definitions from brain.db into the registry."""
-        await asyncio.to_thread(self._load_from_db_sync)
 
 
 # ---------------------------------------------------------------------------

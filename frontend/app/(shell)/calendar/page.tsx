@@ -1,49 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CaretLeft, CaretRight, Plus, WarningCircle, X } from '@phosphor-icons/react';
+import { useConfirm } from '@/components/shared/confirm-dialog';
 import { Modal } from '@/components/shared/modal';
 import { PageHeader } from '@/components/shared/page-header';
+import {
+  type CalendarEvent,
+  eventsForDay,
+  firstHour,
+  isAllDay,
+  isoDate,
+  layoutDay,
+  shiftIsoDate,
+  timeOf,
+} from '@/lib/calendar';
 import { IF_IT_PERSISTS } from '@/lib/copy';
 import { useDevMode } from '@/lib/dev-mode';
 
-interface CalendarEvent {
-  id: string;
-  summary: string;
-  description?: string;
-  location?: string;
-  start: string;
-  end: string;
-  color?: string;
-}
-
 const DAY_NAMES = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 
-// Local calendar date: toISOString() is UTC, so near midnight it returned the previous day.
-function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-const FIRST_HOUR = 7;
-const LAST_HOUR = 23; // the grid ends at 24:00
-const HOURS = Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => FIRST_HOUR + i);
 const HOUR_PX = 48;
-
-/** Top offset and height in px for a timed event, clamped to the visible hours. */
-function eventBox(evt: CalendarEvent): { top: number; height: number } {
-  const start = new Date(evt.start);
-  const end = new Date(evt.end);
-  const toPx = (d: Date) =>
-    Math.min(
-      Math.max((d.getHours() + d.getMinutes() / 60 - FIRST_HOUR) * HOUR_PX, 0),
-      HOURS.length * HOUR_PX
-    );
-  const top = toPx(start);
-  const sameDay = isoDate(start) === isoDate(end);
-  const bottom = sameDay ? toPx(end) : HOURS.length * HOUR_PX;
-  return { top, height: Math.max(bottom - top, 22) };
-}
 
 function getWeekDates(anchor: Date): Date[] {
   const d = new Date(anchor);
@@ -56,14 +33,15 @@ function getWeekDates(anchor: Date): Date[] {
   });
 }
 
-function eventsForDay(events: CalendarEvent[], date: Date): CalendarEvent[] {
-  const target = isoDate(date);
-  return events.filter((e) => e.start.startsWith(target));
-}
-
 function eventColor(evt: CalendarEvent): string {
   return evt.color ?? '#7c3aed'; // brand violet-600: white text 5.7:1
 }
+
+/** Value for a datetime-local input, in this computer's time zone. */
+const localInput = (iso: string) => {
+  const d = new Date(iso);
+  return `${isoDate(d)}T${timeOf(d)}`;
+};
 
 const EMPTY_FORM = {
   summary: '',
@@ -71,6 +49,7 @@ const EMPTY_FORM = {
   location: '',
   start: '',
   end: '',
+  allDay: false,
 };
 
 export default function CalendarPage() {
@@ -86,6 +65,10 @@ export default function CalendarPage() {
   const [loadError, setLoadError] = useState<{ title: string; detail?: string } | null>(null);
   const devMode = useDevMode();
   const [formError, setFormError] = useState('');
+  const { confirm, confirmDialog } = useConfirm();
+  const requestId = useRef(0);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const todayRef = useRef<HTMLDivElement>(null);
 
   // Fetch the week on screen (it used to fetch "today + 30 days" whatever week was shown,
   // so earlier weeks always looked empty).
@@ -95,9 +78,12 @@ export default function CalendarPage() {
     const end = new Date(start);
     end.setDate(start.getDate() + 7);
     const params = new URLSearchParams({
-      start: start.toISOString(),
-      end: end.toISOString(),
+      time_min: start.toISOString(),
+      time_max: end.toISOString(),
+      max_results: '250',
     });
+    // Skipping through the weeks must not leave an older week's answer on screen.
+    const id = ++requestId.current;
     setLoadError(null);
     fetch(`/api/calendar/events?${params}`)
       .then(async (r) => {
@@ -105,6 +91,8 @@ export default function CalendarPage() {
           setUnauthorized(true);
           return [];
         }
+        setUnauthorized(false);
+        if (id !== requestId.current) return [];
         if (!r.ok) {
           // 503 = calendar not set up on this computer (credentials missing).
           const detail = await r
@@ -123,22 +111,38 @@ export default function CalendarPage() {
         return r.json();
       })
       .then((d) => {
+        if (id !== requestId.current) return;
         if (Array.isArray(d)) setEvents(d);
         else setEvents(d.items ?? []);
       })
-      .catch(() =>
-        setLoadError({
-          title: `Non riesco a caricare gli eventi. ${IF_IT_PERSISTS}`,
-        })
-      )
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (id !== requestId.current) return;
+        setLoadError({ title: `Non riesco a caricare gli eventi. ${IF_IT_PERSISTS}` });
+      })
+      .finally(() => {
+        if (id === requestId.current) setLoading(false);
+      });
   }, [weekStartKey]);
 
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
 
+  // On a narrow screen the week scrolls sideways: start from today.
+  useEffect(() => {
+    const grid = gridRef.current;
+    const today = todayRef.current;
+    if (!loading && grid && today) grid.scrollLeft = today.offsetLeft - 56;
+  }, [loading, weekStartKey]);
+
+  const authorize = async () => {
+    await fetch('/api/calendar/auth').catch(console.error);
+    fetchEvents();
+  };
+
   const weekDates = getWeekDates(anchor);
+  const first = firstHour(events, weekDates);
+  const hours = Array.from({ length: 24 - first }, (_, i) => first + i);
 
   const prevWeek = () => {
     const d = new Date(anchor);
@@ -171,8 +175,13 @@ export default function CalendarPage() {
       summary: evt.summary,
       description: evt.description ?? '',
       location: evt.location ?? '',
-      start: evt.start.slice(0, 16),
-      end: evt.end.slice(0, 16),
+      ...(isAllDay(evt)
+        ? {
+            allDay: true,
+            start: evt.start,
+            end: evt.end > evt.start ? shiftIsoDate(evt.end, -1) : evt.start,
+          }
+        : { allDay: false, start: localInput(evt.start), end: localInput(evt.end) }),
     });
     setShowNewModal(true);
   };
@@ -184,8 +193,25 @@ export default function CalendarPage() {
     setFormError('');
   };
 
+  const setAllDay = (allDay: boolean) =>
+    setForm((f) => {
+      const convert = (value: string, time: string) =>
+        value && (allDay ? value.slice(0, 10) : `${value.slice(0, 10)}T${time}`);
+      return { ...f, allDay, start: convert(f.start, '09:00'), end: convert(f.end, '10:00') };
+    });
+
+  // Same format on both sides, so comparing the strings compares the dates.
+  const endsTooEarly =
+    !!form.start && !!form.end && (form.allDay ? form.end < form.start : form.end <= form.start);
+
   const handleSubmit = async () => {
-    if (!form.summary.trim() || !form.start || !form.end) return;
+    if (!form.summary.trim() || !form.start || !form.end || endsTooEarly) return;
+    const { allDay, ...fields } = form;
+    const body = JSON.stringify({
+      ...fields,
+      start: allDay ? form.start : new Date(form.start).toISOString(),
+      end: allDay ? shiftIsoDate(form.end, 1) : new Date(form.end).toISOString(),
+    });
     setSubmitting(true);
     setFormError('');
     try {
@@ -194,13 +220,13 @@ export default function CalendarPage() {
         r = await fetch(`/api/calendar/events/${encodeURIComponent(editEvent.id)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(form),
+          body,
         });
       } else {
         r = await fetch('/api/calendar/events', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(form),
+          body,
         });
       }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -216,7 +242,7 @@ export default function CalendarPage() {
 
   const handleDelete = async () => {
     if (!editEvent) return;
-    if (!confirm('Eliminare questo evento?')) return;
+    if (!(await confirm({ title: `Eliminare «${editEvent.summary}»?` }))) return;
     setFormError('');
     const r = await fetch(`/api/calendar/events/${encodeURIComponent(editEvent.id)}`, {
       method: 'DELETE',
@@ -230,7 +256,7 @@ export default function CalendarPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-6 pb-20">
       <div className="mx-auto max-w-6xl">
         <PageHeader
           title="Calendario"
@@ -248,24 +274,27 @@ export default function CalendarPage() {
         />
 
         {unauthorized && (
-          <div className="mb-6 flex items-center justify-between rounded-xl border border-yellow-500/40 bg-yellow-500/10 p-4">
-            <p className="text-sm text-yellow-400">Accesso a Google Calendar non autorizzato.</p>
-            <a
-              href="/api/calendar/auth"
-              className="rounded-lg bg-yellow-500 px-3 py-2 text-xs font-medium text-black transition-opacity hover:opacity-90"
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--brain-warning)]/40 bg-[var(--brain-warning)]/10 p-4">
+            <p className="text-sm text-[var(--color-foreground)]">
+              Accesso a Google Calendar non autorizzato.
+            </p>
+            <button
+              type="button"
+              onClick={authorize}
+              className="rounded-lg bg-[var(--brand)] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--brand-hover)]"
             >
               Autorizza Google Calendar
-            </a>
+            </button>
           </div>
         )}
 
         {loadError && (
           <div
             role="alert"
-            className="mb-6 flex items-center gap-3 rounded-xl border border-[var(--brain-error)]/40 bg-[var(--brain-error)]/10 px-4 py-3"
+            className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--brain-error)]/40 bg-[var(--brain-error)]/10 px-4 py-3"
           >
             <WarningCircle size={16} aria-hidden className="shrink-0 text-[var(--brain-error)]" />
-            <div className="flex-1">
+            <div className="min-w-0 flex-1 basis-48">
               <p className="text-sm text-[var(--color-foreground)]">{loadError.title}</p>
               {devMode && loadError.detail && (
                 <p className="mt-1 text-xs break-all text-[var(--color-muted-foreground)]">
@@ -288,7 +317,7 @@ export default function CalendarPage() {
         ) : (
           <>
             {/* Week navigation */}
-            <div className="mb-4 flex items-center gap-3">
+            <div className="mb-4 flex flex-wrap items-center gap-3">
               <button
                 onClick={prevWeek}
                 aria-label="Settimana precedente"
@@ -296,7 +325,7 @@ export default function CalendarPage() {
               >
                 <CaretLeft size={14} aria-hidden />
               </button>
-              <span className="text-sm text-[var(--color-foreground)]">
+              <span className="text-sm text-[var(--color-foreground)] max-sm:order-first max-sm:w-full">
                 {weekDates[0].toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} —{' '}
                 {weekDates[6].toLocaleDateString('it-IT', {
                   day: 'numeric',
@@ -320,16 +349,23 @@ export default function CalendarPage() {
             </div>
 
             {/* Week grid: hour rows, timed events placed by start and end */}
-            <div className="overflow-hidden rounded-xl border border-[var(--brain-border)]">
+            <div
+              ref={gridRef}
+              role="region"
+              aria-label="Settimana"
+              tabIndex={0} // so the arrow keys can scroll it
+              className="relative max-h-[max(24rem,calc(100dvh-var(--topbar-height)-13rem))] overflow-auto rounded-xl border border-[var(--brain-border)]"
+            >
               {/* Header row: day, all-day events, keyboard way to add an event */}
-              <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b border-[var(--brain-border)] bg-[var(--brain-surface)]">
-                <div />
+              <div className="sticky top-0 z-20 grid min-w-[44rem] grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b border-[var(--brain-border)] bg-[var(--color-card)]">
+                <div className="sticky left-0 bg-[var(--color-card)]" />
                 {weekDates.map((date, i) => {
                   const isToday = isoDate(date) === isoDate(new Date());
-                  const allDay = eventsForDay(events, date).filter((e) => !e.start.includes('T'));
+                  const allDay = eventsForDay(events, date).filter(isAllDay);
                   return (
                     <div
                       key={i}
+                      ref={isToday ? todayRef : undefined}
                       className="flex min-w-0 flex-col gap-1 border-l border-[var(--brain-border)] px-1.5 py-2"
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -369,57 +405,60 @@ export default function CalendarPage() {
                 })}
               </div>
 
-              <div className="max-h-[calc(100dvh-var(--topbar-height)-16rem)] min-h-64 overflow-y-auto">
-                <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]">
-                  {/* Hour gutter */}
-                  <div>
-                    {HOURS.map((h) => (
-                      <div
-                        key={h}
-                        className="pr-2 text-right text-xs text-[var(--color-muted-foreground)]"
-                        style={{ height: HOUR_PX }}
-                      >
-                        <span className="relative -top-2">{h === FIRST_HOUR ? '' : `${h}:00`}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {weekDates.map((date, i) => {
-                    const timed = eventsForDay(events, date).filter((e) => e.start.includes('T'));
-                    return (
-                      <div
-                        key={i}
-                        className="relative border-l border-[var(--brain-border)]"
-                        style={{ height: HOURS.length * HOUR_PX }}
-                      >
-                        {/* Empty hour slots: a click creates an event at that hour (the + above is the keyboard path) */}
-                        {HOURS.map((h) => (
-                          <div
-                            key={h}
-                            onClick={() => openNew(date, h)}
-                            className="cursor-pointer border-t border-[var(--brain-border)]/50 transition-colors hover:bg-[var(--brain-surface)]"
-                            style={{ height: HOUR_PX }}
-                          />
-                        ))}
-                        {timed.map((evt) => {
-                          const { top, height } = eventBox(evt);
-                          return (
-                            <button
-                              key={evt.id}
-                              type="button"
-                              onClick={() => openEdit(evt)}
-                              className="absolute inset-x-0.5 overflow-hidden rounded px-1.5 py-0.5 text-left text-xs font-medium text-white transition-opacity hover:opacity-90"
-                              style={{ top, height, backgroundColor: eventColor(evt) }}
-                            >
-                              <span className="block truncate">{evt.summary}</span>
-                              <span className="block opacity-80">{evt.start.slice(11, 16)}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
+              <div className="grid min-w-[44rem] grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]">
+                {/* Hour gutter */}
+                <div className="sticky left-0 z-10 bg-[var(--color-background)]">
+                  {hours.map((h) => (
+                    <div
+                      key={h}
+                      className="pr-2 text-right text-xs text-[var(--color-muted-foreground)]"
+                      style={{ height: HOUR_PX }}
+                    >
+                      <span className="relative -top-2">{h === first ? '' : `${h}:00`}</span>
+                    </div>
+                  ))}
                 </div>
+
+                {weekDates.map((date, i) => {
+                  return (
+                    <div
+                      key={i}
+                      className="relative border-l border-[var(--brain-border)]"
+                      style={{ height: hours.length * HOUR_PX }}
+                    >
+                      {/* Empty hour slots: a click creates an event at that hour (the + above is the keyboard path) */}
+                      {hours.map((h) => (
+                        <div
+                          key={h}
+                          onClick={() => openNew(date, h)}
+                          className="cursor-pointer border-t border-[var(--brain-border)]/50 transition-colors hover:bg-[var(--brain-surface)]"
+                          style={{ height: HOUR_PX }}
+                        />
+                      ))}
+                      {layoutDay(events, date, first, HOUR_PX).map(
+                        ({ evt, top, height, column, columns }) => (
+                          <button
+                            key={evt.id}
+                            type="button"
+                            onClick={() => openEdit(evt)}
+                            title={`${timeOf(new Date(evt.start))} ${evt.summary}`}
+                            className="absolute flex flex-col items-stretch justify-start overflow-hidden rounded px-1.5 py-0.5 text-left text-xs font-medium text-white transition-opacity hover:opacity-90"
+                            style={{
+                              top,
+                              height,
+                              left: `calc(${(column / columns) * 100}% + 2px)`,
+                              width: `calc(${100 / columns}% - 4px)`,
+                              backgroundColor: eventColor(evt),
+                            }}
+                          >
+                            <span className="block truncate">{evt.summary}</span>
+                            <span className="block">{timeOf(new Date(evt.start))}</span>
+                          </button>
+                        )
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </>
@@ -462,7 +501,17 @@ export default function CalendarPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <label className="flex items-center gap-2 text-sm text-[var(--color-foreground)]">
+                <input
+                  type="checkbox"
+                  checked={form.allDay}
+                  onChange={(e) => setAllDay(e.target.checked)}
+                  className="size-4 accent-[var(--brand)]"
+                />
+                Tutto il giorno
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="event-2"
@@ -472,7 +521,7 @@ export default function CalendarPage() {
                   </label>
                   <input
                     id="event-2"
-                    type="datetime-local"
+                    type={form.allDay ? 'date' : 'datetime-local'}
                     value={form.start}
                     onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))}
                     className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
@@ -487,8 +536,11 @@ export default function CalendarPage() {
                   </label>
                   <input
                     id="event-3"
-                    type="datetime-local"
+                    type={form.allDay ? 'date' : 'datetime-local'}
                     value={form.end}
+                    min={form.start || undefined}
+                    aria-invalid={endsTooEarly}
+                    aria-describedby={endsTooEarly ? 'event-range-error' : undefined}
                     onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
                     className="w-full rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 text-sm text-[var(--color-foreground)] focus:border-[var(--brand-text)] focus:outline-none"
                   />
@@ -527,6 +579,16 @@ export default function CalendarPage() {
                 />
               </div>
 
+              {endsTooEarly && (
+                <p
+                  id="event-range-error"
+                  role="alert"
+                  className="text-sm text-[var(--brain-error)]"
+                >
+                  La fine deve venire dopo l’inizio.
+                </p>
+              )}
+
               {formError && (
                 <p role="alert" className="text-sm text-[var(--brain-error)]">
                   {formError}
@@ -537,7 +599,7 @@ export default function CalendarPage() {
                 {editEvent ? (
                   <button
                     onClick={handleDelete}
-                    className="rounded-lg border border-red-500/40 px-3 py-2 text-xs text-red-400 transition-colors hover:bg-red-500/10"
+                    className="rounded-lg border border-[var(--brain-error)]/40 px-3 py-2 text-xs text-[var(--brain-error)] transition-colors hover:bg-[var(--brain-error)]/10"
                   >
                     Elimina
                   </button>
@@ -553,7 +615,9 @@ export default function CalendarPage() {
                   </button>
                   <button
                     onClick={handleSubmit}
-                    disabled={submitting || !form.summary.trim() || !form.start || !form.end}
+                    disabled={
+                      submitting || !form.summary.trim() || !form.start || !form.end || endsTooEarly
+                    }
                     className="rounded-lg bg-[var(--brain-accent)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brain-accent-hover)] disabled:opacity-50"
                   >
                     {submitting ? 'Salvo…' : editEvent ? 'Aggiorna' : 'Crea'}
@@ -564,6 +628,7 @@ export default function CalendarPage() {
           </div>
         </Modal>
       )}
+      {confirmDialog}
     </div>
   );
 }

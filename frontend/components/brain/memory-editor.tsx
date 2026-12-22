@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { X } from '@phosphor-icons/react';
 import { Modal } from '@/components/shared/modal';
 import { IF_IT_PERSISTS } from '@/lib/copy';
+import { MEMORY_CATEGORIES } from '@/lib/memory-labels';
 
 interface MemoryEditorProps {
   initial?: {
@@ -24,13 +25,10 @@ interface MemoryEditorProps {
   mode?: 'create' | 'edit';
 }
 
-const CATEGORIES = [
-  { value: 'semantic', label: 'Concetto' },
-  { value: 'episodic', label: 'Evento' },
-  { value: 'procedural', label: 'Procedura' },
-  { value: 'preference', label: 'Preferenza' },
-  { value: 'project', label: 'Progetto' },
-];
+const CATEGORIES = Object.entries(MEMORY_CATEGORIES).map(([value, { label }]) => ({
+  value,
+  label,
+}));
 
 export function MemoryEditor({
   initial,

@@ -138,15 +138,6 @@ class Document(BaseModel):
     error_message: str | None = None
 
 
-class DocumentChunk(BaseModel):
-    id: str
-    document_id: str
-    content: str
-    chunk_index: int
-    page_number: int | None = None
-    section: str | None = None
-
-
 # ---------------------------------------------------------------------------
 # Conversations
 # ---------------------------------------------------------------------------
@@ -283,19 +274,6 @@ class SearchResult(BaseModel):
 # ---------------------------------------------------------------------------
 # Stats
 # ---------------------------------------------------------------------------
-
-
-class BrainStats(BaseModel):
-    memory_count: int = 0
-    document_count: int = 0
-    conversation_count: int = 0
-    entity_count: int = 0
-    relationship_count: int = 0
-    project_count: int = 0
-    activity_count: int = 0
-    total_chunks: int = 0
-    embeddings_enabled: bool = False
-    pending_review_count: int = 0
 
 
 # ---------------------------------------------------------------------------

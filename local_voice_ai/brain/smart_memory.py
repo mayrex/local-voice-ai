@@ -12,7 +12,7 @@ import os
 import re
 from typing import Any
 
-from .models import MemoryCategory, MemoryCreate, SourceType
+from .models import MemoryCategory
 
 logger = logging.getLogger("brain.smart_memory")
 
@@ -137,17 +137,3 @@ Rules:
             continue
 
     return results
-
-
-def build_memory_create(proposal: dict[str, Any]) -> MemoryCreate:
-    """Convert a proposal dict to a MemoryCreate model."""
-    return MemoryCreate(
-        title=proposal["title"],
-        content=proposal["content"],
-        category=MemoryCategory(proposal["category"]),
-        tags=proposal.get("tags", []),
-        source=proposal.get("source"),
-        source_type=SourceType.EXTRACTED,
-        reliability=proposal.get("confidence", 0.7),
-        verified=False,
-    )

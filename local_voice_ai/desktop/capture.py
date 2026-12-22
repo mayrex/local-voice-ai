@@ -9,10 +9,8 @@ import hashlib
 import io
 import logging
 import sys
-from typing import Optional
 
 from .exceptions import ScreenCaptureError
-from .models import ScreenRegion
 
 logger = logging.getLogger("desktop.capture")
 
@@ -62,35 +60,6 @@ def capture_full_screen(monitor_index: int = 1, quality: int = 75) -> bytes:
         raise
     except Exception as exc:
         raise ScreenCaptureError(f"Cattura schermo fallita: {exc}") from exc
-
-
-def capture_region(region: ScreenRegion, quality: int = 75) -> bytes:
-    """Capture a specific screen region and return JPEG bytes.
-
-    Args:
-        region: The region to capture.
-        quality: JPEG quality 1-95.
-
-    Returns:
-        JPEG image bytes.
-    """
-    mss = _get_mss()
-    Image = _get_pil()
-    try:
-        with mss.MSS() as sct:
-            bbox = {
-                "left": region.x,
-                "top": region.y,
-                "width": region.width,
-                "height": region.height,
-            }
-            sct_img = sct.grab(bbox)
-            img = Image.frombytes("RGB", sct_img.size, sct_img.bgra, "raw", "BGRX")
-            return _to_jpeg(img, quality)
-    except ScreenCaptureError:
-        raise
-    except Exception as exc:
-        raise ScreenCaptureError(f"Cattura regione fallita: {exc}") from exc
 
 
 def capture_cursor_region(

@@ -10,6 +10,7 @@ import {
   setMusicMuted,
   startAudio,
 } from '@/lib/audio-manager';
+import { cn } from '@/lib/utils';
 
 const STORY_SEEN_KEY = 'jarvis:story-seen';
 
@@ -78,12 +79,15 @@ export function ExperienceControls({
 
   return (
     <div
+      // On a phone the question needs the full width: one row above Indietro / Avanti.
+      // Out of sight while a photo of the album is in her hands: the dialog makes them inert.
+      className={cn(
+        'fixed bottom-4 left-4 [body:has(#album-caption)_&]:invisible',
+        confirming && 'max-sm:right-4 max-sm:bottom-17'
+      )}
       style={{
-        position: 'fixed',
         // Bottom-left of the shared control row: the album's "Continua" and the Wrapped arrows
         // take bottom-right, and the Wrapped slides keep their content above this row.
-        bottom: 16,
-        left: 16,
         zIndex: 150,
         display: 'flex',
         gap: 8,
@@ -108,7 +112,19 @@ export function ExperienceControls({
         {on ? <SpeakerHigh size={16} aria-hidden /> : <SpeakerSlash size={16} aria-hidden />}
       </button>
       {!showSkip ? null : confirming ? (
-        <div role="group" aria-label="Saltare la storia?" style={{ ...pill, cursor: 'default' }}>
+        <div
+          role="group"
+          aria-label="Saltare la storia?"
+          style={{
+            ...pill,
+            height: 'auto',
+            minHeight: 36,
+            padding: '4px 0.875rem',
+            borderRadius: 18,
+            flexWrap: 'wrap',
+            cursor: 'default',
+          }}
+        >
           <span style={{ fontWeight: 500 }}>
             Saltare la storia? La ritrovi nell’Universo dei Ricordi.
           </span>
@@ -151,7 +167,13 @@ export function ExperienceControls({
             onSkip();
           }}
         >
-          {seen ? 'Vai a Jarvis' : 'Salta la storia'}
+          {seen ? (
+            'Vai a Jarvis'
+          ) : (
+            <span>
+              Salta<span className="max-sm:sr-only"> la storia</span>
+            </span>
+          )}
         </button>
       )}
     </div>

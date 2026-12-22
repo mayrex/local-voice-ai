@@ -1049,7 +1049,8 @@ function WrappedPage3() {
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: '400px',
+          maxWidth: '25rem',
+          textWrap: 'balance',
           height: 'clamp(80px,20vh,120px)',
         }}
       >
@@ -1251,7 +1252,8 @@ function WrappedPage4() {
           fontSize: 'clamp(0.75rem,1.5vw,0.95rem)',
           color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
-          maxWidth: '400px',
+          maxWidth: '25rem',
+          textWrap: 'balance',
         }}
       >
         Il 19,2% di tutti i nostri messaggi era nel silenzio della notte.
@@ -1449,7 +1451,8 @@ function WrappedPage5() {
           fontSize: 'clamp(0.75rem,1.5vw,0.95rem)',
           color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
-          maxWidth: '400px',
+          maxWidth: '25rem',
+          textWrap: 'balance',
         }}
       >
         1 messaggio su 9 era una foto, un video o uno sticker.
@@ -1779,7 +1782,7 @@ function WrappedPage7() {
           fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
           color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
-          padding: '0 1rem clamp(1.25rem,3vh,2rem)',
+          padding: '0 1rem clamp(0.75rem,3vh,2rem)',
         }}
       >
         I NOSTRI PROFILI
@@ -1788,6 +1791,10 @@ function WrappedPage7() {
       <div
         style={{
           display: 'flex',
+          flexWrap: 'wrap', // one under the other on a phone
+          width: '100%',
+          maxWidth: '80rem',
+          margin: '0 auto',
           padding: '0 clamp(1rem,3vw,2rem)',
           gap: 'clamp(0.75rem,2vw,1.5rem)',
         }}
@@ -1797,11 +1804,12 @@ function WrappedPage7() {
             key={side}
             className={`w7-${side}`}
             style={{
-              flex: 1,
+              flex: '1 1 16rem',
+              minWidth: 0,
               background,
               border: `1px solid ${color}22`,
               borderRadius: '12px',
-              padding: 'clamp(1rem,3vw,1.75rem)',
+              padding: 'clamp(0.75rem,3vw,1.75rem)',
               display: 'flex',
               flexDirection: 'column',
               gap: '0.5rem',
@@ -1813,7 +1821,7 @@ function WrappedPage7() {
             <div
               style={{
                 fontWeight: 900,
-                fontSize: 'clamp(2rem,6vw,4.5rem)',
+                fontSize: 'clamp(1.75rem,6vw,4.5rem)',
                 color,
                 lineHeight: 1,
                 letterSpacing: '-0.03em',
@@ -1824,7 +1832,14 @@ function WrappedPage7() {
             <div style={{ fontSize: 'clamp(0.8rem,1.2vw,1rem)', color: 'rgba(255,255,255,0.6)' }}>
               {share}
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '1rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '0.4rem',
+                marginTop: 'clamp(0.25rem,1.5vh,1rem)',
+              }}
+            >
               {traits.map((t) => (
                 <span
                   key={t}
@@ -1832,11 +1847,11 @@ function WrappedPage7() {
                   style={{
                     fontSize: 'clamp(0.75rem,1vw,0.85rem)',
                     fontWeight: 600,
-                    letterSpacing: '0.08em',
+                    letterSpacing: '0.04em',
                     color,
                     border: `1px solid ${color}55`,
                     borderRadius: '999px',
-                    padding: '0.3rem 0.7rem',
+                    padding: 'clamp(0.2rem,0.5vh,0.3rem) 0.7rem',
                     whiteSpace: 'nowrap',
                   }}
                 >
@@ -2269,7 +2284,7 @@ function WrappedPage10() {
           alignItems: 'flex-end',
           height: 'clamp(160px,42vh,420px)',
           width: '100%',
-          maxWidth: 'min(60vw, 900px)',
+          maxWidth: 'min(60vw, 56rem)',
           gap: 'clamp(8px,1.5vw,20px)',
           padding: '0 1rem',
         }}
@@ -2309,7 +2324,7 @@ function WrappedPage10() {
         style={{
           display: 'flex',
           width: '100%',
-          maxWidth: 'min(60vw, 900px)',
+          maxWidth: 'min(60vw, 56rem)',
           gap: 'clamp(8px,1.5vw,20px)',
           padding: '0 1rem',
         }}
@@ -2672,7 +2687,7 @@ function WrappedPage12() {
       <div
         style={{
           width: '100%',
-          maxWidth: '480px',
+          maxWidth: '30rem',
           display: 'flex',
           flexDirection: 'column',
           gap: 'clamp(0.75rem,1.5vh,1rem)',
@@ -2746,7 +2761,7 @@ function WrappedPage12() {
           fontSize: 'clamp(0.75rem,1.1vw,0.85rem)',
           color: 'rgba(165,180,252,0.75)',
           textAlign: 'center',
-          maxWidth: '480px',
+          maxWidth: '30rem',
           textWrap: 'balance',
           lineHeight: 1.5,
         }}

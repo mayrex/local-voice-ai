@@ -167,7 +167,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-6 pb-20">
       <div className="mx-auto max-w-3xl space-y-4">
         <PageHeader title="Impostazioni" description="La storia, la musica e cosa ricorda Jarvis" />
 
@@ -195,10 +195,7 @@ export default function SettingsPage() {
             <p className="text-sm text-[var(--color-foreground)]">Cosa chiedere a Jarvis</p>
             <p className="mt-0.5 text-xs text-[var(--color-muted-foreground)]">
               In{' '}
-              <Link
-                href="/voice"
-                className="text-[var(--brand-text)] underline-offset-2 hover:underline"
-              >
+              <Link href="/voice" className="text-[var(--brand-text)] underline underline-offset-2">
                 Voce
               </Link>
               , premi il pulsante e prova a dire:
@@ -218,7 +215,7 @@ export default function SettingsPage() {
         {/* Brain stats */}
         {stats && (
           <Section title="Cosa ricorda Jarvis">
-            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-3">
               {[
                 ['Memorie', stats.memory_count],
                 ['Documenti', stats.document_count],
@@ -231,10 +228,7 @@ export default function SettingsPage() {
                     ]
                   : []),
               ].map(([label, value]) => (
-                <div
-                  key={label as string}
-                  className="rounded-lg border border-[var(--brain-border)] p-3"
-                >
+                <div key={label as string}>
                   <p className="text-xl font-semibold text-[var(--color-foreground)] tabular-nums">
                     {(value as number).toLocaleString('it-IT')}
                   </p>

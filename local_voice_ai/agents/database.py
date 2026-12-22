@@ -5,7 +5,7 @@ brain schema version tracking.
 """
 from __future__ import annotations
 
-from local_voice_ai.brain.database import get_connection, get_db_path
+from local_voice_ai.brain.database import get_connection
 
 _AGENTS_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS agent_defs (
@@ -82,11 +82,6 @@ CREATE TABLE IF NOT EXISTS run_artifacts (
 
 CREATE INDEX IF NOT EXISTS idx_artifacts_run ON run_artifacts(run_id);
 """
-
-
-def get_agents_db_path() -> str:
-    """Return the path to the shared brain.db used by agents."""
-    return get_db_path()
 
 
 def init_agents_schema() -> None:

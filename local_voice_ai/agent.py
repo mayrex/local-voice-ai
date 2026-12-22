@@ -18,7 +18,6 @@ from livekit.agents import (
     cli,
     function_tool,
     io,
-    room_io,
 )
 from livekit.plugins import google
 
@@ -155,7 +154,6 @@ class Assistant(Agent):
     def __init__(self, brain_context: str = "", cfg: "Any | None" = None) -> None:
         self._transcript_buffer: list[dict[str, str]] = []
         self._session_id: str | None = None
-        self._extraction_done: bool = False
         self._cfg = cfg
         _user_name = (
             cfg.jarvis_user_name if cfg is not None else os.getenv("JARVIS_USER_NAME", "Annalisa")
@@ -1679,7 +1677,7 @@ class Assistant(Agent):
         """List all available agents in the multi-agent ecosystem."""
         try:
             from local_voice_ai.agents.registry import get_registry
-            agents = get_registry().list_all()
+            agents = [a for a in get_registry().list_all() if a.enabled]
             if not agents:
                 return "Nessun agente disponibile al momento."
             lines = [f"- {a.name}: {a.role}" for a in agents]

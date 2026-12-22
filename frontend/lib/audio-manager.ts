@@ -1,7 +1,6 @@
-// Singleton audio player with crossfade support.
+// Singleton audio player with fades.
 // Usage:
 //   startAudio('/music/milk-cassette-x.mp3')   — first song, fades in
-//   transitionTo('/music/next-song.mp3')        — crossfade to new track
 
 let current: HTMLAudioElement | null = null;
 
@@ -11,8 +10,9 @@ export const STORY_MUSIC = '/music/milk-cassette-x.mp3';
 // resumes the same track at the same point.
 const MUTE_KEY = 'jarvis:music-muted';
 let muted = typeof window !== 'undefined' && window.localStorage.getItem(MUTE_KEY) === '1';
-// During a call with Jarvis the music drops to a fifth.
+// During a call with Jarvis, or a video of the album, the music drops to a fifth.
 let duck = 1;
+const duckers = new Set<string>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 
@@ -44,8 +44,11 @@ export function onMusicChange(fn: () => void) {
   };
 }
 
-export function duckMusic(on: boolean) {
-  const next = on ? 0.2 : 1;
+/** `who` keeps the reasons apart: a video that ends must not raise the music during a call. */
+export function duckMusic(on: boolean, who = 'call') {
+  if (on) duckers.add(who);
+  else duckers.delete(who);
+  const next = duckers.size > 0 ? 0.2 : 1;
   if (current) current.volume = Math.min(1, (current.volume / duck) * next);
   duck = next;
 }
@@ -109,22 +112,6 @@ export function startAudio(src: string, targetVolume = 0.6, fadeDuration = 2) {
       document.addEventListener('keydown', flushPending, { once: true });
       document.addEventListener('touchend', flushPending, { once: true });
     });
-}
-
-export function transitionTo(newSrc: string, targetVolume = 0.6, fadeDuration = 1.5) {
-  const old = current;
-  const next = new Audio(newSrc);
-  next.loop = true;
-  next.volume = 0;
-  next.muted = muted;
-  next
-    .play()
-    .then(() => {
-      current = next;
-      fadeVolume(next, 0, targetVolume, fadeDuration);
-      if (old) fadeVolume(old, old.volume / duck, 0, fadeDuration, () => old.pause());
-    })
-    .catch(() => {});
 }
 
 export function stopAudio(fadeDuration = 1) {

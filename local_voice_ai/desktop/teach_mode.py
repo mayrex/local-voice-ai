@@ -6,10 +6,8 @@ real-time element identification as the user moves the mouse.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import logging
 import os
-import time
 from datetime import datetime
 from typing import Optional
 

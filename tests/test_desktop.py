@@ -8,10 +8,8 @@ from __future__ import annotations
 import asyncio
 import io
 import sys
-import threading
 from datetime import datetime
-from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from PIL import Image
@@ -106,7 +104,7 @@ class TestExceptions:
 
 class TestProfiles:
     def test_all_expected_profiles_exist(self):
-        from local_voice_ai.desktop.profiles import get_profile, get_all_profile_keys
+        from local_voice_ai.desktop.profiles import get_all_profile_keys
         keys = get_all_profile_keys()
         for expected in ("general", "fusion360", "ansys", "vscode", "browser", "excel", "pdf"):
             assert expected in keys

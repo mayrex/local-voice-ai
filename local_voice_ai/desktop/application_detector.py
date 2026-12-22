@@ -8,7 +8,6 @@ from __future__ import annotations
 import logging
 import os
 import sys
-from typing import Optional
 
 from .models import AppInfo
 from .exceptions import ApplicationDetectionError

@@ -85,7 +85,6 @@ Each child is defined as a `ChildSpec` in `local_voice_ai/__main__.py:_build_spe
 | `local_voice_ai/config.py` | `Config` dataclass built from env vars. "manage X" auto-detection lives here. |
 | `local_voice_ai/profiles.py` | Hardware detection (`detect_hardware`), profile catalog loading (`profiles.json`), profile resolution (`resolve_profile`). Uses stdlib only — safe to import before the venv exists. |
 | `local_voice_ai/native_runtime.py` | Downloads and verifies the pinned NeMo-Speech.cpp binary for the current platform. |
-| `local_voice_ai/nemotron_stt.py` | Custom LiveKit STT plugin wrapping the NeMo-Speech.cpp streaming HTTP API. Uses Silero VAD for utterance endpointing. |
 | `local_voice_ai/services/` | Thin FastAPI servers for Kokoro TTS (full and ONNX), legacy Python Nemotron, and faster-whisper. Each is started as a subprocess by the supervisor. |
 
 ### Configuration layering
@@ -182,7 +181,7 @@ conn.commit(); conn.close()
 ### Brain DB schema notes
 
 - `extracted_sessions (id TEXT PRIMARY KEY)` — idempotency guard for `session_extractor.py`; sessions inserted here are skipped on re-run.
-- `/api/brain/stats` does NOT return `db_path` (removed — filesystem path leak). `BrainStats` model has no `db_path` field.
+- `/api/brain/stats` does NOT return `db_path` (removed — filesystem path leak).
 - `agents/tools.py` ToolRegistry has no `read_file`/`write_file` tools — they were placeholders and have been removed.
 
 ### LiveKit token TTL

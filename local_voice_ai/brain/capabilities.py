@@ -5,7 +5,7 @@ Auto-discovered from agent.py at startup; enriched with category metadata.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from .models import Capability, CapabilityStatus
@@ -140,12 +140,3 @@ def get_all_capabilities() -> list[Capability]:
             )
         )
     return result
-
-
-def mark_used(capability_id: str) -> None:
-    _last_used_cache[capability_id] = datetime.now(timezone.utc)
-    _status_cache[capability_id] = CapabilityStatus.ACTIVE
-
-
-def set_status(capability_id: str, status: CapabilityStatus) -> None:
-    _status_cache[capability_id] = status

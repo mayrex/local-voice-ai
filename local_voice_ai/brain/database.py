@@ -12,7 +12,7 @@ from pathlib import Path
 
 logger = logging.getLogger("brain.database")
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 _SCHEMA_SQL = """
 PRAGMA journal_mode=WAL;
@@ -184,6 +184,31 @@ CREATE INDEX IF NOT EXISTS idx_activity_created ON activity_log(created_at DESC)
 """
 
 
+# The FTS tables hold no text of their own: they point at the real rows by rowid. Triggers keep the
+# two in step on every insert, edit and delete, cascades included.
+_FTS_TABLES = {
+    "memories": ("id", "title", "content", "tags"),
+    "document_chunks": ("id", "document_id", "content"),
+    "messages": ("id", "conversation_id", "content"),
+}
+
+
+def _fts_triggers_sql() -> str:
+    sql = []
+    for table, cols in _FTS_TABLES.items():
+        fts, names = f"{table}_fts", ", ".join(cols)
+        new, old = (", ".join(f"{row}.{c}" for c in cols) for row in ("new", "old"))
+        add = f"INSERT INTO {fts}(rowid, {names}) VALUES (new.rowid, {new});"
+        drop = f"INSERT INTO {fts}({fts}, rowid, {names}) VALUES ('delete', old.rowid, {old});"
+        on = f"CREATE TRIGGER IF NOT EXISTS {fts}"
+        sql += [
+            f"{on}_insert AFTER INSERT ON {table} BEGIN {add} END;",
+            f"{on}_delete AFTER DELETE ON {table} BEGIN {drop} END;",
+            f"{on}_update AFTER UPDATE OF {names} ON {table} BEGIN {drop} {add} END;",
+        ]
+    return "\n".join(sql)
+
+
 def _get_brain_dir() -> Path:
     brain_dir = os.getenv("JARVIS_BRAIN_DIR", str(Path.home() / ".jarvis"))
     path = Path(brain_dir)
@@ -217,7 +242,7 @@ def init_database() -> None:
     try:
         if _needs_init(conn):
             logger.info("initializing Personal Brain database at %s", get_db_path())
-            conn.executescript(_SCHEMA_SQL)
+            conn.executescript(_SCHEMA_SQL + _fts_triggers_sql())
             conn.execute("INSERT INTO schema_version VALUES (?)", (_SCHEMA_VERSION,))
             conn.commit()
             logger.info("Personal Brain database initialized (schema v%d)", _SCHEMA_VERSION)
@@ -227,6 +252,15 @@ def init_database() -> None:
             if current < _SCHEMA_VERSION:
                 logger.info("migrating brain db v%d → v%d", current, _SCHEMA_VERSION)
                 # ADD ALTER TABLE / CREATE TABLE statements here before bumping _SCHEMA_VERSION
+                if current < 2:
+                    # v1 wrote the search index with rowids of its own, so results pointed at the
+                    # wrong rows after an edit or a delete: rebuild it from the real rows.
+                    conn.executescript(
+                        _fts_triggers_sql()
+                        + "".join(
+                            f"INSERT INTO {t}_fts({t}_fts) VALUES ('rebuild');" for t in _FTS_TABLES
+                        )
+                    )
                 conn.execute("UPDATE schema_version SET version=?", (_SCHEMA_VERSION,))
                 conn.commit()
         # Prune old activity log entries to keep the DB size bounded (shortcut: 90-day window, adjust if needed)

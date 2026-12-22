@@ -211,10 +211,20 @@ class TestStaticFrontend:
         assert r.status_code == 200
         assert marker in r.text
 
-    def test_spa_fallback_for_unknown_route(self, client: TestClient) -> None:
-        r = client.get("/some/client-side/route")
-        assert r.status_code == 200
-        assert "HOME" in r.text
+    def test_only_text_assets_are_compressed(
+        self, client: TestClient, frontend_dir: pathlib.Path
+    ) -> None:
+        (frontend_dir / "big.js").write_text("a" * 5000)
+        (frontend_dir / "song.mp3").write_bytes(b"a" * 5000)
+        assert client.get("/big.js").headers["content-encoding"] == "gzip"
+        song = client.get("/song.mp3", headers={"Range": "bytes=0-9"})
+        assert song.status_code == 206
+        assert "content-encoding" not in song.headers
+
+    def test_unknown_route_gets_the_404_page(self, client: TestClient) -> None:
+        r = client.get("/some/unknown/route")
+        assert r.status_code == 404
+        assert "NOT FOUND" in r.text
 
     def test_api_route_still_wins_over_spa_fallback(self, client: TestClient) -> None:
         r = client.post("/api/connection-details", json={})

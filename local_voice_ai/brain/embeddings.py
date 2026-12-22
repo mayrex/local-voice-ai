@@ -6,7 +6,6 @@ back to None embeddings so the rest of the Brain still works (FTS only).
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
 

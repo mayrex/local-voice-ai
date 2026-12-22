@@ -36,13 +36,21 @@ interface Planet {
 }
 
 const TAU = Math.PI * 2;
-// Seconds per full orbit, by ring: slow enough to read and click.
-const ORBIT_SECONDS = [260, 380, 460];
+// Seconds per full orbit: slow enough to read and click. The same for every ring, so planets
+// placed apart stay apart instead of drifting over one another.
+const ORBIT_SECONDS = 380;
 
 const HEADER = 78; // px kept free above the highest planet, for the title strip
+const PHONE = 640; // below this width the orbits stand upright
 
 /** Orbit radii (px) for a box, sized like the black hole drawn by <BlackHole>. */
 function orbits(w: number, h: number) {
+  if (w < PHONE) {
+    // A flat disk leaves no room on a tall screen: the orbits use its height instead.
+    const maxRx = w / 2 - 44;
+    const maxRy = h / 2 - 150; // the title above, the links below
+    return [0.45, 0.82, 1].map((k, i) => ({ rx: maxRx * (i ? k : 0.62), ry: maxRy * k }));
+  }
   const bhr = 150 * Math.min(w / 1920, h / 1080);
   const disk = bhr * 2.5; // outer edge of the accretion disk
   const maxRx = w / 2 - 70;
@@ -126,18 +134,20 @@ export default function MemoriesPage() {
     })),
     ...entries.map((e, i) => {
       const ring = (i % 2 ? 2 : 1) as 1 | 2;
-      const onRing = Math.ceil((entries.length - (ring - 1)) / 2);
       return {
         key: e.id,
         label: e.title,
         ariaLabel: `Ricordo: ${e.title}`,
         size: 26 + Math.max(1, Math.min(5, e.weight || 1)) * 6,
         ring,
-        angle: (Math.floor(i / 2) / Math.max(onRing, 1)) * TAU + (ring === 2 ? Math.PI / 5 : 0),
+        // Evenly around the circle, neighbours on alternate rings, starting between two stations.
+        angle: ((i + 0.5) / entries.length) * TAU + Math.PI * 0.75 + Math.PI / 4,
         open: () => handleSelect(e.id),
       };
     }),
   ];
+
+  const scale = box.w && box.w < PHONE ? 0.75 : 1;
 
   // One loop moves every planet along its tilted orbit. It holds still while the pointer or
   // focus is on a planet (moving targets are hard to click) and under reduced motion.
@@ -152,7 +162,7 @@ export default function MemoriesPage() {
       planets.forEach((p, i) => {
         const el = planetRefs.current[i];
         if (!el) return;
-        const a = p.angle + (t / ORBIT_SECONDS[p.ring]) * TAU;
+        const a = p.angle + (t / ORBIT_SECONDS) * TAU;
         const { rx, ry } = radii[p.ring];
         const depth = (Math.sin(a) + 1) / 2; // 0 far side, 1 near side
         el.style.transform = `translate(${box.w / 2 + Math.cos(a) * rx}px, ${box.h / 2 + Math.sin(a) * ry}px) translate(-50%, -50%) scale(${0.82 + 0.18 * depth})`;
@@ -201,13 +211,13 @@ export default function MemoriesPage() {
             type="button"
             onClick={p.open}
             aria-label={p.ariaLabel}
-            className="group absolute top-0 left-0 flex flex-col items-center gap-1.5 rounded-full outline-none"
+            className="group absolute top-0 left-0 flex flex-col items-center gap-1.5 rounded-full outline-none hover:!z-30 focus-visible:!z-30"
           >
             <span
-              className="block rounded-full bg-cover bg-center ring-1 ring-violet-300/40 transition-[box-shadow] group-hover:ring-2 group-hover:ring-violet-200 group-focus-visible:ring-2 group-focus-visible:ring-white"
+              className="block rounded-full bg-cover bg-center outline-1 outline-violet-300/40 group-hover:outline-2 group-hover:outline-violet-200 group-focus-visible:outline-3 group-focus-visible:outline-offset-3 group-focus-visible:outline-white"
               style={{
-                width: p.size,
-                height: p.size,
+                width: p.size * scale,
+                height: p.size * scale,
                 backgroundImage: p.photo
                   ? `url(${p.photo})`
                   : 'radial-gradient(circle at 35% 30%, #f0d0ff 0%, #a855f7 42%, #3b0f72 100%)',
@@ -217,7 +227,7 @@ export default function MemoriesPage() {
               }}
             />
             <span
-              className="max-w-[9rem] truncate rounded px-1.5 text-xs font-medium text-violet-100"
+              className="max-w-[9rem] truncate rounded px-1.5 text-xs font-medium text-violet-100 group-hover:max-w-none group-focus-visible:max-w-none max-sm:max-w-[6rem]"
               style={{ background: 'rgba(0,0,0,0.55)' }}
             >
               {p.label}
@@ -231,7 +241,7 @@ export default function MemoriesPage() {
         <h1 className="text-lg font-semibold text-[var(--color-foreground)]">
           Universo dei Ricordi
         </h1>
-        <div className="flex items-center gap-3 text-sm whitespace-nowrap text-[var(--color-muted-foreground)]">
+        <div className="flex items-center gap-3 text-sm whitespace-nowrap text-[var(--color-muted-foreground)] max-sm:flex-wrap max-sm:gap-y-1 max-sm:whitespace-normal">
           <p>
             {loading || (loadFailed && !stackChecked)
               ? 'Carico i ricordi…'
@@ -276,7 +286,7 @@ export default function MemoriesPage() {
       </div>
 
       {/* Bottom-left corner: the one spot no orbit crosses. */}
-      <div className="absolute bottom-6 left-6 z-30 flex items-center gap-4">
+      <div className="absolute bottom-6 left-6 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:right-20">
         <Link
           href="/"
           onClick={() => restartStory()}
@@ -304,7 +314,7 @@ export default function MemoriesPage() {
       {error && (
         <p
           role="alert"
-          className="absolute bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-[var(--brain-error)]/40 bg-[var(--color-background)]/90 px-4 py-2 text-sm text-[var(--color-foreground)]"
+          className="absolute bottom-24 left-1/2 z-30 w-max max-w-[calc(100%-3rem)] -translate-x-1/2 rounded-lg border border-[var(--brain-error)]/40 bg-[var(--color-background)]/90 px-4 py-2 text-sm text-[var(--color-foreground)]"
         >
           {error}
         </p>

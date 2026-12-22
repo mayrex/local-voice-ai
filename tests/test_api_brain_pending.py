@@ -28,3 +28,23 @@ def test_pending_list_empty(client):
         resp = client.get("/api/brain/memories/pending")
     assert resp.status_code == 200
     assert resp.json() == []
+
+
+def test_memories_search_filters_title_content_and_tags(tmp_path, monkeypatch):
+    import asyncio
+
+    monkeypatch.setenv("JARVIS_BRAIN_DIR", str(tmp_path))
+    from local_voice_ai.brain import memory
+    from local_voice_ai.brain.database import init_database
+    from local_voice_ai.brain.models import MemoryCreate
+
+    init_database()
+
+    async def run() -> None:
+        await memory.create_memory(MemoryCreate(title="Pizza 100%", content="cena", tags=["cibo"]))
+        await memory.create_memory(MemoryCreate(title="Mare", content="vacanza", tags=[]))
+        for query, expected in (("PIZZA", 1), ("vacanza", 1), ("cibo", 1), ("%", 1), ("zzz", 0)):
+            items, total = await memory.list_memories(search=query)
+            assert (len(items), total) == (expected, expected), query
+
+    asyncio.run(run())

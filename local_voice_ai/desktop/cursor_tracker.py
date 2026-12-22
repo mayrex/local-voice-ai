@@ -147,12 +147,6 @@ class CursorTracker(threading.Thread):
 
             time.sleep(self._poll_ms / 1000)
 
-    def reset_dwell(self) -> None:
-        """Reset the dwell timer (call when a hover was consumed)."""
-        with self._lock:
-            self._hover_fired = False
-            self._stable_since = time.monotonic()
-
 
 def _safe_call(fn: Callable, *args) -> None:
     try:

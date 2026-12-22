@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { PaperPlaneRightIcon, SpinnerIcon } from '@phosphor-icons/react/dist/ssr';
+import { toastAlert } from '@/components/livekit/alert-toast';
 import { Button } from '@/components/livekit/button';
 
 const MOTION_PROPS = {
@@ -47,6 +48,10 @@ export function ChatInput({
       setMessage('');
     } catch (error) {
       console.error(error);
+      toastAlert({
+        title: 'Messaggio non inviato',
+        description: 'Il testo è ancora nella casella: riprova tra poco.',
+      });
     } finally {
       setIsSending(false);
     }
@@ -55,9 +60,7 @@ export function ChatInput({
   const isDisabled = isSending || !isAgentAvailable || message.trim().length === 0;
 
   useEffect(() => {
-    if (chatOpen && isAgentAvailable) return;
-    // when not disabled refocus on input
-    inputRef.current?.focus();
+    if (chatOpen && isAgentAvailable) inputRef.current?.focus();
   }, [chatOpen, isAgentAvailable]);
 
   return (

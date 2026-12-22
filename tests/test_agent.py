@@ -1,5 +1,5 @@
 """Tests for local_voice_ai/agent.py — Jarvis assistant."""
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 
 def test_transcript_buffer_initialized():
