@@ -1,6 +1,7 @@
 import { Public_Sans } from 'next/font/google';
 import localFont from 'next/font/local';
 import { APP_CONFIG_DEFAULTS } from '@/app-config';
+import { CallProvider } from '@/components/app/call-provider';
 import { ThemeProvider } from '@/components/app/theme-provider';
 import { cn, getStyles } from '@/lib/utils';
 import '@/styles/globals.css';
@@ -63,7 +64,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       </head>
       <body className="overflow-x-hidden">
         <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange>
-          {children}
+          <CallProvider>{children}</CallProvider>
         </ThemeProvider>
       </body>
     </html>

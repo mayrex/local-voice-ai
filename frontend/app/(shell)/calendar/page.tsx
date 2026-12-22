@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CaretLeft, CaretRight, Plus, WarningCircle, X } from '@phosphor-icons/react';
 import { Modal } from '@/components/shared/modal';
 import { PageHeader } from '@/components/shared/page-header';
+import { IF_IT_PERSISTS } from '@/lib/copy';
 import { useDevMode } from '@/lib/dev-mode';
 
 interface CalendarEvent {
@@ -114,7 +115,7 @@ export default function CalendarPage() {
             title:
               r.status === 503
                 ? 'Il calendario non è ancora collegato a Google su questo computer.'
-                : 'Non riesco a caricare gli eventi.',
+                : `Non riesco a caricare gli eventi. ${IF_IT_PERSISTS}`,
             detail,
           });
           return [];
@@ -127,7 +128,7 @@ export default function CalendarPage() {
       })
       .catch(() =>
         setLoadError({
-          title: 'Non riesco a caricare gli eventi. Controlla che Jarvis sia avviato.',
+          title: `Non riesco a caricare gli eventi. ${IF_IT_PERSISTS}`,
         })
       )
       .finally(() => setLoading(false));
@@ -152,6 +153,7 @@ export default function CalendarPage() {
   };
 
   const openNew = (date?: Date, hour = 9) => {
+    if (loadError) return; // it could not be saved
     const dateStr = date ? isoDate(date) : '';
     const hh = (h: number) => String(h).padStart(2, '0');
     setForm({
@@ -344,8 +346,9 @@ export default function CalendarPage() {
                         <button
                           type="button"
                           onClick={() => openNew(date)}
+                          disabled={!!loadError}
                           aria-label={`Nuovo evento ${date.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}`}
-                          className="flex size-6 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)]"
+                          className="flex size-6 items-center justify-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--brain-surface-hover)] hover:text-[var(--color-foreground)] disabled:opacity-40"
                         >
                           <Plus size={12} aria-hidden />
                         </button>

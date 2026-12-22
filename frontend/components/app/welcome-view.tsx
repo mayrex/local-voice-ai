@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckIcon, SpinnerIcon } from '@phosphor-icons/react/dist/ssr';
 import { Button } from '@/components/livekit/button';
 import type { StackChild } from '@/hooks/useStackStatus';
+import { IF_IT_PERSISTS, JARVIS_EXAMPLES } from '@/lib/copy';
 
 // Human labels for the supervisor's child process names (see /api/status).
 const CHILD_LABELS: Record<string, string> = {
@@ -91,12 +92,6 @@ export const WelcomeView = ({
   return (
     <div ref={ref}>
       <section className="flex flex-col items-center justify-center text-center">
-        {stackReady && (
-          <p className="text-muted-foreground max-w-prose pt-1 leading-6">
-            Premi il pulsante e parla.
-          </p>
-        )}
-
         {!stackChecked ? (
           <p role="status" className="text-muted-foreground mt-6 text-sm">
             Mi collego a Jarvis…
@@ -104,7 +99,7 @@ export const WelcomeView = ({
         ) : !stackReachable ? (
           <div role="alert" className="mt-6 flex max-w-sm flex-col items-center gap-3">
             <p className="text-foreground text-sm leading-6">
-              Jarvis non risponde. Chiudi e riapri l’app, poi riprova.
+              Jarvis non risponde. {IF_IT_PERSISTS}
             </p>
             <RetryButton onRetry={onRetryStatus} />
           </div>
@@ -121,7 +116,7 @@ export const WelcomeView = ({
               {connecting ? 'Mi collego…' : startButtonText}
             </Button>
             <p className="text-muted-foreground mt-3 text-sm">
-              Il browser ti chiederà di usare il microfono.
+              Durante la chiamata Jarvis ti ascolta e vede lo schermo, anche se cambi pagina.
             </p>
             {error && (
               <p role="alert" className="text-foreground mt-3 max-w-sm text-sm leading-6">
@@ -135,6 +130,14 @@ export const WelcomeView = ({
                 Jarvis.
               </p>
             )}
+            <div className="mt-6 text-sm">
+              <p className="text-muted-foreground">Premi il pulsante e prova a chiedere:</p>
+              <ul className="text-foreground mt-1 space-y-1">
+                {JARVIS_EXAMPLES.map((ex) => (
+                  <li key={ex}>“{ex}”</li>
+                ))}
+              </ul>
+            </div>
           </>
         ) : (
           <StackStartupStatus services={stackChildren} />

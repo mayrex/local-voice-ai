@@ -110,7 +110,7 @@ export function ExperienceControls({
       {!showSkip ? null : confirming ? (
         <div role="group" aria-label="Saltare la storia?" style={{ ...pill, cursor: 'default' }}>
           <span style={{ fontWeight: 500 }}>
-            Saltare la storia? La ritrovi nell&apos;Universo dei Ricordi.
+            Saltare la storia? La ritrovi nell’Universo dei Ricordi.
           </span>
           <button
             ref={stayRef}

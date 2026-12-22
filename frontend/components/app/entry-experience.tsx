@@ -10,8 +10,9 @@ import { ArrowDown } from '@phosphor-icons/react';
 import { BlackHole } from '@/components/app/black-hole';
 import { ExperienceControls, markStorySeen } from '@/components/app/experience-controls';
 import { PhotoAlbumExperience } from '@/components/app/photo-album';
-import { SceneIntro, StoryJourney, WRAPPED_SCENE_KEY } from '@/components/app/story-journey';
-import { STATIONS } from '@/components/app/story-stations';
+import { SceneIntro, StoryJourney } from '@/components/app/story-journey';
+import { STORY_BTN } from '@/components/app/story-nav';
+import { STATIONS, STORY_PHASE_KEY, restartStory } from '@/components/app/story-stations';
 import { WrappedTransition } from '@/components/app/wrapped-transition';
 import { STORY_MUSIC, startAudio, stopAudio } from '@/lib/audio-manager';
 
@@ -23,20 +24,10 @@ const SPLASH_BEATS = ['Ciao, Annalisa.', 'Benvenuta in Jarvis'];
 
 // Scroll length of each station's pinned zoom → photo → hold → zoom-out.
 const STATION_PIN = 1400;
+// Middle of the hold, where the photo and caption are fully shown.
+const STATION_HOLD = STATION_PIN * 0.6;
 
-// Where she is in the story, so a refresh doesn't send her back to the splash. sessionStorage:
-// reopening the app later starts from the beginning.
-const PHASE_KEY = 'jarvis:story-phase';
 type Phase = 'entry' | 'intro' | 'album' | 'transition' | 'wrapped';
-
-function clearStoryProgress() {
-  try {
-    window.sessionStorage.removeItem(PHASE_KEY);
-    window.sessionStorage.removeItem(WRAPPED_SCENE_KEY);
-  } catch {
-    /* private mode */
-  }
-}
 
 const BEACON_POSITIONS = [
   { cx: '25%', cy: '32%' },
@@ -52,7 +43,7 @@ export function EntryExperience() {
   // Restore first, then save: on mount the save below runs with 'entry' only after this read.
   useEffect(() => {
     try {
-      const saved = window.sessionStorage.getItem(PHASE_KEY);
+      const saved = window.sessionStorage.getItem(STORY_PHASE_KEY);
       if (saved === 'intro' || saved === 'album' || saved === 'wrapped') setAppPhase(saved);
     } catch {
       /* private mode */
@@ -60,9 +51,9 @@ export function EntryExperience() {
   }, []);
   useEffect(() => {
     try {
-      if (appPhase === 'entry') window.sessionStorage.removeItem(PHASE_KEY);
+      if (appPhase === 'entry') window.sessionStorage.removeItem(STORY_PHASE_KEY);
       // A refresh mid-transition lands on the album, the step before it.
-      else if (appPhase !== 'transition') window.sessionStorage.setItem(PHASE_KEY, appPhase);
+      else if (appPhase !== 'transition') window.sessionStorage.setItem(STORY_PHASE_KEY, appPhase);
     } catch {
       /* private mode */
     }
@@ -73,8 +64,7 @@ export function EntryExperience() {
   const backToStations = () => {
     setAppPhase('entry');
     const st = lastStation.current;
-    // Middle of the hold, where the photo and caption are fully shown.
-    if (st) window.scrollTo({ top: st.start + STATION_PIN * 0.6, behavior: 'instant' });
+    if (st) window.scrollTo({ top: st.start + STATION_HOLD, behavior: 'instant' });
   };
 
   const [wrappedAtEnd, setWrappedAtEnd] = useState(false);
@@ -84,7 +74,7 @@ export function EntryExperience() {
 
   const goToJarvis = () => {
     markStorySeen();
-    clearStoryProgress();
+    restartStory();
     stopAudio();
     router.push('/voice');
   };
@@ -117,6 +107,9 @@ export function EntryExperience() {
   // Scroll position where "Benvenuta in Jarvis" is fully shown, for the "Inizia" button.
   const secondBeat = useRef<ScrollTrigger | undefined>(undefined);
 
+  // Wraps the canvas alone: dimmed while a photo is up, so the zoomed disk doesn't fight it
+  const blackHoleDimRef = useRef<HTMLDivElement>(null);
+
   // Station beacons — bright points in the BH space
   const beaconRefs = useRef<(SVGGElement | null)[]>([null, null, null, null]);
 
@@ -145,6 +138,8 @@ export function EntryExperience() {
     () => {
       // shortcut: read once at mount, a mid-visit OS toggle applies on reload; upgrade to gsap.matchMedia() if needed
       const reduceMotion = prefersReducedMotion();
+      // Scroll positions where something is fully on screen, in order (see the snap below).
+      const stops: (() => number)[] = [];
       gsap.set([idleTextRef.current, scrollHintRef.current], { opacity: 0 });
 
       // Splash beats — scroll-driven Wrapped style
@@ -167,6 +162,7 @@ export function EntryExperience() {
           );
         }
         if (i === 1) secondBeat.current = tl.scrollTrigger;
+        stops.push(() => tl.scrollTrigger!.start + (i === 0 ? 0 : 160));
         tl.to({}, { duration: 0.4 }).to(splashTextRefs.current[i], {
           opacity: 0,
           scale: reduceMotion ? 1 : 1.1,
@@ -177,7 +173,7 @@ export function EntryExperience() {
 
       // Idle ScrollTrigger — pins for 800px; reveals BH and starts slow zoom-in
       let idleZoomTween: gsap.core.Tween | null = null;
-      ScrollTrigger.create({
+      const idle = ScrollTrigger.create({
         trigger: idleSectionRef.current,
         start: 'top top',
         end: '+=800',
@@ -227,6 +223,8 @@ export function EntryExperience() {
         },
       });
 
+      stops.push(() => idle.start + 200);
+
       // Station ScrollTriggers — background zooms toward beacon → photo dissolves in
       STATIONS.forEach((_, i) => {
         const bp = BEACON_POSITIONS[i];
@@ -236,12 +234,15 @@ export function EntryExperience() {
             start: 'top top',
             end: `+=${STATION_PIN}`,
             pin: true,
-            scrub: 1,
+            // No catch-up lag: the stations share the black hole layer, and one still finishing
+            // would overwrite the zoom of the next. The snap already eases the motion.
+            scrub: true,
             // Leaving forward keeps the station lit; scrolling back above it un-lights it.
             onToggle: (self) => setStation(self.isActive || self.direction > 0 ? i : i - 1),
           },
         });
         if (i === STATIONS.length - 1) lastStation.current = tl.scrollTrigger;
+        stops.push(() => tl.scrollTrigger!.start + STATION_HOLD);
 
         // Phase A (0 → 0.5): entire BH layer zooms toward beacon position
         tl.to(
@@ -255,6 +256,7 @@ export function EntryExperience() {
           },
           0
         );
+        tl.fromTo(blackHoleDimRef.current, { opacity: 1 }, { opacity: 0.35, duration: 0.3 }, 0.3);
         // beacon fades as you "arrive"
         tl.to(beaconRefs.current[i], { opacity: 0, ease: 'power2.in', duration: 0.3 }, 0.2);
 
@@ -281,17 +283,50 @@ export function EntryExperience() {
           duration: 0.3,
         })
           .to(blackHoleLayerRef.current, { scale: 1, ease: 'power2.out', duration: 0.3 }, '<0.1')
+          .to(blackHoleDimRef.current, { opacity: 1, duration: 0.3 }, '<')
           .to(beaconRefs.current[i], { opacity: 1, ease: 'power2.out', duration: 0.2 }, '<0.1');
       });
 
       // After the last station, trigger the finale overlay
-      ScrollTrigger.create({
+      const finale = ScrollTrigger.create({
         trigger: stationSectionRefs.current[STATIONS.length - 1],
         start: 'top top',
         // Just past the last pin: the spacer below keeps enough scroll for this to fire.
         end: `+=${STATION_PIN + 200}`,
         // Not `once`: after "Indietro" from the intro, scrolling past the end opens it again.
         onLeave: () => setAppPhase((p) => (p === 'entry' ? 'intro' : p)),
+      });
+      stops.push(() => finale.end + 20);
+
+      // One scroll (or arrow, Space, PageDown) carries her to the next stop: the whole distance
+      // is ~11.000px, too long to drag through by hand.
+      let refreshedAt = 0;
+      let current = -1; // index of the stop she is on; -1 until the first one
+      ScrollTrigger.create({
+        start: 0,
+        end: 'max',
+        onRefresh: () => {
+          refreshedAt = Date.now();
+        },
+        snap: {
+          snapTo: (progress, self) => {
+            const at = progress * self!.end;
+            const points = stops.map((stop) => stop());
+            // A resize moves the stops under her: return to the same one, not on to the next.
+            if (Date.now() - refreshedAt < 500) {
+              return (points[current] ?? gsap.utils.snap(points, at)) / self!.end;
+            }
+            current =
+              self!.direction > 0
+                ? points.findIndex((p) => p >= at - 2)
+                : points.findLastIndex((p) => p <= at + 2);
+            return (points[current] ?? at) / self!.end;
+          },
+          inertia: false,
+          delay: 0.1,
+          duration: { min: 0.8, max: 1.4 },
+          ease: 'power1.inOut',
+        },
       });
     },
     { scope: wrapperRef }
@@ -313,7 +348,9 @@ export function EntryExperience() {
           }}
         >
           {/* Live canvas black hole */}
-          <BlackHole running={appPhase === 'entry'} />
+          <div ref={blackHoleDimRef} style={{ position: 'absolute', inset: 0 }}>
+            <BlackHole running={appPhase === 'entry'} />
+          </div>
 
           {/* Station beacons — overlay on top of video */}
           <svg
@@ -405,7 +442,7 @@ export function EntryExperience() {
                 fontFamily: 'var(--font-commit-mono)',
               }}
             >
-              ↓ scorri per esplorare
+              <span aria-hidden>↓ </span>scorri per esplorare
             </div>
           </div>
         </div>
@@ -431,7 +468,8 @@ export function EntryExperience() {
               ref={(el) => {
                 splashTextRefs.current[i] = el;
               }}
-              style={{ opacity: 0, textAlign: 'center', padding: '0 2rem' }}
+              // The greeting is in the static HTML, visible before any script runs.
+              style={{ opacity: i === 0 ? 1 : 0, textAlign: 'center', padding: '0 2rem' }}
             >
               <p
                 style={{
@@ -445,6 +483,21 @@ export function EntryExperience() {
               >
                 {text}
               </p>
+              {/* After "Inizia" lands here, say the story goes on by scrolling. */}
+              {i > 0 && (
+                <p
+                  style={{
+                    margin: '1.5rem 0 0',
+                    color: '#94a3b8',
+                    fontSize: '0.75rem',
+                    letterSpacing: '0.15em',
+                    textTransform: 'uppercase',
+                    fontFamily: 'var(--font-commit-mono)',
+                  }}
+                >
+                  <span aria-hidden>↓ </span>scorri per continuare
+                </p>
+              )}
             </div>
             {i === 0 && (
               <div
@@ -470,21 +523,7 @@ export function EntryExperience() {
                       behavior: 'smooth',
                     });
                   }}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    height: 44,
-                    padding: '0 1.5rem',
-                    borderRadius: 999,
-                    border: '1px solid rgba(167, 139, 250, 0.55)',
-                    background: 'rgba(124, 58, 237, 0.18)',
-                    color: '#ede9fe',
-                    fontFamily: 'var(--font-public-sans)',
-                    fontSize: '0.9375rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
+                  style={STORY_BTN}
                 >
                   Inizia
                   <ArrowDown size={16} aria-hidden />
@@ -625,6 +664,9 @@ export function EntryExperience() {
             flexDirection: 'column',
             alignItems: 'center',
             gap: 10,
+            padding: '0.875rem 0.625rem',
+            borderRadius: 999,
+            background: 'rgba(5, 3, 12, 0.78)', // readable over the disk, like the caption
           }}
         >
           {STATIONS.map((s, i) => (

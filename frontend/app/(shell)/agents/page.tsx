@@ -12,6 +12,7 @@ import type { Run } from '@/components/agents/TaskBoard';
 import { ActionNotice, LoadError } from '@/components/shared/load-error';
 import { Modal } from '@/components/shared/modal';
 import { PageHeader } from '@/components/shared/page-header';
+import { IF_IT_PERSISTS } from '@/lib/copy';
 import { fetchJson, sendOk } from '@/lib/fetch-json';
 
 const TEAM_TEMPLATES = [
@@ -74,7 +75,7 @@ export default function AgentsPage() {
       fetchData();
     } catch (err) {
       console.error(err);
-      setMissionError('Missione non avviata. Controlla che Jarvis sia avviato e riprova.');
+      setMissionError('Missione non avviata. Riprova tra poco. ' + IF_IT_PERSISTS);
     } finally {
       setSubmitting(false);
     }

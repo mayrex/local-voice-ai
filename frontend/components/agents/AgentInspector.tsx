@@ -7,6 +7,7 @@ import { ArrowLeft, FloppyDisk } from '@phosphor-icons/react';
 import { statusLabel } from '@/components/agents/AgentCard';
 import type { Run } from '@/components/agents/TaskBoard';
 import { PageHeader } from '@/components/shared/page-header';
+import { IF_IT_PERSISTS } from '@/lib/copy';
 
 interface AgentDetail {
   id: string;
@@ -98,7 +99,7 @@ export function AgentInspector() {
       setTimeout(() => setSaved(false), 2000);
     } catch (err) {
       console.error(err);
-      setSaveError('Modifiche non salvate. Controlla che Jarvis sia avviato e riprova.');
+      setSaveError('Modifiche non salvate. Riprova tra poco. ' + IF_IT_PERSISTS);
     } finally {
       setSaving(false);
     }

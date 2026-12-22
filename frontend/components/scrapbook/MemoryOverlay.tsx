@@ -1,6 +1,6 @@
 'use client';
 
-import { X } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, X } from '@phosphor-icons/react';
 import { Modal } from '@/components/shared/modal';
 
 interface Memory {
@@ -17,10 +17,15 @@ interface Memory {
 
 interface Props {
   memory: Memory | null;
+  /** Opens the previous (-1) or next (1) memory. */
+  onStep: (delta: number) => void;
   onClose: () => void;
 }
 
-export default function MemoryOverlay({ memory, onClose }: Props) {
+const ICON_BTN =
+  'flex size-9 items-center justify-center rounded-full bg-white/[0.08] text-gray-300 hover:text-white';
+
+export default function MemoryOverlay({ memory, onStep, onClose }: Props) {
   if (!memory) return null;
 
   return (
@@ -33,16 +38,38 @@ export default function MemoryOverlay({ memory, onClose }: Props) {
       <article
         className="relative max-h-[90vh] w-full overflow-y-auto rounded-2xl p-8"
         style={{ background: '#0f0f1a', border: '1px solid rgba(139,92,246,0.3)' }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') onStep(1);
+          if (e.key === 'ArrowLeft') onStep(-1);
+        }}
       >
-        <button
-          type="button"
-          className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-full text-gray-300 hover:text-white"
-          style={{ background: 'rgba(255,255,255,0.08)' }}
-          onClick={onClose}
-          aria-label="Chiudi"
-        >
-          <X size={16} aria-hidden />
-        </button>
+        <div className="mb-4 flex gap-2">
+          <button
+            type="button"
+            className={ICON_BTN}
+            onClick={() => onStep(-1)}
+            aria-label="Ricordo precedente"
+          >
+            <CaretLeft size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={ICON_BTN}
+            onClick={() => onStep(1)}
+            aria-label="Ricordo successivo"
+          >
+            <CaretRight size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={`${ICON_BTN} ml-auto`}
+            data-autofocus
+            onClick={onClose}
+            aria-label="Chiudi"
+          >
+            <X size={16} aria-hidden />
+          </button>
+        </div>
 
         {memory.has_photo && (
           <div className="mb-6 flex justify-center">
@@ -54,7 +81,11 @@ export default function MemoryOverlay({ memory, onClose }: Props) {
           </div>
         )}
 
-        <h2 id="memory-overlay-title" className="mb-3 pr-10 text-3xl font-bold text-violet-300">
+        <h2
+          id="memory-overlay-title"
+          aria-live="polite"
+          className="mb-3 text-3xl font-bold text-violet-300"
+        >
           {memory.title}
         </h2>
 

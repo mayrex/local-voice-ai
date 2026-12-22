@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Database, FloppyDisk, Info } from '@phosphor-icons/react';
+import { restartStory } from '@/components/app/story-stations';
 import { LoadError } from '@/components/shared/load-error';
 import { PageHeader } from '@/components/shared/page-header';
 import { isMusicMuted, onMusicChange, setMusicMuted } from '@/lib/audio-manager';
 import { buildBrainBackup, downloadJson, reindexAllDocuments } from '@/lib/brain-backup';
+import { IF_IT_PERSISTS, JARVIS_EXAMPLES } from '@/lib/copy';
 import { setDevMode, useDevMode } from '@/lib/dev-mode';
 
 interface BrainStats {
@@ -84,11 +86,6 @@ function Switch({
 }
 
 // Things she can say to Jarvis, each backed by a real tool (YouTube, memory, screen vision).
-const JARVIS_EXAMPLES = [
-  'Metti su YouTube la nostra canzone.',
-  'Ricordati che il 12 marzo abbiamo l’esame.',
-  'Cosa vedi sul mio schermo?',
-];
 
 export default function SettingsPage() {
   const [stats, setStats] = useState<BrainStats | null>(null);
@@ -135,7 +132,7 @@ export default function SettingsPage() {
       console.error(e);
       setNotice({
         tone: 'error',
-        text: 'Backup non riuscito. Controlla che Jarvis sia avviato e riprova.',
+        text: 'Backup non riuscito. Riprova tra poco. ' + IF_IT_PERSISTS,
       });
     } finally {
       setExporting(false);
@@ -162,7 +159,7 @@ export default function SettingsPage() {
       console.error(e);
       setNotice({
         tone: 'error',
-        text: 'Reindicizzazione non riuscita. Controlla che Jarvis sia avviato e riprova.',
+        text: 'Reindicizzazione non riuscita. Riprova tra poco. ' + IF_IT_PERSISTS,
       });
     } finally {
       setRebuilding(false);
@@ -178,6 +175,7 @@ export default function SettingsPage() {
           <Row label="Rivedi la storia" description="Ricomincia da “Ciao, Annalisa.”">
             <Link
               href="/"
+              onClick={() => restartStory()}
               className="rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand-hover)] focus-visible:outline-2"
             >
               Rivedi
@@ -225,9 +223,13 @@ export default function SettingsPage() {
                 ['Memorie', stats.memory_count],
                 ['Documenti', stats.document_count],
                 ['Conversazioni', stats.conversation_count],
-                ['Concetti', stats.entity_count],
-                ['Collegamenti', stats.relationship_count],
-                ['Frammenti indicizzati', stats.total_chunks],
+                ...(devMode
+                  ? [
+                      ['Concetti', stats.entity_count],
+                      ['Collegamenti', stats.relationship_count],
+                      ['Frammenti indicizzati', stats.total_chunks],
+                    ]
+                  : []),
               ].map(([label, value]) => (
                 <div
                   key={label as string}
@@ -251,7 +253,7 @@ export default function SettingsPage() {
               />
               Ricerca per significato:{' '}
               {stats.embeddings_enabled
-                ? 'attiva (Google text-embedding-004)'
+                ? `attiva${devMode ? ' (Google text-embedding-004)' : ''}`
                 : 'disattivata, la ricerca usa solo le parole chiave'}
             </div>
           </Section>
@@ -266,7 +268,10 @@ export default function SettingsPage() {
               </code>
             </Row>
           )}
-          <Row label="Archiviazione" description="I dati restano su questo computer">
+          <Row
+            label="Archiviazione"
+            description="Memorie, documenti e conversazioni sono salvati su questo computer"
+          >
             <span
               className="rounded px-2 py-0.5 text-xs"
               style={{
@@ -274,7 +279,7 @@ export default function SettingsPage() {
                 color: 'var(--brain-success)',
               }}
             >
-              Solo in locale
+              Su questo computer
             </span>
           </Row>
           <Row
@@ -282,7 +287,9 @@ export default function SettingsPage() {
             description={
               devMode
                 ? 'Se attiva, il testo viene inviato a Google AI per capirne il significato (serve GOOGLE_API_KEY)'
-                : 'Se attiva, il testo viene inviato a Google per capirne il significato'
+                : stats?.embeddings_enabled
+                  ? 'Per capirne il significato, il testo viene inviato a Google'
+                  : 'Jarvis cerca le parole esatte. Se attiva, il testo viene inviato a Google per capirne il significato'
             }
           >
             <span
@@ -319,7 +326,7 @@ export default function SettingsPage() {
           {devMode && (
             <Row
               label="Reindicizza i documenti"
-              description="Rilegge ogni documento importato e ne aggiorna l'indice di ricerca"
+              description="Rilegge ogni documento importato e ne aggiorna l’indice di ricerca"
             >
               <button
                 onClick={rebuildIndex}
@@ -359,7 +366,7 @@ export default function SettingsPage() {
           <p>
             Le informazioni sensibili (password, token, chiavi) non vengono mai indicizzate.
             {devMode &&
-              " Puoi modificare o eliminare qualsiasi memoria dalla sezione Memoria di Jarvis. Le cartelle di sistema e i file di configurazione sono esclusi dall'indicizzazione automatica."}
+              ' Puoi modificare o eliminare qualsiasi memoria dalla sezione Memoria di Jarvis. Le cartelle di sistema e i file di configurazione sono esclusi dall’indicizzazione automatica.'}
           </p>
         </div>
       </div>

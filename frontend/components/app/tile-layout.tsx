@@ -116,15 +116,18 @@ export function TileLayout({ chatOpen }: TileLayoutProps) {
                   }}
                   animate={{
                     opacity: 1,
-                    scale: chatOpen ? 1 : 5,
+                    // Chat closed: Jarvis's voice pulses inside the black hole's core, whose centre
+                    // is 56px below this area's (bar at the top, call controls at the bottom).
+                    scale: chatOpen ? 1 : 1.6,
+                    y: chatOpen ? 0 : 56,
                   }}
                   transition={{
                     ...ANIMATION_TRANSITION,
                     delay: animationDelay,
                   }}
                   className={cn(
-                    'bg-background aspect-square h-[90px] rounded-md border border-transparent transition-[border,drop-shadow]',
-                    chatOpen && 'border-input/50 drop-shadow-lg/10 delay-200'
+                    'aspect-square h-[90px] rounded-md border border-transparent transition-[border,drop-shadow]',
+                    chatOpen && 'bg-background border-input/50 drop-shadow-lg/10 delay-200'
                   )}
                 >
                   <BarVisualizer

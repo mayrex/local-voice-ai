@@ -103,6 +103,7 @@ export function AgentControlBar({
             <TrackSelector
               kind="audioinput"
               aria-label="Microfono"
+              title={microphoneToggle.enabled ? 'Spegni il microfono' : 'Accendi il microfono'}
               source={Track.Source.Microphone}
               pressed={microphoneToggle.enabled}
               disabled={microphoneToggle.pending}
@@ -146,6 +147,7 @@ export function AgentControlBar({
             size="icon"
             variant="secondary"
             aria-label="Trascrizione"
+            title={chatOpen ? 'Nascondi la trascrizione' : 'Mostra la trascrizione'}
             pressed={chatOpen}
             onPressedChange={handleToggleTranscript}
           >

@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
+import { CallPill } from '@/components/app/call-pill';
 import { cn } from '@/lib/utils';
 
 interface ModalProps {
@@ -30,6 +31,8 @@ export function Modal({
     const dialog = ref.current;
     const opener = document.activeElement as HTMLElement | null;
     dialog?.showModal();
+    // autoFocus runs while the dialog is still closed, so it does nothing: mark the element instead.
+    dialog?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     return () => {
       dialog?.close();
       opener?.focus?.();
@@ -54,6 +57,8 @@ export function Modal({
       )}
     >
       {children}
+      {/* The page behind is inert, its pill too: during a call she can still mute or hang up. */}
+      <CallPill />
     </dialog>
   );
 }

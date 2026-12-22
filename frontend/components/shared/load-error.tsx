@@ -1,4 +1,5 @@
 import { WarningCircle } from '@phosphor-icons/react';
+import { IF_IT_PERSISTS } from '@/lib/copy';
 
 interface LoadErrorProps {
   /** What failed to load, e.g. "le memorie". */
@@ -14,7 +15,9 @@ export function LoadError({ what, onRetry }: LoadErrorProps) {
       className="flex items-center gap-3 rounded-xl border border-[var(--brain-error)]/40 bg-[var(--brain-error)]/10 px-4 py-3 text-sm text-[var(--color-foreground)]"
     >
       <WarningCircle size={16} aria-hidden className="shrink-0 text-[var(--brain-error)]" />
-      <p className="flex-1">Non riesco a caricare {what}. Controlla che Jarvis sia avviato.</p>
+      <p className="flex-1">
+        Non riesco a caricare {what}. {IF_IT_PERSISTS}
+      </p>
       {onRetry && (
         <button
           type="button"

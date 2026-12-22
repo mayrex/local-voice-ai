@@ -99,7 +99,7 @@ export default function KnowledgeGraphPage() {
       {/* Overlay controls bar */}
       <div className="absolute top-0 right-0 left-0 z-10 flex items-center gap-3 border-b border-[var(--brain-border)] bg-[var(--color-background)]/80 p-3 backdrop-blur-sm">
         <h1 className="mr-1 text-sm font-semibold whitespace-nowrap text-[var(--color-foreground)]">
-          Mappa della conoscenza
+          Mappa dei concetti
         </h1>
         <div className="flex items-center gap-2 rounded-lg border border-[var(--brain-border)] bg-[var(--brain-surface)] px-3 py-2 focus-within:ring-2 focus-within:ring-[var(--brand-text)]">
           <MagnifyingGlass size={14} aria-hidden className="text-[var(--color-muted-foreground)]" />

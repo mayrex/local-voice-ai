@@ -10,6 +10,9 @@ import { TrackToggle } from '@/components/livekit/agent-control-bar/track-toggle
 import { cn } from '@/lib/utils';
 
 interface TrackSelectorProps {
+  /** Name of the device, e.g. "Microfono"; the pressed state says whether it is on. */
+  'aria-label': string;
+  title?: string;
   kind: MediaDeviceKind;
   source: Parameters<typeof useTrackToggle>[0]['source'];
   pressed?: boolean;
@@ -23,6 +26,8 @@ interface TrackSelectorProps {
 }
 
 export function TrackSelector({
+  'aria-label': ariaLabel,
+  title,
   kind,
   source,
   pressed,
@@ -39,6 +44,8 @@ export function TrackSelector({
       <TrackToggle
         size="icon"
         variant="primary"
+        aria-label={ariaLabel}
+        title={title}
         source={source}
         pressed={pressed}
         pending={pending}

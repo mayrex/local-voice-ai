@@ -11,6 +11,8 @@ export const STORY_MUSIC = '/music/milk-cassette-x.mp3';
 // resumes the same track at the same point.
 const MUTE_KEY = 'jarvis:music-muted';
 let muted = typeof window !== 'undefined' && window.localStorage.getItem(MUTE_KEY) === '1';
+// During a call with Jarvis the music drops to a fifth.
+let duck = 1;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 
@@ -42,6 +44,12 @@ export function onMusicChange(fn: () => void) {
   };
 }
 
+export function duckMusic(on: boolean) {
+  const next = on ? 0.2 : 1;
+  if (current) current.volume = Math.min(1, (current.volume / duck) * next);
+  duck = next;
+}
+
 function fadeVolume(
   el: HTMLAudioElement,
   from: number,
@@ -53,10 +61,10 @@ function fadeVolume(
   const interval = (duration * 1000) / steps;
   const delta = (to - from) / steps;
   let step = 0;
-  el.volume = Math.max(0, Math.min(1, from));
+  el.volume = Math.max(0, Math.min(1, from)) * duck;
   const id = setInterval(() => {
     step++;
-    el.volume = Math.max(0, Math.min(1, from + delta * step));
+    el.volume = Math.max(0, Math.min(1, from + delta * step)) * duck;
     if (step >= steps) {
       clearInterval(id);
       onDone?.();
@@ -114,7 +122,7 @@ export function transitionTo(newSrc: string, targetVolume = 0.6, fadeDuration = 
     .then(() => {
       current = next;
       fadeVolume(next, 0, targetVolume, fadeDuration);
-      if (old) fadeVolume(old, old.volume, 0, fadeDuration, () => old.pause());
+      if (old) fadeVolume(old, old.volume / duck, 0, fadeDuration, () => old.pause());
     })
     .catch(() => {});
 }
@@ -124,5 +132,5 @@ export function stopAudio(fadeDuration = 1) {
   const old = current;
   current = null;
   notify();
-  fadeVolume(old, old.volume, 0, fadeDuration, () => old.pause());
+  fadeVolume(old, old.volume / duck, 0, fadeDuration, () => old.pause());
 }

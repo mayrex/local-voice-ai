@@ -78,6 +78,13 @@ export function TrackDeviceSelect({
 
   const filteredDevices = useMemo(() => devices.filter((d) => d.deviceId !== ''), [devices]);
 
+  const label =
+    kind === 'audioinput'
+      ? 'Scegli il microfono'
+      : kind === 'videoinput'
+        ? 'Scegli la fotocamera'
+        : 'Scegli il dispositivo';
+
   if (filteredDevices.length < 2) {
     return null;
   }
@@ -89,19 +96,12 @@ export function TrackDeviceSelect({
       onOpenChange={setOpen}
       onValueChange={handleActiveDeviceChange}
     >
-      <SelectTrigger className={cn(selectVariants({ size }), props.className)}>
-        {size !== 'sm' && (
-          <SelectValue
-            className="font-mono text-sm"
-            placeholder={
-              kind === 'audioinput'
-                ? 'Scegli il microfono'
-                : kind === 'videoinput'
-                  ? 'Scegli la fotocamera'
-                  : 'Scegli il dispositivo'
-            }
-          />
-        )}
+      <SelectTrigger
+        aria-label={label}
+        title={label}
+        className={cn(selectVariants({ size }), props.className)}
+      >
+        {size !== 'sm' && <SelectValue className="font-mono text-sm" placeholder={label} />}
       </SelectTrigger>
       <SelectContent>
         {filteredDevices.map((device) => (

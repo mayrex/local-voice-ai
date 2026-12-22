@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { IF_IT_PERSISTS } from '@/lib/copy';
 
 interface MemoryEntry {
   id: string;
@@ -43,7 +44,7 @@ export default function AdminPage() {
       const data = await r.json();
       setMemories(Array.isArray(data) ? data : (data.items ?? []));
     } catch {
-      setListError('Non riesco a caricare i ricordi. Riprova tra poco.');
+      setListError(`Non riesco a caricare i ricordi. ${IF_IT_PERSISTS}`);
     } finally {
       setListLoading(false);
     }
@@ -75,21 +76,21 @@ export default function AdminPage() {
           .catch(() => '');
         setAuthError(
           detail === 'Admin not configured'
-            ? "L'area admin non è configurata: imposta SCRAPBOOK_ADMIN_KEY in .env.local."
+            ? 'L’area admin non è configurata: imposta SCRAPBOOK_ADMIN_KEY in .env.local.'
             : 'Chiave errata.'
         );
       } else {
         setAuthError(`Accesso non riuscito (errore ${r.status}).`);
       }
     } catch {
-      setAuthError('Errore di rete.');
+      setAuthError(`Jarvis non risponde. ${IF_IT_PERSISTS}`);
     } finally {
       setAuthLoading(false);
     }
   };
 
   const handleDelete = async (m: MemoryEntry) => {
-    if (!window.confirm(`Eliminare «${m.title}»? L'operazione non si può annullare.`)) return;
+    if (!window.confirm(`Eliminare «${m.title}»? L’operazione non si può annullare.`)) return;
     setListError('');
     try {
       const r = await fetch(`/api/scrapbook/${encodeURIComponent(m.id)}`, {
@@ -129,8 +130,11 @@ export default function AdminPage() {
       });
 
       if (!r.ok) {
-        const err = await r.text();
-        setFormError(`Errore: ${err}`);
+        setFormError(
+          r.status === 403
+            ? 'La chiave admin non vale più: ricarica la pagina e accedi di nuovo.'
+            : `Ricordo non salvato (errore ${r.status}). Riprova.`
+        );
         return;
       }
 
@@ -145,7 +149,13 @@ export default function AdminPage() {
           body: fd,
         });
         if (!up.ok) {
-          setFormError('Ricordo salvato, ma la foto non è stata caricata. Riprova a caricarla.');
+          const why =
+            { 400: 'la foto non si legge, prova con un file JPG', 413: 'la foto supera i 20 MB' }[
+              up.status
+            ] ?? `errore ${up.status}`;
+          setFormError(
+            `Ricordo salvato senza foto: ${why}. Per riprovare, eliminalo qui sotto e aggiungilo di nuovo.`
+          );
         }
       }
 
@@ -159,7 +169,7 @@ export default function AdminPage() {
 
       await fetchMemories();
     } catch {
-      setFormError('Errore durante il salvataggio.');
+      setFormError(`Ricordo non salvato: Jarvis non risponde. ${IF_IT_PERSISTS}`);
     } finally {
       setFormSubmitting(false);
     }
@@ -204,8 +214,14 @@ export default function AdminPage() {
             className="w-full rounded-lg py-2 font-semibold text-white transition-opacity disabled:opacity-50"
             style={{ background: 'rgba(139,92,246,0.7)' }}
           >
-            {authLoading ? 'Accesso...' : 'Accedi'}
+            {authLoading ? 'Accesso…' : 'Accedi'}
           </button>
+          <Link
+            href="/memories"
+            className="mt-4 block text-center text-sm text-violet-300 hover:underline"
+          >
+            Torna all’Universo dei Ricordi
+          </Link>
         </div>
       </main>
     );
@@ -215,7 +231,7 @@ export default function AdminPage() {
   return (
     <main className="min-h-screen p-8 text-white" style={{ background: '#0a0a0f' }}>
       <Link href="/memories" className="mb-4 inline-block text-sm text-violet-300 hover:underline">
-        ← Torna all&apos;Universo dei Ricordi
+        <span aria-hidden>← </span>Torna all’Universo dei Ricordi
       </Link>
       <h1 className="mb-8 text-2xl font-bold text-violet-300">Gestione Ricordi</h1>
 
@@ -248,7 +264,7 @@ export default function AdminPage() {
             value={formBody}
             onChange={(e) => setFormBody(e.target.value)}
             id="f-body"
-            placeholder="Testo del ricordo..."
+            placeholder="Testo del ricordo…"
             rows={4}
             className="rounded-lg px-4 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
             style={{
@@ -310,7 +326,7 @@ export default function AdminPage() {
             className="rounded-lg py-2 font-semibold text-white transition-opacity disabled:opacity-50"
             style={{ background: 'rgba(139,92,246,0.7)' }}
           >
-            {formSubmitting ? 'Salvataggio...' : 'Salva Ricordo'}
+            {formSubmitting ? 'Salvataggio…' : 'Salva Ricordo'}
           </button>
         </form>
       </div>
@@ -324,7 +340,7 @@ export default function AdminPage() {
           </p>
         )}
         {listLoading ? (
-          <p className="text-sm text-gray-400">Caricamento...</p>
+          <p className="text-sm text-gray-400">Caricamento…</p>
         ) : memories.length === 0 ? (
           <p className="text-sm text-gray-400">Nessun ricordo.</p>
         ) : (

@@ -38,7 +38,7 @@ const MORE_NAV: NavItem[] = [
   { href: '/brain', label: 'Memoria di Jarvis', icon: Brain },
   { href: '/conversations', label: 'Conversazioni', icon: ChatsCircle },
   { href: '/documents', label: 'Documenti', icon: FileText },
-  { href: '/knowledge-graph', label: 'Mappa della conoscenza', icon: Graph },
+  { href: '/knowledge-graph', label: 'Mappa dei concetti', icon: Graph },
   { href: '/projects', label: 'Progetti', icon: FolderSimple },
   { href: '/agents', label: 'Agenti', icon: Robot },
   { href: '/activity', label: 'Attività', icon: ListChecks },

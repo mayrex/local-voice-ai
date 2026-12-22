@@ -4,8 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import {
   Camera,
-  CaretLeft,
-  CaretRight,
   Cloud,
   FilmStrip,
   ImageSquare,
@@ -15,6 +13,8 @@ import {
   Smiley,
   VideoCamera,
 } from '@phosphor-icons/react';
+import { STORY_BTN, StoryNav } from '@/components/app/story-nav';
+import { WRAPPED_SCENE_KEY } from '@/components/app/story-stations';
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
@@ -28,7 +28,10 @@ function stepChart(
   setIndex: React.Dispatch<React.SetStateAction<number>>,
   last: number
 ) {
-  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  // Home and End: a step longer than the chart, clamped below.
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, Home: -last, End: last }[
+    e.key
+  ];
   if (!step) return;
   e.preventDefault();
   setIndex((i) => Math.max(0, Math.min(last, i + step)));
@@ -62,7 +65,7 @@ const HOURLY_MAX = Math.max(...HOURLY);
 
 const HOURLY_LABELS = [
   'Mezzanotte',
-  "L'una",
+  'L’una',
   'Le due',
   'Le tre',
   'Le quattro',
@@ -101,6 +104,20 @@ const MONTHLY_LABELS = [
   'Ott',
   'Nov',
   'Dic',
+];
+const MONTH_NAMES = [
+  'Gennaio',
+  'Febbraio',
+  'Marzo',
+  'Aprile',
+  'Maggio',
+  'Giugno',
+  'Luglio',
+  'Agosto',
+  'Settembre',
+  'Ottobre',
+  'Novembre',
+  'Dicembre',
 ];
 const MONTHLY_MAX = Math.max(...MONTHLY);
 
@@ -180,6 +197,23 @@ const ACCENT_MAP: Record<string, string> = {
   w12: '#c77dff',
 };
 
+// What a screen reader hears when a slide appears: its title and its headline figure.
+const SCENE_SUMMARY: Record<string, string> = {
+  w0: `${fmt(WRAPPED.totalMsgs)} messaggi in 5 anni, 2 persone.`,
+  w1: `Chi ha più cose da dire? Domenico ${WRAPPED.domenicoPct}%, Annalisa ${WRAPPED.annalisaPct}%.`,
+  w2: `Ritmo notturno: il picco è a mezzanotte, ${fmt(HOURLY_MAX)} messaggi.`,
+  w3: `Il giorno di tutti i record: 20 giugno, ${fmt(WRAPPED.peakCount)} messaggi.`,
+  w4: `Notti fonde: ${fmt(WRAPPED.nightMsgs)} messaggi dopo mezzanotte.`,
+  w5: `Foto, video e sticker: ${fmt(WRAPPED.media)} media condivisi.`,
+  w6: 'Le nostre parole. La parola più usata? Indovina.',
+  w7: 'I nostri profili: Domenico il verboso, Annalisa il generale.',
+  w8: '60% delle parole: mie. 100% della roba importante: tua.',
+  w9: `Ritmo mensile: giugno è il nostro mese, ${fmt(MONTHLY_MAX)} messaggi.`,
+  w10: `Anno per anno: il 2023 è il record, ${fmt(YEARLY_MAX)} messaggi.`,
+  w11: `Quanto ci mettiamo a rispondere? Domenico ${RESPONSE.domenico}, Annalisa ${RESPONSE.annalisa}.`,
+  w12: 'Legame: amici per sempre.',
+};
+
 // ─── Scene sequence ───────────────────────────────────────────────────────────
 
 export const SCENE_SEQUENCE: string[] = [
@@ -254,7 +288,6 @@ export function SceneIntro({ onNext, onBack }: { onNext: () => void; onBack: () 
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.from('.sj-title', { opacity: 0, y: 15, duration: 0.6, delay: 0.1, ease: 'power2.out' });
-      gsap.from('.sj-hint', { opacity: 0, duration: 0.6, delay: 0.4, ease: 'power2.out' });
     }, containerRef);
     return () => ctx.revert();
   }, []);
@@ -306,57 +339,10 @@ export function SceneIntro({ onNext, onBack }: { onNext: () => void; onBack: () 
             textAlign: 'center',
           }}
         >
-          Cominciamo dall&apos;inizio.
+          Cominciamo dall’inizio.
         </h1>
       </div>
-      <div
-        className="sj-hint"
-        style={{
-          position: 'absolute',
-          bottom: 'clamp(2rem,5vh,3rem)',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-        }}
-      >
-        <button
-          type="button"
-          onClick={onBack}
-          style={{
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 600,
-            fontSize: 'clamp(0.8rem,1.5vw,0.95rem)',
-            color: '#c4b5fd',
-            background: 'transparent',
-            border: 'none',
-            padding: '0.85rem 1rem',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          ← Indietro
-        </button>
-        <button
-          type="button"
-          onClick={onNext}
-          style={{
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 700,
-            fontSize: 'clamp(0.8rem,1.5vw,0.95rem)',
-            letterSpacing: '0.04em',
-            color: '#fff',
-            background: 'transparent',
-            border: '1px solid rgba(255,255,255,0.35)',
-            padding: '0.85rem 2.5rem',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          Apri l&apos;album →
-        </button>
-      </div>
+      <StoryNav onBack={onBack} onNext={onNext} nextLabel="Apri l’album" />
     </div>
   );
 }
@@ -512,6 +498,7 @@ function WrappedPage1() {
         background: '#09090f',
         display: 'flex',
         flexDirection: 'column',
+        justifyContent: 'center',
         paddingBottom: CONTROLS_ROW,
       }}
     >
@@ -558,10 +545,8 @@ function WrappedPage1() {
 
       <div
         style={{
-          flex: 1,
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
           padding: '0 clamp(1.5rem,5vw,3rem)',
           gap: 'clamp(1.5rem,4vh,2.5rem)',
           // A narrower column keeps each count next to its name on wide screens.
@@ -718,6 +703,67 @@ function WrappedPage1() {
   );
 }
 
+/** The selected point. HTML over the SVG: the chart is stretched, a <circle> would be an oval. */
+function ChartDot({ x, y }: { x: number; y: number }) {
+  return (
+    <span
+      aria-hidden
+      style={{
+        position: 'absolute',
+        left: `${x * 100}%`,
+        top: `${y * 100}%`,
+        width: 14,
+        height: 14,
+        borderRadius: '50%',
+        background: '#fff',
+        transform: 'translate(-50%, -50%)',
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
+
+/** Tick labels under a chart: `at` is the index of the data point each one names. */
+function ChartTicks({ ticks, last }: { ticks: { at: number; label: string }[]; last: number }) {
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: 'relative',
+        height: '1.25rem',
+        flexShrink: 0,
+        marginTop: '0.25rem',
+        fontFamily: 'var(--font-public-sans)',
+        fontSize: '0.8125rem',
+        color: 'rgba(255,255,255,0.6)',
+      }}
+    >
+      {ticks.map(({ at, label }) => (
+        <span
+          key={at}
+          style={{
+            position: 'absolute',
+            left: `${(at / last) * 100}%`,
+            // The first and last labels stay inside the chart's edges.
+            transform: `translateX(${at === 0 ? 0 : at === last ? -100 : -50}%)`,
+          }}
+        >
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const HOUR_TICKS = [
+  { at: 0, label: 'Mezzanotte' },
+  { at: 6, label: '6:00' },
+  { at: 12, label: 'Mezzogiorno' },
+  { at: 18, label: '18:00' },
+  { at: 23, label: '23:00' },
+];
+const MONTH_TICKS = MONTHLY_LABELS.map((label, at) => ({ at, label }));
+
 // ─── WrappedPage2 — 24 ore interattive ───────────────────────────────────────
 
 const W2 = 480,
@@ -727,7 +773,7 @@ const W2 = 480,
 
 function WrappedPage2() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const waveRef = useRef<SVGSVGElement>(null);
+  const waveRef = useRef<HTMLDivElement>(null);
   const [selectedHour, setSelectedHour] = useState(0);
 
   const topPath = catmullRomArea(HOURLY, HOURLY_MAX, W2, CY2, AMP2, false);
@@ -824,59 +870,70 @@ function WrappedPage2() {
         </div>
       </div>
 
-      <svg
-        ref={waveRef}
-        viewBox={`0 0 ${W2} ${H2}`}
-        preserveAspectRatio="none"
-        width="100%"
-        style={{ flex: 1, minHeight: 0, display: 'block', cursor: 'crosshair' }}
-        onClick={handleSvgClick}
-        onMouseMove={handleSvgClick}
-        tabIndex={0}
-        role="slider"
-        aria-label="Messaggi per ora del giorno"
-        aria-valuemin={0}
-        aria-valuemax={HOURLY.length - 1}
-        aria-valuenow={selectedHour}
-        aria-valuetext={`${HOURLY_LABELS[selectedHour]}: ${fmt(HOURLY[selectedHour])} messaggi`}
-        onKeyDown={(e) => stepChart(e, setSelectedHour, HOURLY.length - 1)}
-      >
-        <defs>
-          <linearGradient id="w2-heat" gradientUnits="userSpaceOnUse" x1="0" x2={W2} y1="0" y2="0">
-            {stops.map((s) => (
-              <stop key={s.offset} offset={s.offset} stopColor={s.color} />
-            ))}
-          </linearGradient>
-          <filter id="w2-blur" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="4" />
-          </filter>
-        </defs>
-        {/* reflection */}
-        <path d={reflPath} fill="url(#w2-heat)" opacity={0.18} filter="url(#w2-blur)" />
-        {/* top area */}
-        <path d={topPath} fill="url(#w2-heat)" opacity={0.9} />
-        {/* glow stroke on top edge */}
-        <path
-          d={topPath.split('Z')[0]}
-          fill="none"
-          stroke="url(#w2-heat)"
-          strokeWidth={1.5}
-          opacity={0.6}
-        />
-        {/* center line */}
-        <line x1="0" y1={CY2} x2={W2} y2={CY2} stroke="rgba(255,255,255,0.1)" strokeWidth={0.5} />
-        {/* selected indicator */}
-        <line
-          x1={selX}
-          y1={0}
-          x2={selX}
-          y2={H2}
-          stroke="rgba(255,255,255,0.3)"
-          strokeWidth={0.5}
-          strokeDasharray="3 3"
-        />
-        <circle cx={selX} cy={selY} r={3} fill="white" opacity={0.9} />
-      </svg>
+      <div ref={waveRef} style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+        <svg
+          viewBox={`0 0 ${W2} ${H2}`}
+          preserveAspectRatio="none"
+          width="100%"
+          height="100%"
+          style={{ position: 'absolute', inset: 0, display: 'block', cursor: 'crosshair' }}
+          onClick={handleSvgClick}
+          onMouseMove={handleSvgClick}
+          tabIndex={0}
+          role="slider"
+          aria-label="Messaggi per ora del giorno"
+          aria-valuemin={0}
+          aria-valuemax={HOURLY.length - 1}
+          aria-valuenow={selectedHour}
+          aria-valuetext={`${HOURLY_LABELS[selectedHour]}: ${fmt(HOURLY[selectedHour])} messaggi`}
+          onKeyDown={(e) => stepChart(e, setSelectedHour, HOURLY.length - 1)}
+        >
+          <defs>
+            <linearGradient
+              id="w2-heat"
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              x2={W2}
+              y1="0"
+              y2="0"
+            >
+              {stops.map((s) => (
+                <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+              ))}
+            </linearGradient>
+            <filter id="w2-blur" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="4" />
+            </filter>
+          </defs>
+          {/* reflection */}
+          <path d={reflPath} fill="url(#w2-heat)" opacity={0.18} filter="url(#w2-blur)" />
+          {/* top area */}
+          <path d={topPath} fill="url(#w2-heat)" opacity={0.9} />
+          {/* glow stroke on top edge */}
+          <path
+            d={topPath.split('Z')[0]}
+            fill="none"
+            stroke="url(#w2-heat)"
+            strokeWidth={1.5}
+            opacity={0.6}
+          />
+          {/* center line */}
+          <line x1="0" y1={CY2} x2={W2} y2={CY2} stroke="rgba(255,255,255,0.1)" strokeWidth={0.5} />
+          {/* selected indicator */}
+          <line
+            x1={selX}
+            y1={0}
+            x2={selX}
+            y2={H2}
+            stroke="rgba(255,255,255,0.3)"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+            strokeDasharray="6 6"
+          />
+        </svg>
+        <ChartDot x={selX / W2} y={selY / H2} />
+      </div>
+      <ChartTicks ticks={HOUR_TICKS} last={HOURLY.length - 1} />
 
       <div
         className="w2-bottom"
@@ -1395,7 +1452,7 @@ function WrappedPage5() {
           maxWidth: '400px',
         }}
       >
-        1 messaggio su 9 era un&apos;immagine o un video.
+        1 messaggio su 9 era una foto, un video o uno sticker.
       </div>
     </div>
   );
@@ -1403,28 +1460,33 @@ function WrappedPage5() {
 
 // ─── WrappedPage6 — Le vostre parole ─────────────────────────────────────────
 
-function WrappedPage6() {
+function WrappedPage6({ revealed, onReveal }: { revealed: boolean; onReveal: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  // "Indovina" means she gets to guess: the words wait for her click.
-  const revealRef = useRef<gsap.core.Tween | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  // "Indovina" means she gets to guess: the words wait for "Scopri" or the first "Avanti".
+  const revealRef = useRef<gsap.core.Timeline | null>(null);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.from('.w6-label', { opacity: 0, y: -20, duration: 0.4 });
       // Ask first, then reveal from the least used word: the answer (the biggest) lands last.
-      gsap.from('.w6-hint', { opacity: 0, duration: 0.4, delay: 0.3 });
-      revealRef.current = gsap.from('.w6-word', {
-        scale: 0.6,
-        opacity: 0,
-        stagger: { each: 0.35, from: 'end' },
-        duration: 0.5,
-        ease: 'power3.out',
-        paused: true,
-      });
+      gsap.from('.w6-question', { opacity: 0, duration: 0.4, delay: 0.3 });
+      revealRef.current = gsap
+        .timeline({ paused: true })
+        .from('.w6-word', {
+          scale: 0.6,
+          opacity: 0,
+          stagger: { each: 0.35, from: 'end' },
+          duration: 0.5,
+          ease: 'power3.out',
+        })
+        .from('.w6-answer', { opacity: 0, duration: 0.4 });
     }, containerRef);
     return () => ctx.revert();
   }, []);
+
+  useEffect(() => {
+    if (revealed) revealRef.current?.play();
+  }, [revealed]);
 
   return (
     <div
@@ -1455,165 +1517,185 @@ function WrappedPage6() {
       </div>
 
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-        <div
-          className="w6-word"
-          style={{
-            position: 'absolute',
-            top: '35%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 900,
-            fontSize: 'clamp(2.5rem,8vw,4.5rem)',
-            color: '#e879f9',
-            textAlign: 'center',
-          }}
-        >
-          cazzo
+        {!revealed && (
           <div
+            className="w6-question"
             style={{
-              fontSize: 'clamp(0.75rem,1.1vw,0.85rem)',
-              color: 'rgba(255,255,255,0.6)',
-              marginTop: '0.1rem',
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 'clamp(1.5rem,4vh,2.5rem)',
+              textAlign: 'center',
             }}
           >
-            ×{fmt(WRAPPED.cazzo)}
+            <p
+              style={{
+                margin: 0,
+                fontFamily: 'var(--font-public-sans)',
+                fontWeight: 900,
+                fontSize: 'clamp(2.2rem,6vw,4.5rem)',
+                lineHeight: 1.1,
+                letterSpacing: '-0.03em',
+                color: '#fff',
+              }}
+            >
+              La parola più usata?
+              <br />
+              Indovina.
+            </p>
+            <button type="button" onClick={onReveal} style={STORY_BTN}>
+              Scopri
+            </button>
           </div>
-        </div>
-
+        )}
+        {/* Hidden from screen readers until revealed: they must not hear the answer first. */}
         <div
-          className="w6-word"
-          style={{
-            position: 'absolute',
-            top: '15%',
-            left: '3%',
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 900,
-            fontSize: 'clamp(1.8rem,6vw,3.2rem)',
-            color: '#c77dff',
-          }}
+          aria-hidden={!revealed}
+          // Sits over the question: must not swallow the click on "Scopri".
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
         >
-          vabbè
           <div
+            className="w6-word"
             style={{
-              fontSize: 'clamp(0.75rem,1vw,0.85rem)',
-              color: 'rgba(255,255,255,0.6)',
-              marginTop: '0.1rem',
-            }}
-          >
-            ×{fmt(WRAPPED.vabbia)}
-          </div>
-        </div>
-
-        <div
-          className="w6-word"
-          style={{
-            position: 'absolute',
-            top: '10%',
-            right: '8%',
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 900,
-            fontSize: 'clamp(1.5rem,5vw,2.8rem)',
-            color: '#a5b4fc',
-          }}
-        >
-          bro
-          <div
-            style={{
-              fontSize: 'clamp(0.75rem,1vw,0.85rem)',
-              color: 'rgba(255,255,255,0.6)',
-              marginTop: '0.1rem',
-            }}
-          >
-            ×{fmt(WRAPPED.bro)}
-          </div>
-        </div>
-
-        <div
-          className="w6-word"
-          style={{
-            position: 'absolute',
-            top: '55%',
-            right: '5%',
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 900,
-            fontSize: 'clamp(1.2rem,4vw,2.2rem)',
-            color: '#f0abfc',
-          }}
-        >
-          puahaha
-          <div
-            style={{
-              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
-              color: 'rgba(255,255,255,0.6)',
-              marginTop: '0.1rem',
-            }}
-          >
-            ×{fmt(WRAPPED.puahaha)}
-          </div>
-        </div>
-
-        <div
-          className="w6-word"
-          style={{
-            position: 'absolute',
-            bottom: '8%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            fontSize: 'clamp(2rem,7vw,3.5rem)',
-            textAlign: 'center',
-          }}
-        >
-          💀
-          <div
-            style={{
+              position: 'absolute',
+              top: '35%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
               fontFamily: 'var(--font-public-sans)',
-              fontSize: 'clamp(0.75rem,1vw,0.85rem)',
-              color: 'rgba(255,255,255,0.6)',
-              marginTop: '0.1rem',
+              fontWeight: 900,
+              fontSize: 'clamp(2.5rem,8vw,4.5rem)',
+              color: '#e879f9',
+              textAlign: 'center',
             }}
           >
-            ×{fmt(WRAPPED.skull)}
+            cazzo
+            <div
+              style={{
+                fontSize: 'clamp(0.75rem,1.1vw,0.85rem)',
+                color: 'rgba(255,255,255,0.6)',
+                marginTop: '0.1rem',
+              }}
+            >
+              ×{fmt(WRAPPED.cazzo)}
+            </div>
+          </div>
+
+          <div
+            className="w6-word"
+            style={{
+              position: 'absolute',
+              top: '15%',
+              left: '3%',
+              fontFamily: 'var(--font-public-sans)',
+              fontWeight: 900,
+              fontSize: 'clamp(1.8rem,6vw,3.2rem)',
+              color: '#c77dff',
+            }}
+          >
+            vabbè
+            <div
+              style={{
+                fontSize: 'clamp(0.75rem,1vw,0.85rem)',
+                color: 'rgba(255,255,255,0.6)',
+                marginTop: '0.1rem',
+              }}
+            >
+              ×{fmt(WRAPPED.vabbia)}
+            </div>
+          </div>
+
+          <div
+            className="w6-word"
+            style={{
+              position: 'absolute',
+              top: '10%',
+              right: '8%',
+              fontFamily: 'var(--font-public-sans)',
+              fontWeight: 900,
+              fontSize: 'clamp(1.5rem,5vw,2.8rem)',
+              color: '#a5b4fc',
+            }}
+          >
+            bro
+            <div
+              style={{
+                fontSize: 'clamp(0.75rem,1vw,0.85rem)',
+                color: 'rgba(255,255,255,0.6)',
+                marginTop: '0.1rem',
+              }}
+            >
+              ×{fmt(WRAPPED.bro)}
+            </div>
+          </div>
+
+          <div
+            className="w6-word"
+            style={{
+              position: 'absolute',
+              top: '55%',
+              right: '5%',
+              fontFamily: 'var(--font-public-sans)',
+              fontWeight: 900,
+              fontSize: 'clamp(1.2rem,4vw,2.2rem)',
+              color: '#f0abfc',
+            }}
+          >
+            puahaha
+            <div
+              style={{
+                fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
+                color: 'rgba(255,255,255,0.6)',
+                marginTop: '0.1rem',
+              }}
+            >
+              ×{fmt(WRAPPED.puahaha)}
+            </div>
+          </div>
+
+          <div
+            className="w6-word"
+            style={{
+              position: 'absolute',
+              bottom: '8%',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              fontSize: 'clamp(2rem,7vw,3.5rem)',
+              textAlign: 'center',
+            }}
+          >
+            💀
+            <div
+              style={{
+                fontFamily: 'var(--font-public-sans)',
+                fontSize: 'clamp(0.75rem,1vw,0.85rem)',
+                color: 'rgba(255,255,255,0.6)',
+                marginTop: '0.1rem',
+              }}
+            >
+              ×{fmt(WRAPPED.skull)}
+            </div>
           </div>
         </div>
       </div>
 
-      <div
-        className="w6-hint"
+      <p
+        className="w6-answer"
+        role="status"
         style={{
+          margin: 0,
+          minHeight: '1.5em',
           fontFamily: 'var(--font-public-sans)',
-          fontSize: 'clamp(0.7rem,1.4vw,0.85rem)',
-          color: 'rgba(255,255,255,0.6)',
+          fontWeight: 600,
+          fontSize: 'clamp(0.95rem,1.6vw,1.2rem)',
+          color: '#f0abfc',
           textAlign: 'center',
-          paddingBottom: '0.5rem',
         }}
       >
-        La parola più usata? Indovina.
-        {!revealed && (
-          <button
-            type="button"
-            onClick={() => {
-              setRevealed(true);
-              revealRef.current?.play();
-            }}
-            style={{
-              marginLeft: '0.75rem',
-              height: 32,
-              padding: '0 0.875rem',
-              borderRadius: 999,
-              border: '1px solid rgba(167, 139, 250, 0.55)',
-              background: 'rgba(124, 58, 237, 0.25)',
-              color: '#ede9fe',
-              fontFamily: 'var(--font-public-sans)',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Scopri
-          </button>
-        )}
-      </div>
+        {revealed && `Era «cazzo»: ${fmt(WRAPPED.cazzo)} volte.`}
+      </p>
     </div>
   );
 }
@@ -1640,33 +1722,38 @@ function WrappedPage7() {
     return () => ctx.revert();
   }, []);
 
-  const leftTraits = [
-    'Spiega tutto.',
-    'Sbaglia a scrivere.',
-    'Manda sticker a caso.',
-    'Scrive tutto in MAIUSCOLO.',
-    'Suona il pianoforte la notte.',
+  const profiles = [
+    {
+      side: 'left',
+      name: 'Domenico',
+      type: 'Il verboso',
+      share: '60% dei messaggi',
+      color: '#e879f9',
+      background: 'linear-gradient(135deg, #1a0028 0%, #0a0014 60%, #09090f 100%)',
+      traits: [
+        'Spiega tutto.',
+        'Sbaglia a scrivere.',
+        'Manda sticker a caso.',
+        'Scrive tutto in MAIUSCOLO.',
+        'Suona il pianoforte la notte.',
+      ],
+    },
+    {
+      side: 'right',
+      name: 'Annalisa',
+      type: 'Il generale',
+      share: '40% dei messaggi (che valgono il doppio)',
+      color: '#a5b4fc',
+      background: 'linear-gradient(135deg, #1a0533 0%, #0d0318 60%, #09090f 100%)',
+      traits: [
+        '1.294 PUAHAHA.',
+        '127 anime visti.',
+        'Risponde con una parola.',
+        'Poi ride.',
+        '1.045 skull emoji.',
+      ],
+    },
   ];
-  const rightTraits = [
-    '1.294 PUAHAHA.',
-    '127 anime visti.',
-    'Risponde con una parola.',
-    'Poi ride.',
-    '1.045 skull emoji.',
-  ];
-
-  const chipStyle = (color: string): React.CSSProperties => ({
-    fontFamily: 'var(--font-public-sans)',
-    fontSize: 'clamp(0.75rem,1vw,0.85rem)',
-    fontWeight: 600,
-    letterSpacing: '0.08em',
-    color,
-    border: `1px solid ${color}55`,
-    borderRadius: '999px',
-    padding: '0.3rem 0.7rem',
-    whiteSpace: 'nowrap',
-    display: 'inline-block',
-  });
 
   return (
     <div
@@ -1678,20 +1765,21 @@ function WrappedPage7() {
         background: '#09090f',
         display: 'flex',
         flexDirection: 'column',
+        justifyContent: 'center',
         paddingBottom: CONTROLS_ROW,
+        fontFamily: 'var(--font-public-sans)',
       }}
     >
       <div
         className="w7-label"
         style={{
-          fontFamily: 'var(--font-public-sans)',
           fontWeight: 600,
           letterSpacing: '0.15em',
           textTransform: 'uppercase',
           fontSize: 'clamp(0.75rem,1.2vw,0.85rem)',
           color: 'rgba(255,255,255,0.6)',
           textAlign: 'center',
-          padding: 'clamp(1.5rem,4vh,2.5rem) 1rem clamp(1rem,2vh,1.5rem)',
+          padding: '0 1rem clamp(1.25rem,3vh,2rem)',
         }}
       >
         I NOSTRI PROFILI
@@ -1700,157 +1788,64 @@ function WrappedPage7() {
       <div
         style={{
           display: 'flex',
-          flex: 1,
-          minHeight: 0,
-          // Cards hug their content instead of stretching into mostly empty panels.
-          alignItems: 'center',
-          padding: '0 clamp(1rem,3vw,2rem) clamp(1rem,3vh,2rem)',
+          padding: '0 clamp(1rem,3vw,2rem)',
           gap: 'clamp(0.75rem,2vw,1.5rem)',
         }}
       >
-        <div
-          className="w7-left"
-          style={{
-            flex: 1,
-            background: 'linear-gradient(135deg, #1a0028 0%, #0a0014 60%, #09090f 100%)',
-            border: '1px solid #e879f922',
-            borderRadius: '12px',
-            padding: 'clamp(1rem,3vw,1.75rem)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.5rem',
-          }}
-        >
+        {profiles.map(({ side, name, type, share, color, background, traits }) => (
           <div
+            key={side}
+            className={`w7-${side}`}
             style={{
-              fontFamily: 'var(--font-public-sans)',
-              fontWeight: 700,
-              letterSpacing: '0.15em',
-              textTransform: 'uppercase',
-              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
-              color: '#e879f9',
-              border: '1px solid #e879f944',
-              borderRadius: '999px',
-              padding: '0.25rem 0.75rem',
-              alignSelf: 'flex-start',
+              flex: 1,
+              background,
+              border: `1px solid ${color}22`,
+              borderRadius: '12px',
+              padding: 'clamp(1rem,3vw,1.75rem)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.5rem',
             }}
           >
-            IL VERBOSO
+            <div style={{ fontWeight: 700, fontSize: 'clamp(1rem,2vw,1.5rem)', color: '#fff' }}>
+              {name}
+            </div>
+            <div
+              style={{
+                fontWeight: 900,
+                fontSize: 'clamp(2rem,6vw,4.5rem)',
+                color,
+                lineHeight: 1,
+                letterSpacing: '-0.03em',
+              }}
+            >
+              {type}
+            </div>
+            <div style={{ fontSize: 'clamp(0.8rem,1.2vw,1rem)', color: 'rgba(255,255,255,0.6)' }}>
+              {share}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '1rem' }}>
+              {traits.map((t) => (
+                <span
+                  key={t}
+                  className="w7-chip"
+                  style={{
+                    fontSize: 'clamp(0.75rem,1vw,0.85rem)',
+                    fontWeight: 600,
+                    letterSpacing: '0.08em',
+                    color,
+                    border: `1px solid ${color}55`,
+                    borderRadius: '999px',
+                    padding: '0.3rem 0.7rem',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {t}
+                </span>
+              ))}
+            </div>
           </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-public-sans)',
-              fontWeight: 900,
-              fontSize: 'clamp(1.4rem,4vw,2.2rem)',
-              color: '#fff',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Domenico
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-public-sans)',
-              fontWeight: 900,
-              fontSize: 'clamp(2rem,6vw,3.5rem)',
-              color: '#e879f9',
-              lineHeight: 1,
-              letterSpacing: '-0.03em',
-            }}
-          >
-            60%
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-public-sans)',
-              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
-              color: 'rgba(255,255,255,0.6)',
-              letterSpacing: '0.1em',
-              marginBottom: '0.25rem',
-            }}
-          >
-            dei messaggi
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '1rem' }}>
-            {leftTraits.map((t, i) => (
-              <span key={i} className="w7-chip" style={chipStyle('#e879f9')}>
-                {t}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div
-          className="w7-right"
-          style={{
-            flex: 1,
-            background: 'linear-gradient(135deg, #1a0533 0%, #0d0318 60%, #09090f 100%)',
-            border: '1px solid #a5b4fc22',
-            borderRadius: '12px',
-            padding: 'clamp(1rem,3vw,1.75rem)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.5rem',
-          }}
-        >
-          <div
-            style={{
-              fontFamily: 'var(--font-public-sans)',
-              fontWeight: 700,
-              letterSpacing: '0.15em',
-              textTransform: 'uppercase',
-              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
-              color: '#a5b4fc',
-              border: '1px solid #a5b4fc44',
-              borderRadius: '999px',
-              padding: '0.25rem 0.75rem',
-              alignSelf: 'flex-start',
-            }}
-          >
-            IL GENERALE
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-public-sans)',
-              fontWeight: 900,
-              fontSize: 'clamp(1.4rem,4vw,2.2rem)',
-              color: '#fff',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Annalisa
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-public-sans)',
-              fontWeight: 900,
-              fontSize: 'clamp(2rem,6vw,3.5rem)',
-              color: '#a5b4fc',
-              lineHeight: 1,
-              letterSpacing: '-0.03em',
-            }}
-          >
-            40%
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-public-sans)',
-              fontSize: 'clamp(0.75rem,0.9vw,0.85rem)',
-              color: 'rgba(255,255,255,0.6)',
-              letterSpacing: '0.1em',
-              marginBottom: '0.25rem',
-            }}
-          >
-            dei messaggi (che valgono il doppio)
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '1rem' }}>
-            {rightTraits.map((t, i) => (
-              <span key={i} className="w7-chip" style={chipStyle('#a5b4fc')}>
-                {t}
-              </span>
-            ))}
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );
@@ -2020,7 +2015,7 @@ const W9 = 480,
 
 function WrappedPage9() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const waveRef = useRef<SVGSVGElement>(null);
+  const waveRef = useRef<HTMLDivElement>(null);
   const [selectedMonth, setSelectedMonth] = useState(5);
 
   const topPath = catmullRomArea(MONTHLY, MONTHLY_MAX, W9, CY9, AMP9, false);
@@ -2086,7 +2081,7 @@ function WrappedPage9() {
               lineHeight: 1.1,
             }}
           >
-            {MONTHLY_LABELS[selectedMonth]}
+            {MONTH_NAMES[selectedMonth]}
           </div>
           <div
             style={{
@@ -2117,70 +2112,70 @@ function WrappedPage9() {
         </div>
       </div>
 
-      <svg
-        ref={waveRef}
-        viewBox={`0 0 ${W9} ${H9}`}
-        preserveAspectRatio="none"
-        width="100%"
-        style={{ flex: 1, minHeight: 0, display: 'block', cursor: 'crosshair' }}
-        onClick={handleSvgClick}
-        onMouseMove={handleSvgClick}
-        tabIndex={0}
-        role="slider"
-        aria-label="Messaggi per mese"
-        aria-valuemin={0}
-        aria-valuemax={MONTHLY.length - 1}
-        aria-valuenow={selectedMonth}
-        aria-valuetext={`${MONTHLY_LABELS[selectedMonth]}: ${fmt(MONTHLY[selectedMonth])} messaggi`}
-        onKeyDown={(e) => stepChart(e, setSelectedMonth, MONTHLY.length - 1)}
-      >
-        <defs>
-          <linearGradient id="w9-heat" gradientUnits="userSpaceOnUse" x1="0" x2={W9} y1="0" y2="0">
-            {stops.map((s) => (
-              <stop key={s.offset} offset={s.offset} stopColor={s.color} />
-            ))}
-          </linearGradient>
-          <filter id="w9-blur" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="4" />
-          </filter>
-        </defs>
-        {/* reflection */}
-        <path d={reflPath} fill="url(#w9-heat)" opacity={0.18} filter="url(#w9-blur)" />
-        {/* top area */}
-        <path d={topPath} fill="url(#w9-heat)" opacity={0.9} />
-        {/* glow stroke on top edge */}
-        <path
-          d={topPath.split('Z')[0]}
-          fill="none"
-          stroke="url(#w9-heat)"
-          strokeWidth={1.5}
-          opacity={0.6}
-        />
-        {/* center line */}
-        <line x1="0" y1={CY9} x2={W9} y2={CY9} stroke="rgba(255,255,255,0.1)" strokeWidth={0.5} />
-        {/* selected indicator */}
-        <line
-          x1={selX}
-          y1={0}
-          x2={selX}
-          y2={H9}
-          stroke="rgba(255,255,255,0.3)"
-          strokeWidth={0.5}
-          strokeDasharray="3 3"
-        />
-        <circle cx={selX} cy={selY} r={4} fill="white" opacity={0.9} />
-        {/* month label below the dot */}
-        <text
-          x={selX}
-          y={CY9 + 14}
-          textAnchor="middle"
-          fill="rgba(255,255,255,0.75)"
-          fontSize={12}
-          fontFamily="var(--font-public-sans)"
+      <div ref={waveRef} style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+        <svg
+          viewBox={`0 0 ${W9} ${H9}`}
+          preserveAspectRatio="none"
+          width="100%"
+          height="100%"
+          style={{ position: 'absolute', inset: 0, display: 'block', cursor: 'crosshair' }}
+          onClick={handleSvgClick}
+          onMouseMove={handleSvgClick}
+          tabIndex={0}
+          role="slider"
+          aria-label="Messaggi per mese"
+          aria-valuemin={0}
+          aria-valuemax={MONTHLY.length - 1}
+          aria-valuenow={selectedMonth}
+          aria-valuetext={`${MONTH_NAMES[selectedMonth]}: ${fmt(MONTHLY[selectedMonth])} messaggi`}
+          onKeyDown={(e) => stepChart(e, setSelectedMonth, MONTHLY.length - 1)}
         >
-          {MONTHLY_LABELS[selectedMonth]}
-        </text>
-      </svg>
+          <defs>
+            <linearGradient
+              id="w9-heat"
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              x2={W9}
+              y1="0"
+              y2="0"
+            >
+              {stops.map((s) => (
+                <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+              ))}
+            </linearGradient>
+            <filter id="w9-blur" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="4" />
+            </filter>
+          </defs>
+          {/* reflection */}
+          <path d={reflPath} fill="url(#w9-heat)" opacity={0.18} filter="url(#w9-blur)" />
+          {/* top area */}
+          <path d={topPath} fill="url(#w9-heat)" opacity={0.9} />
+          {/* glow stroke on top edge */}
+          <path
+            d={topPath.split('Z')[0]}
+            fill="none"
+            stroke="url(#w9-heat)"
+            strokeWidth={1.5}
+            opacity={0.6}
+          />
+          {/* center line */}
+          <line x1="0" y1={CY9} x2={W9} y2={CY9} stroke="rgba(255,255,255,0.1)" strokeWidth={0.5} />
+          {/* selected indicator */}
+          <line
+            x1={selX}
+            y1={0}
+            x2={selX}
+            y2={H9}
+            stroke="rgba(255,255,255,0.3)"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+            strokeDasharray="6 6"
+          />
+        </svg>
+        <ChartDot x={selX / W9} y={selY / H9} />
+      </div>
+      <ChartTicks ticks={MONTH_TICKS} last={MONTHLY.length - 1} />
 
       <div
         className="w9-bottom"
@@ -2195,7 +2190,7 @@ function WrappedPage9() {
           gap: '1rem',
         }}
       >
-        <span>D&apos;estate scriviamo di più: giugno è il nostro mese.</span>
+        <span>D’estate scriviamo di più: giugno è il nostro mese.</span>
         <span style={CHART_HINT}>Passa sul grafico per vedere ogni mese</span>
       </div>
     </div>
@@ -2327,7 +2322,7 @@ function WrappedPage10() {
               textAlign: 'center',
               fontFamily: 'var(--font-public-sans)',
               fontSize: 'clamp(0.75rem,1vw,0.95rem)',
-              color: i === selectedYear ? '#c77dff' : 'rgba(255,255,255,0.35)',
+              color: i === selectedYear ? '#c77dff' : 'rgba(255,255,255,0.6)',
             }}
           >
             {l}
@@ -2490,7 +2485,7 @@ function WrappedPage11() {
               style={{
                 fontFamily: 'var(--font-public-sans)',
                 fontWeight: 700,
-                fontSize: 'clamp(0.85rem,2vw,1.1rem)',
+                fontSize: 'clamp(1rem,2.5vw,1.4rem)', // as Annalisa's, or the two columns misalign
                 color: 'rgba(255,255,255,0.7)',
               }}
             >
@@ -2507,9 +2502,12 @@ function WrappedPage11() {
                 border: '1px solid #e879f944',
                 borderRadius: '999px',
                 padding: '0.3rem 0.7rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
               }}
             >
-              <Lightning size={14} weight="fill" aria-hidden style={{ verticalAlign: '-2px' }} />{' '}
+              <Lightning size={14} weight="fill" aria-hidden />
               ANSIOSO CRONICO
             </div>
           </div>
@@ -2557,9 +2555,12 @@ function WrappedPage11() {
                 border: '1px solid #a5b4fc44',
                 borderRadius: '999px',
                 padding: '0.3rem 0.7rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
               }}
             >
-              <Cloud size={14} weight="fill" aria-hidden style={{ verticalAlign: '-2px' }} />{' '}
+              <Cloud size={14} weight="fill" aria-hidden />
               SELETTIVA
             </div>
           </div>
@@ -2593,9 +2594,8 @@ function WrappedPage11() {
               marginTop: '0.25rem',
             }}
           >
-            Media delle risposte nella stessa conversazione. Ma{' '}
-            {/^(8|11|18)/.test(String(RESPONSE.withinMinutePct)) ? 'l’' : 'il '}
-            {RESPONSE.withinMinutePct}% arriva entro un minuto.
+            Media delle risposte nella stessa conversazione. Ma l’{RESPONSE.withinMinutePct}% arriva
+            entro un minuto.
           </div>
         </div>
       </div>
@@ -2746,11 +2746,12 @@ function WrappedPage12() {
           fontSize: 'clamp(0.75rem,1.1vw,0.85rem)',
           color: 'rgba(165,180,252,0.75)',
           textAlign: 'center',
-          maxWidth: '380px',
+          maxWidth: '480px',
+          textWrap: 'balance',
           lineHeight: 1.5,
         }}
       >
-        Complicità + Presenza + Fedeltà — la triade dell&apos;amicizia vera.
+        Complicità + Presenza + Fedeltà — la triade dell’amicizia vera.
       </div>
 
       <div
@@ -2777,23 +2778,6 @@ const CONTROLS_ROW = '4.75rem';
 const SLIDE_PAD = `clamp(1.5rem,4vw,3rem) clamp(1.5rem,4vw,3rem) ${CONTROLS_ROW}`;
 
 // ─── Main component ───────────────────────────────────────────────────────────
-
-const NAV_BTN: React.CSSProperties = {
-  height: 44,
-  width: 44,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: 999,
-  border: '1px solid rgba(255,255,255,0.28)',
-  background: 'rgba(10,6,20,0.6)',
-  backdropFilter: 'blur(6px)',
-  color: 'rgba(255,255,255,0.9)',
-  cursor: 'pointer',
-};
-
-// The current slide survives a refresh (sessionStorage: a new visit starts from the top).
-export const WRAPPED_SCENE_KEY = 'jarvis:wrapped-scene';
 
 function savedScene() {
   try {
@@ -2825,12 +2809,10 @@ export function StoryJourney({
     }
   }, [scene]);
   const [transitioning, setTransitioning] = useState(false);
+  // Slide w6 asks a question: the first "Avanti" answers it, the second moves on.
+  const [revealed, setRevealed] = useState(false);
   const isLastScene = SCENE_SEQUENCE.indexOf(scene) === SCENE_SEQUENCE.length - 1;
   useEffect(() => onLastScene(isLastScene), [isLastScene, onLastScene]);
-  const wheelGesture = useRef<{ locked: boolean; quiet?: ReturnType<typeof setTimeout> }>({
-    locked: false,
-  });
-  useEffect(() => () => clearTimeout(wheelGesture.current.quiet), []);
 
   // Reduced motion: every slide's entrance (slides, slams, count-ups) plays near-instantly.
   // Restored when the Wrapped closes so nothing else is affected.
@@ -2850,76 +2832,20 @@ export function StoryJourney({
       const next = SCENE_SEQUENCE[dir === 'forward' ? idx + 1 : idx - 1];
       if (next === undefined) {
         if (dir === 'forward') onComplete();
+        else onBack();
         return;
       }
       setTransitioning(true);
-      setScene(next);
+      const answer = dir === 'forward' && scene === 'w6' && !revealed;
+      setRevealed(answer);
+      if (!answer) setScene(next);
       setTimeout(() => setTransitioning(false), 800);
     },
-    [transitioning, scene, onComplete]
+    [transitioning, scene, revealed, onComplete, onBack]
   );
 
-  useEffect(() => {
-    let touchY = 0;
-    // One wheel *gesture* = one slide. Touchpad inertia keeps firing wheel events for a second
-    // or more, which used to skip slides once the 800ms transition lock expired: stay locked
-    // until the wheel has been quiet for a moment.
-    // The lock lives in a ref: this effect re-subscribes on every slide change.
-    const wheel = wheelGesture.current;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      clearTimeout(wheel.quiet);
-      wheel.quiet = setTimeout(() => {
-        wheel.locked = false;
-      }, 220);
-      if (wheel.locked) return;
-      if (e.deltaY > 30) {
-        wheel.locked = true;
-        navigate('forward');
-      } else if (e.deltaY < -30) {
-        wheel.locked = true;
-        navigate('back');
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest('[role="slider"]')) return;
-      // Space/Enter on a focused button already activates it: don't navigate twice.
-      if (e.code === 'Space' && (e.target as HTMLElement | null)?.closest('button')) return;
-      if (['ArrowDown', 'ArrowRight', 'Space'].includes(e.code)) {
-        e.preventDefault();
-        navigate('forward');
-      }
-      if (['ArrowUp', 'ArrowLeft'].includes(e.code)) {
-        e.preventDefault();
-        navigate('back');
-      }
-    };
-    const onTouchStart = (e: TouchEvent) => {
-      touchY = e.touches[0].clientY;
-    };
-    const onTouchMove = (e: TouchEvent) => {
-      e.preventDefault();
-    };
-    const onTouchEnd = (e: TouchEvent) => {
-      const delta = touchY - e.changedTouches[0].clientY;
-      if (delta > 50) navigate('forward');
-      else if (delta < -50) navigate('back');
-    };
-
-    window.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('touchstart', onTouchStart, { passive: true });
-    window.addEventListener('touchmove', onTouchMove, { passive: false });
-    window.addEventListener('touchend', onTouchEnd, { passive: true });
-
-    return () => {
-      window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('touchstart', onTouchStart);
-      window.removeEventListener('touchmove', onTouchMove);
-      window.removeEventListener('touchend', onTouchEnd);
-    };
-  }, [navigate]);
+  const back = useCallback(() => navigate('back'), [navigate]);
+  const forward = useCallback(() => navigate('forward'), [navigate]);
 
   useEffect(() => {
     if (!sceneRef.current) return;
@@ -2937,7 +2863,8 @@ export function StoryJourney({
     if (scene === 'w3') return <WrappedPage3 />;
     if (scene === 'w4') return <WrappedPage4 />;
     if (scene === 'w5') return <WrappedPage5 />;
-    if (scene === 'w6') return <WrappedPage6 />;
+    if (scene === 'w6')
+      return <WrappedPage6 revealed={revealed} onReveal={() => setRevealed(true)} />;
     if (scene === 'w7') return <WrappedPage7 />;
     if (scene === 'w8') return <WrappedPage8 />;
     if (scene === 'w9') return <WrappedPage9 />;
@@ -2960,52 +2887,18 @@ export function StoryJourney({
     >
       <StoryProgressBar scene={scene} />
       <p className="sr-only" aria-live="polite">
-        Slide {SCENE_SEQUENCE.indexOf(scene) + 1} di {SCENE_SEQUENCE.length}
+        Slide {SCENE_SEQUENCE.indexOf(scene) + 1} di {SCENE_SEQUENCE.length}. {SCENE_SUMMARY[scene]}
       </p>
 
       <div ref={sceneRef} style={{ position: 'absolute', inset: 0 }}>
         {renderScene()}
       </div>
 
-      <nav
-        aria-label="Slide"
-        style={{
-          position: 'absolute',
-          right: 16,
-          bottom: 12, // centred on the 36px pills at bottom: 16
-          zIndex: 10,
-          display: 'flex',
-          gap: 8,
-        }}
-      >
-        <button
-          type="button"
-          aria-label={scene === 'w0' ? "Torna all'album" : 'Slide precedente'}
-          title={scene === 'w0' ? "Torna all'album" : 'Indietro (←)'}
-          onClick={() => (scene === 'w0' ? onBack() : navigate('back'))}
-          style={NAV_BTN}
-        >
-          <CaretLeft size={20} aria-hidden />
-        </button>
-        <button
-          type="button"
-          aria-label={isLastScene ? 'Vai a Jarvis' : 'Slide successiva'}
-          title={isLastScene ? 'Vai a Jarvis' : 'Avanti (→)'}
-          onClick={() => navigate('forward')}
-          style={{
-            ...NAV_BTN,
-            width: 'auto',
-            padding: '0 1.1rem 0 1.25rem',
-            gap: '0.4rem',
-            fontFamily: 'var(--font-public-sans)',
-            fontSize: '0.875rem',
-            fontWeight: 600,
-          }}
-        >
-          {isLastScene ? 'Vai a Jarvis' : 'Avanti'}
-          <CaretRight size={18} aria-hidden />
-        </button>
-      </nav>
+      <StoryNav
+        onBack={back}
+        onNext={forward}
+        nextLabel={isLastScene ? 'Vai a Jarvis' : undefined}
+      />
     </div>
   );
 }

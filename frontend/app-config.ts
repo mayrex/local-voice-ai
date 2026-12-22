@@ -25,8 +25,9 @@ export const APP_CONFIG_DEFAULTS: AppConfig = {
   pageDescription: 'Jarvis, il tuo assistente vocale personale',
 
   supportsChatInput: true,
-  supportsVideoInput: true,
-  supportsScreenShare: true,
+  // Off: Jarvis captures the desktop himself (agent.py) and never reads these tracks.
+  supportsVideoInput: false,
+  supportsScreenShare: false,
   isPreConnectBufferEnabled: true,
 
   logo: '/lk-logo.svg',

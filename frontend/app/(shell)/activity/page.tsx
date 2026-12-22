@@ -147,7 +147,7 @@ export default function PulsePage() {
         </div>
 
         {loadError ? (
-          <LoadError what="l'attività" onRetry={fetchPulse} />
+          <LoadError what="l’attività" onRetry={fetchPulse} />
         ) : !loading && activity.length === 0 ? (
           <EmptyState
             icon={Pulse}

@@ -2,17 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useSessionContext } from '@livekit/components-react';
 import { Microphone } from '@phosphor-icons/react';
 
 /**
- * Floating shortcut to the voice page. It lives in the Shell, outside the LiveKit
- * SessionProvider, so it can never observe a live session: it only links to /voice
- * (and stays hidden there, where the call controls own the bottom of the screen).
- * Keeping LiveKit out of this file also keeps livekit-client out of every shell page.
+ * Floating shortcut to the voice page. Hidden there, and during a call: CallPill takes its place.
  */
 export function VoiceWidget() {
   const pathname = usePathname();
-  if (pathname === '/voice') return null;
+  const { isConnected } = useSessionContext();
+  if (pathname === '/voice' || isConnected) return null;
 
   return (
     <Link

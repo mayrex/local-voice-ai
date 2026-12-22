@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BlackHole } from '@/components/app/black-hole';
-import { STATIONS } from '@/components/app/story-stations';
+import { STATIONS, restartStory } from '@/components/app/story-stations';
 import MemoryOverlay from '@/components/scrapbook/MemoryOverlay';
+import { useStackStatus } from '@/hooks/useStackStatus';
+import { IF_IT_PERSISTS } from '@/lib/copy';
 
 interface MemoryEntry {
   id: string;
@@ -37,12 +39,14 @@ const TAU = Math.PI * 2;
 // Seconds per full orbit, by ring: slow enough to read and click.
 const ORBIT_SECONDS = [260, 380, 460];
 
+const HEADER = 78; // px kept free above the highest planet, for the title strip
+
 /** Orbit radii (px) for a box, sized like the black hole drawn by <BlackHole>. */
 function orbits(w: number, h: number) {
   const bhr = 150 * Math.min(w / 1920, h / 1080);
   const disk = bhr * 2.5; // outer edge of the accretion disk
   const maxRx = w / 2 - 70;
-  const maxRy = h / 2 - 60;
+  const maxRy = h / 2 - HEADER - 42; // 42: half of the tallest planet with its label
   return [1.45, 1.9, 2.35].map((k) => ({
     rx: Math.min(disk * k, maxRx * (k / 2.35)),
     ry: Math.min(disk * k * 0.5, maxRy * (k / 2.35)),
@@ -56,6 +60,8 @@ export default function MemoriesPage() {
   // Failing to load the list and failing to open one memory are told apart: the first
   // replaces the "empty" sentence (with a retry), the second is a passing toast.
   const [loadFailed, setLoadFailed] = useState(false);
+  // Wait for the shared status (the top bar's) before saying Jarvis is down, so they agree.
+  const { checked: stackChecked } = useStackStatus();
   const [error, setError] = useState('');
   const [box, setBox] = useState({ w: 0, h: 0 });
   const boxRef = useRef<HTMLDivElement>(null);
@@ -166,6 +172,12 @@ export default function MemoriesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [box, entries]);
 
+  // Previous / next in the open memory: the same order as the planets, all the way round.
+  const step = (delta: number) => {
+    const i = planets.findIndex((p) => p.key === selectedMemory?.id);
+    if (i >= 0) planets[(i + delta + planets.length) % planets.length].open();
+  };
+
   return (
     <div
       ref={boxRef}
@@ -214,42 +226,38 @@ export default function MemoriesPage() {
         ))}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-4 p-6">
-        <div className="pointer-events-auto max-w-xs rounded-xl border border-[var(--brain-border)] bg-[var(--color-background)]/80 p-4 backdrop-blur-sm">
-          <h1 className="text-lg font-semibold text-[var(--color-foreground)]">
-            Universo dei Ricordi
-          </h1>
-          <p className="mt-1 text-sm text-[var(--color-muted-foreground)]">
-            Vicino al buco nero ci sono le quattro tappe della storia.{' '}
-            {loading
+      {/* One strip, shorter than HEADER: no planet ever passes behind it. */}
+      <div className="absolute inset-x-6 top-4 z-30">
+        <h1 className="text-lg font-semibold text-[var(--color-foreground)]">
+          Universo dei Ricordi
+        </h1>
+        <div className="flex items-center gap-3 text-sm whitespace-nowrap text-[var(--color-muted-foreground)]">
+          <p>
+            {loading || (loadFailed && !stackChecked)
               ? 'Carico i ricordi…'
               : loadFailed
-                ? 'Gli altri ricordi non si caricano: Jarvis non risponde.'
-                : entries.length === 0
-                  ? 'Quando Domenico aggiungerà altri ricordi, saranno pianeti più lontani.'
-                  : `Più lontano, ${entries.length} ${entries.length === 1 ? 'ricordo' : 'ricordi'}.`}
+                ? `Vedi solo le quattro tappe della storia: gli altri ricordi non si caricano. ${IF_IT_PERSISTS}`
+                : `Vicino al buco nero ci sono le quattro tappe della storia. ${
+                    entries.length === 0
+                      ? 'Quando Domenico aggiungerà altri ricordi, saranno pianeti più lontani.'
+                      : `Più lontano, ${entries.length} ${entries.length === 1 ? 'ricordo' : 'ricordi'}.`
+                  }`}
           </p>
-          {loadFailed && !loading && (
+          {loadFailed && !loading && stackChecked && (
             <button
               type="button"
               onClick={loadEntries}
-              className="mt-2 rounded-lg border border-[var(--brain-border)] px-3 py-1.5 text-sm font-medium text-[var(--color-foreground)] hover:bg-[var(--brain-surface-hover)]"
+              className="rounded-lg border border-[var(--brain-border)] px-2.5 py-0.5 font-medium text-[var(--color-foreground)] hover:bg-[var(--brain-surface-hover)]"
             >
               Riprova
             </button>
           )}
-          <Link
-            href="/"
-            className="mt-3 inline-block rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand-hover)]"
-          >
-            Rivivi la storia dall&apos;inizio
-          </Link>
           {entries.length > 0 && (
-            <details className="mt-3">
-              <summary className="cursor-pointer text-sm font-medium text-[var(--brand-text)]">
+            <details className="relative">
+              <summary className="cursor-pointer font-medium text-[var(--brand-text)]">
                 Elenco dei ricordi
               </summary>
-              <ul className="mt-2 max-h-[40vh] space-y-1 overflow-y-auto">
+              <ul className="absolute top-full left-0 mt-2 max-h-[40vh] w-72 space-y-1 overflow-y-auto rounded-xl border border-[var(--brain-border)] bg-[var(--color-background)] p-2 whitespace-normal">
                 {entries.map((e) => (
                   <li key={e.id}>
                     <button
@@ -267,16 +275,46 @@ export default function MemoriesPage() {
         </div>
       </div>
 
+      {/* Bottom-left corner: the one spot no orbit crosses. */}
+      <div className="absolute bottom-6 left-6 z-30 flex items-center gap-4">
+        <Link
+          href="/"
+          onClick={() => restartStory()}
+          className="rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand-hover)]"
+        >
+          Rivivi la storia dall’inizio
+        </Link>
+        {(
+          [
+            ['album', 'Rivedi l’album'],
+            ['wrapped', 'Rivedi il Wrapped'],
+          ] as const
+        ).map(([phase, label]) => (
+          <Link
+            key={phase}
+            href="/"
+            className="text-sm font-medium text-[var(--brand-text)] hover:underline"
+            onClick={() => restartStory(phase)}
+          >
+            {label}
+          </Link>
+        ))}
+      </div>
+
       {error && (
         <p
           role="alert"
-          className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-[var(--brain-error)]/40 bg-[var(--color-background)]/90 px-4 py-2 text-sm text-[var(--color-foreground)]"
+          className="absolute bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-[var(--brain-error)]/40 bg-[var(--color-background)]/90 px-4 py-2 text-sm text-[var(--color-foreground)]"
         >
           {error}
         </p>
       )}
 
-      <MemoryOverlay memory={selectedMemory} onClose={() => setSelectedMemory(null)} />
+      <MemoryOverlay
+        memory={selectedMemory}
+        onStep={step}
+        onClose={() => setSelectedMemory(null)}
+      />
     </div>
   );
 }

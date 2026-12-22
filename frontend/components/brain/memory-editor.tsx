@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { X } from '@phosphor-icons/react';
 import { Modal } from '@/components/shared/modal';
+import { IF_IT_PERSISTS } from '@/lib/copy';
 
 interface MemoryEditorProps {
   initial?: {
@@ -59,7 +60,7 @@ export function MemoryEditor({
       await onSave({ title: title.trim(), content: content.trim(), category, tags: tagList });
     } catch (e) {
       console.error(e);
-      setError('Memoria non salvata. Controlla che Jarvis sia avviato e riprova.');
+      setError('Memoria non salvata. Riprova tra poco. ' + IF_IT_PERSISTS);
     }
   }
 

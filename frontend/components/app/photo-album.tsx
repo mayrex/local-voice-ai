@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { CaretLeft, CaretRight, X } from '@phosphor-icons/react';
+import { StoryNav } from '@/components/app/story-nav';
 import { STATIONS } from '@/components/app/story-stations';
 import { Modal } from '@/components/shared/modal';
 
@@ -70,7 +71,6 @@ export function PhotoAlbumExperience({
         delay: 0.1,
       });
       gsap.from('.alb-header', { opacity: 0, y: -10, duration: 0.5 });
-      gsap.from('.alb-btn', { opacity: 0, duration: 0.5, delay: 1.2 });
     }, containerRef);
     return () => ctx.revert();
   }, []);
@@ -149,7 +149,7 @@ export function PhotoAlbumExperience({
         className="alb-header"
         style={{
           alignSelf: 'flex-start',
-          marginBottom: 'clamp(0.5rem,1.5vh,1rem)',
+          marginBottom: 'clamp(1.25rem,3.5vh,2.25rem)',
         }}
       >
         <h2
@@ -169,115 +169,75 @@ export function PhotoAlbumExperience({
 
       {/* Polaroid grid — sized to the remaining viewport so all photos are visible at once */}
       <div
+        data-own-keys
         style={{
           containerType: 'size',
           flex: 1,
           minHeight: 0,
           width: '100%',
           display: 'grid',
-          gridTemplateColumns: `repeat(${COLS}, auto)`,
-          gap: GAP,
-          justifyContent: 'center',
-          alignContent: 'center',
+          placeContent: 'center',
         }}
       >
-        {ALBUM_PHOTOS.map(({ n, src }, i) => (
-          <button
-            type="button"
-            key={n}
-            ref={(el) => {
-              cardRefs.current[i] = el;
-            }}
-            aria-label={`Apri la foto ${n} di ${total}`}
-            onClick={() => setLightbox(i)}
-            onMouseEnter={() => lift(i)}
-            onMouseLeave={() => settle(i)}
-            onFocus={() => lift(i)}
-            onBlur={() => settle(i)}
-            style={{
-              border: 'none',
-              display: 'block',
-              ['--h' as string]: CARD_HEIGHT,
-              height: 'var(--h)',
-              aspectRatio: String(POLAROID_RATIO),
-              transform: `rotate(${CARD_ROTATIONS[i]}deg)`,
-              // Instant-film frame: thin even border, thick bottom strip (sized off card height,
-              // since % padding would resolve against the auto-sized grid column)
-              background: '#f3efe6',
-              padding: 'calc(var(--h) * 0.045) calc(var(--h) * 0.045) calc(var(--h) * 0.16)',
-              boxShadow: CARD_SHADOW,
-              borderRadius: '2px',
-              cursor: 'zoom-in',
-              position: 'relative',
-              zIndex: hoveredCard === i ? 10 : 1,
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={src}
-              alt=""
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                display: 'block',
-                background: '#1a1a22',
+        {/* Exactly COLS cards wide (+1px for rounding); a shorter last row stays centred. */}
+        <div
+          style={{
+            width: `calc(${COLS} * ${CARD_HEIGHT} * ${POLAROID_RATIO} + ${COLS - 1} * ${GAP} + 1px)`,
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: GAP,
+          }}
+        >
+          {ALBUM_PHOTOS.map(({ n, src }, i) => (
+            <button
+              type="button"
+              key={n}
+              ref={(el) => {
+                cardRefs.current[i] = el;
               }}
-            />
-          </button>
-        ))}
+              aria-label={`Apri la foto ${n} di ${total}`}
+              onClick={() => setLightbox(i)}
+              onMouseEnter={() => lift(i)}
+              onMouseLeave={() => settle(i)}
+              onFocus={() => lift(i)}
+              onBlur={() => settle(i)}
+              style={{
+                border: 'none',
+                display: 'block',
+                ['--h' as string]: CARD_HEIGHT,
+                height: 'var(--h)',
+                aspectRatio: String(POLAROID_RATIO),
+                transform: `rotate(${CARD_ROTATIONS[i]}deg)`,
+                // Instant-film frame: thin even border, thick bottom strip (sized off card height,
+                // since % padding would resolve against the auto-sized grid column)
+                background: '#f3efe6',
+                padding: 'calc(var(--h) * 0.045) calc(var(--h) * 0.045) calc(var(--h) * 0.16)',
+                boxShadow: CARD_SHADOW,
+                borderRadius: '2px',
+                cursor: 'zoom-in',
+                position: 'relative',
+                zIndex: hoveredCard === i ? 10 : 1,
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={src}
+                alt=""
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block',
+                  background: '#1a1a22',
+                }}
+              />
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Indietro + Continua */}
-      <div
-        className="alb-btn"
-        style={{
-          position: 'absolute',
-          bottom: 'clamp(1rem,3vh,2rem)',
-          right: 'clamp(1rem,3vw,2rem)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          zIndex: 20,
-        }}
-      >
-        <button
-          type="button"
-          onClick={onBack}
-          style={{
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 600,
-            fontSize: 'clamp(0.8rem,1.5vw,0.95rem)',
-            color: '#c4b5fd',
-            background: 'transparent',
-            border: 'none',
-            padding: '0.85rem 1rem',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          ← Indietro
-        </button>
-        <button
-          type="button"
-          onClick={onContinue}
-          style={{
-            fontFamily: 'var(--font-public-sans)',
-            fontWeight: 700,
-            fontSize: 'clamp(0.8rem,1.5vw,0.95rem)',
-            letterSpacing: '0.04em',
-            color: '#fff',
-            background: 'transparent',
-            border: '1px solid rgba(255,255,255,0.35)',
-            padding: '0.85rem 2.5rem',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-            zIndex: 20,
-          }}
-        >
-          Continua →
-        </button>
-      </div>
+      <StoryNav onBack={onBack} onNext={onContinue} paused={lightbox !== null} />
 
       {/* Lightbox */}
       {lightbox !== null && (
@@ -337,16 +297,17 @@ export function PhotoAlbumExperience({
             >
               <CaretRight size={22} aria-hidden />
             </button>
+            {/* Inside this div: it opens focused, and the arrows must work from it too. */}
+            <button
+              type="button"
+              aria-label="Chiudi"
+              data-autofocus
+              onClick={() => setLightbox(null)}
+              style={{ ...LIGHTBOX_BTN, position: 'fixed', top: 16, right: 16 }}
+            >
+              <X size={20} aria-hidden />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-label="Chiudi"
-            autoFocus
-            onClick={() => setLightbox(null)}
-            style={{ ...LIGHTBOX_BTN, position: 'fixed', top: 16, right: 16 }}
-          >
-            <X size={20} aria-hidden />
-          </button>
         </Modal>
       )}
     </div>

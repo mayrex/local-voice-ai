@@ -100,7 +100,7 @@ export default function ConversationsPage() {
               <EmptyState
                 icon={ChatCircle}
                 title="Seleziona una conversazione"
-                description="Scegli una conversazione dall'elenco per vedere i messaggi."
+                description="Scegli una conversazione dall’elenco per vedere i messaggi."
               />
             ) : (
               <>
