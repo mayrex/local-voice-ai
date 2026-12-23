@@ -4,12 +4,16 @@ const { app, BrowserWindow, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
-const http = require('http');
+const dgram = require('dgram');
+const net = require('net');
 const os = require('os');
 
 let splashWindow = null;
 let mainWindow = null;
 let pythonProcess = null;
+let webPort = 0;
+let logFile = '';
+let quitTimer;
 
 // ---------------------------------------------------------------------------
 // 1. SPLASH WINDOW
@@ -132,89 +136,135 @@ function runFirstRunSeedCopy() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. SPAWN PYTHON
+// 4. PORTS
 // ---------------------------------------------------------------------------
-function spawnPython() {
+// The usual port when it is free, otherwise any free one: another program may hold it.
+function freePort(preferred, host = '127.0.0.1') {
+  const tryPort = (port) =>
+    new Promise((resolve) => {
+      const server = net.createServer();
+      server.once('error', () => resolve(null));
+      server.listen(port, host, () => {
+        const found = server.address().port;
+        server.close(() => resolve(found));
+      });
+    });
+  return tryPort(preferred).then((port) => port || tryPort(0));
+}
+
+// LiveKit takes its audio port on each network address of the PC, so each must be free:
+// Windows lets the wildcard address be taken even when a single one is busy.
+async function freeUdpPort(preferred) {
+  const hosts = Object.values(os.networkInterfaces())
+    .flat()
+    .filter((address) => address.family === 'IPv4')
+    .map((address) => address.address);
+  const isFree = (port, host) =>
+    new Promise((resolve) => {
+      const socket = dgram.createSocket('udp4');
+      socket.once('error', () => resolve(false));
+      socket.bind({ port, address: host, exclusive: true }, () => socket.close(() => resolve(true)));
+    });
+  for (let port = preferred; port < preferred + 200; port++) {
+    const free = await Promise.all(hosts.map((host) => isFree(port, host)));
+    if (free.every(Boolean)) return port;
+  }
+  return preferred;
+}
+
+// ---------------------------------------------------------------------------
+// 5. SPAWN PYTHON
+// ---------------------------------------------------------------------------
+async function spawnPython() {
   const pythonPath = getPythonPath();
-  const cwd = app.isPackaged
-    ? process.resourcesPath
-    : path.join(__dirname, '..');
+  const cwd = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..');
+
+  webPort = await freePort(8080);
+  const livekitPort = await freePort(7880);
 
   const env = {
     ...process.env,
+    // Loopback only: nothing here is meant for the rest of the network.
+    WEB_HOST: '127.0.0.1',
+    WEB_PORT: String(webPort),
+    LIVEKIT_BIND_HOST: '127.0.0.1',
+    LIVEKIT_BIND_PORT: String(livekitPort),
+    LIVEKIT_URL: `ws://127.0.0.1:${livekitPort}`,
+    LIVEKIT_RTC_PORT: String(await freePort(7881, '0.0.0.0')),
+    LIVEKIT_UDP_PORT: String(await freeUdpPort(7882)),
+    JARVIS_AGENT_PORT: String(await freePort(8081)),
+    JARVIS_BROWSER_HEADLESS: 'false',
+    LIVEKIT_BIN: path.join(cwd, 'livekit-server.exe'),
     FRONTEND_DIR: path.join(cwd, 'frontend', 'out'),
     MANAGE_LLAMA: '0',
     MANAGE_STT: '0',
     MANAGE_TTS: '0',
+    PYTHONIOENCODING: 'utf-8',
+    PYTHONNOUSERSITE: '1',
   };
+  // A Python installed on this PC must not reach into the bundled one.
+  delete env.PYTHONHOME;
+  delete env.PYTHONPATH;
+  if (app.isPackaged) env.PLAYWRIGHT_BROWSERS_PATH = path.join(cwd, 'browsers');
 
-  const cmd = `"${pythonPath}" -m local_voice_ai serve`;
-  console.log('Spawning Python:', cmd, 'in', cwd);
-
-  pythonProcess = spawn(cmd, [], { cwd, env, shell: true });
-
-  pythonProcess.stdout.on('data', (data) => {
-    process.stdout.write('[python] ' + data.toString());
-  });
-
-  pythonProcess.stderr.on('data', (data) => {
-    process.stderr.write('[python] ' + data.toString());
-  });
-
-  pythonProcess.on('error', (err) => {
-    console.error('Python process error:', err.message);
-  });
-
-  pythonProcess.on('exit', (code, signal) => {
-    console.log(`Python process exited with code=${code} signal=${signal}`);
-  });
-}
-
-// ---------------------------------------------------------------------------
-// 5. HEALTH CHECK
-// ---------------------------------------------------------------------------
-function waitForReady(timeoutMs, onReady, onTimeout) {
-  const startTime = Date.now();
-  const interval = 500;
-
-  function check() {
-    if (Date.now() - startTime > timeoutMs) {
-      onTimeout();
-      return;
-    }
-
-    const req = http.get('http://localhost:8080/api/status', (res) => {
-      let body = '';
-      res.on('data', (chunk) => { body += chunk; });
-      res.on('end', () => {
-        if (res.statusCode === 200 || body.includes('"ready":true')) {
-          onReady();
-        } else {
-          setTimeout(check, interval);
-        }
-      });
-    });
-
-    req.on('error', () => {
-      setTimeout(check, interval);
-    });
-
-    req.setTimeout(400, () => {
-      req.destroy();
-      setTimeout(check, interval);
-    });
+  const logDir = path.join(app.getPath('userData'), 'logs');
+  fs.mkdirSync(logDir, { recursive: true });
+  logFile = path.join(logDir, 'jarvis.log');
+  try {
+    fs.renameSync(logFile, logFile + '.old');
+  } catch {
+    // first start
   }
+  const log = fs.createWriteStream(logFile);
 
-  check();
+  pythonProcess = spawn(pythonPath, ['-m', 'local_voice_ai', 'serve'], {
+    cwd,
+    env,
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  pythonProcess.stdout.pipe(log, { end: false });
+  pythonProcess.stderr.pipe(log, { end: false });
+  pythonProcess.on('error', (err) => {
+    log.write(`could not start: ${err.message}\n`);
+    pythonProcess = null;
+  });
+  pythonProcess.on('exit', (code, signal) => {
+    log.write(`Python exited with code=${code} signal=${signal}\n`);
+    pythonProcess = null;
+  });
 }
 
 // ---------------------------------------------------------------------------
-// 6. MAIN WINDOW
+// 6. HEALTH CHECK
+// ---------------------------------------------------------------------------
+async function waitForReady(timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (pythonProcess && Date.now() < deadline) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${webPort}/api/status`, {
+        signal: AbortSignal.timeout(2000),
+      });
+      if (res.ok) return true;
+    } catch {
+      // not up yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// 7. MAIN WINDOW
 // ---------------------------------------------------------------------------
 function createMainWindow() {
+  clearTimeout(quitTimer);
+  const origin = `http://localhost:${webPort}`;
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    minWidth: 380,
+    minHeight: 560,
     backgroundColor: '#0a0a0f',
     title: 'Jarvis',
     show: false,
@@ -224,21 +274,32 @@ function createMainWindow() {
       preload: path.join(__dirname, 'preload.js'),
     },
   });
+  // The menu stays for its shortcuts (F11, zoom, reload) but is never drawn.
+  mainWindow.setMenuBarVisibility(false);
 
-  mainWindow.loadURL('http://localhost:8080');
+  mainWindow.loadURL(origin);
 
   mainWindow.once('ready-to-show', () => {
     if (splashWindow && !splashWindow.isDestroyed()) {
       splashWindow.close();
       splashWindow = null;
     }
+    mainWindow.maximize();
     mainWindow.show();
   });
 
-  // Open external links in default browser
+  // Links to other sites open in the default browser
+  const openOutside = (url) => {
+    if (/^https?:/.test(url)) shell.openExternal(url);
+  };
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openOutside(url);
     return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin === origin) return;
+    event.preventDefault();
+    openOutside(url);
   });
 
   mainWindow.on('closed', () => {
@@ -249,50 +310,52 @@ function createMainWindow() {
 // ---------------------------------------------------------------------------
 // APP LIFECYCLE
 // ---------------------------------------------------------------------------
-app.whenReady().then(() => {
-  createSplashWindow();
-  runFirstRunSeedCopy();
-  spawnPython();
+app.setAppUserModelId('com.jarvis.annalisa');
 
-  waitForReady(
-    60000,
-    () => {
-      // Ready — open main window
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    } else if (!splashWindow) {
       createMainWindow();
-    },
-    () => {
-      // Timeout
-      dialog.showErrorBox(
-        'Jarvis startup failed',
-        'The backend did not respond within 60 seconds.\n\nCheck that GOOGLE_API_KEY is set in ~/.jarvis/.env.local and try again.'
-      );
-      app.quit();
     }
-  );
-});
+  });
 
-// ---------------------------------------------------------------------------
-// 7. CLEANUP
-// ---------------------------------------------------------------------------
-function killPython() {
-  if (pythonProcess && !pythonProcess.killed) {
-    console.log('Killing Python process...');
-    try {
-      process.platform === 'win32'
-        ? spawn('taskkill', ['/F', '/T', '/PID', String(pythonProcess.pid)])
-        : pythonProcess.kill('SIGTERM');
-    } catch (e) {
-      console.error('Failed to kill python process:', e.message);
+  app.whenReady().then(async () => {
+    createSplashWindow();
+    runFirstRunSeedCopy();
+    await spawnPython();
+
+    // Generous: on the very first start the antivirus reads every file.
+    if (await waitForReady(180000)) {
+      createMainWindow();
+      return;
     }
-    pythonProcess = null;
-  }
+    dialog.showErrorBox(
+      'Jarvis non è riuscito ad avviarsi',
+      `Riavvia il computer e riprova. Se succede ancora, manda a Domenico questo file:\n\n${logFile}`
+    );
+    app.quit();
+  });
 }
 
+// ---------------------------------------------------------------------------
+// 8. CLEANUP
+// ---------------------------------------------------------------------------
+// Its LiveKit server and agent end with it (tie_to_this_process in supervisor.py), also if
+// this app crashes. Not taskkill /T: that would close the programs Jarvis opened for her too.
+function killPython() {
+  if (pythonProcess) pythonProcess.kill();
+}
+
+// Closing the window ends the call, and Jarvis then saves what he learned from it:
+// give him the time, as when only the browser tab was closed. Reopening meanwhile is instant.
 app.on('window-all-closed', () => {
-  killPython();
-  app.quit();
+  if (!pythonProcess || !webPort) return app.quit();
+  quitTimer = setTimeout(() => app.quit(), 20000);
 });
 
-app.on('before-quit', () => {
-  killPython();
-});
+app.on('before-quit', killPython);

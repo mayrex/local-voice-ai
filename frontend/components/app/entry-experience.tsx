@@ -9,6 +9,8 @@ import { useGSAP } from '@gsap/react';
 import { ArrowDown } from '@phosphor-icons/react';
 import { BlackHole } from '@/components/app/black-hole';
 import { ExperienceControls, markStorySeen } from '@/components/app/experience-controls';
+import { JarvisFinale } from '@/components/app/jarvis-finale';
+import { LetterExperience } from '@/components/app/letter-experience';
 import { PhotoAlbumExperience } from '@/components/app/photo-album';
 import { SceneIntro, StoryJourney } from '@/components/app/story-journey';
 import { STORY_BTN } from '@/components/app/story-nav';
@@ -27,7 +29,7 @@ const STATION_PIN = 1400;
 // Middle of the hold, where the photo and caption are fully shown.
 const STATION_HOLD = STATION_PIN * 0.6;
 
-type Phase = 'entry' | 'intro' | 'album' | 'transition' | 'wrapped';
+type Phase = 'entry' | 'intro' | 'album' | 'transition' | 'wrapped' | 'letter' | 'finale';
 
 const BEACON_POSITIONS = [
   { cx: '25%', cy: '32%' },
@@ -44,7 +46,8 @@ export function EntryExperience() {
   useEffect(() => {
     try {
       const saved = window.sessionStorage.getItem(STORY_PHASE_KEY);
-      if (saved === 'intro' || saved === 'album' || saved === 'wrapped') setAppPhase(saved);
+      if (saved === 'intro' || saved === 'album' || saved === 'wrapped' || saved === 'letter')
+        setAppPhase(saved);
     } catch {
       /* private mode */
     }
@@ -52,8 +55,10 @@ export function EntryExperience() {
   useEffect(() => {
     try {
       if (appPhase === 'entry') window.sessionStorage.removeItem(STORY_PHASE_KEY);
-      // A refresh mid-transition lands on the album, the step before it.
-      else if (appPhase !== 'transition') window.sessionStorage.setItem(STORY_PHASE_KEY, appPhase);
+      // A refresh in a transition or in the finale (which needs a click to be heard) lands on the
+      // step before it: the album, the letter.
+      else if (appPhase !== 'transition' && appPhase !== 'finale')
+        window.sessionStorage.setItem(STORY_PHASE_KEY, appPhase);
     } catch {
       /* private mode */
     }
@@ -67,12 +72,16 @@ export function EntryExperience() {
     if (st) window.scrollTo({ top: st.start + STATION_HOLD, behavior: 'instant' });
   };
 
-  const [wrappedAtEnd, setWrappedAtEnd] = useState(false);
+  // The finale has ended and shows its own way into Jarvis.
+  const [finaleOver, setFinaleOver] = useState(false);
 
   // Which station she has reached (-1 = none yet), for the progress rail.
   const [station, setStation] = useState(-1);
 
+  // The click that leaves also reaches the listener that starts the music (below).
+  const leaving = useRef(false);
   const goToJarvis = () => {
+    leaving.current = true;
     markStorySeen();
     restartStory();
     stopAudio();
@@ -116,7 +125,9 @@ export function EntryExperience() {
   // Start audio on first real user-activation event. No `once` — if play()
   // is blocked the listener must stay alive for the next gesture.
   useEffect(() => {
-    const tryStart = () => startAudio(STORY_MUSIC);
+    const tryStart = () => {
+      if (!leaving.current) startAudio(STORY_MUSIC);
+    };
     document.addEventListener('click', tryStart);
     document.addEventListener('keydown', tryStart);
     document.addEventListener('touchstart', tryStart);
@@ -714,15 +725,20 @@ export function EntryExperience() {
       {appPhase === 'transition' && <WrappedTransition onComplete={() => setAppPhase('wrapped')} />}
       {appPhase === 'wrapped' && (
         <StoryJourney
-          onComplete={goToJarvis}
+          onComplete={() => setAppPhase('letter')}
           onBack={() => setAppPhase('album')}
-          onLastScene={setWrappedAtEnd}
         />
       )}
-      <ExperienceControls
-        onSkip={goToJarvis}
-        showSkip={!(appPhase === 'wrapped' && wrappedAtEnd)}
-      />
+      {appPhase === 'letter' && (
+        <LetterExperience
+          onBack={() => setAppPhase('wrapped')}
+          onFinish={() => setAppPhase('finale')}
+        />
+      )}
+      {appPhase === 'finale' && (
+        <JarvisFinale onOver={() => setFinaleOver(true)} onEnter={goToJarvis} />
+      )}
+      <ExperienceControls onSkip={goToJarvis} showSkip={!finaleOver} />
     </main>
   );
 }

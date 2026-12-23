@@ -1,24 +1,22 @@
 @echo off
+cd /d "%~dp0.."
+
 echo [1/4] Building frontend...
 call pnpm --dir frontend build
 if errorlevel 1 (echo Frontend build failed & exit /b 1)
 
-echo [2/4] Installing Electron dependencies...
-cd electron
+echo [2/4] Gathering Python, LiveKit and Chromium...
+.venv\Scripts\python scripts\prepare_electron.py
+if errorlevel 1 (echo Preparation failed & exit /b 1)
+
+echo [3/4] Installing Electron dependencies...
+pushd electron
 call npm install
-cd ..
+if errorlevel 1 (echo npm install failed & exit /b 1)
 
-echo [3/4] Checking for Python embeddable bundle...
-if not exist "electron\python\python.exe" (
-  echo WARNING: electron\python\python.exe not found.
-  echo Download CPython 3.11 embeddable from https://www.python.org/downloads/windows/
-  echo Extract to electron\python\, then run: electron\python\python.exe get-pip.py
-  echo Then: electron\python\python.exe -m pip install -r requirements.txt --target electron\python\Lib\site-packages
-  echo Skipping actual build since Python bundle is not ready.
-  exit /b 0
-)
+echo [4/4] Building Jarvis.exe and the installer...
+call npm run build
+if errorlevel 1 (echo Electron build failed & exit /b 1)
 
-echo [4/4] Building Electron app...
-cd electron && npm run build -- --win && cd ..
-
+popd
 echo Done. Installer in dist\

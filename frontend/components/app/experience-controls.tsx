@@ -56,7 +56,7 @@ export function ExperienceControls({
   showSkip = true,
 }: {
   onSkip: () => void;
-  /** Off on the Wrapped's last slide, whose "Vai a Jarvis" goes to the same place. */
+  /** Off at the end of the finale, whose "Entra in Jarvis" goes to the same place. */
   showSkip?: boolean;
 }) {
   // "On" only when she can actually hear it: scrolling alone never starts audio in a browser.
@@ -80,9 +80,10 @@ export function ExperienceControls({
   return (
     <div
       // On a phone the question needs the full width: one row above Indietro / Avanti.
-      // Out of sight while a photo of the album is in her hands: the dialog makes them inert.
+      // Out of sight while a photo of the album is in her hands (the dialog makes them inert) and
+      // while the screen is black before the finale.
       className={cn(
-        'fixed bottom-4 left-4 [body:has(#album-caption)_&]:invisible',
+        'fixed bottom-4 left-4 [body:has(#album-caption,[data-blackout])_&]:invisible',
         confirming && 'max-sm:right-4 max-sm:bottom-17'
       )}
       style={{
@@ -168,7 +169,9 @@ export function ExperienceControls({
           }}
         >
           {seen ? (
-            'Vai a Jarvis'
+            <span>
+              <span className="max-sm:sr-only">Vai a </span>Jarvis
+            </span>
           ) : (
             <span>
               Salta<span className="max-sm:sr-only"> la storia</span>

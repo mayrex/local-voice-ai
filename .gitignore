@@ -17,3 +17,8 @@ inference/llama/models/
 .claude/worktrees/
 .superpowers/
 .superpowers/sdd/
+
+# Desktop app build (scripts/build-electron.bat); bundle/ and dist/ hold the API keys
+/dist/
+/electron/bundle/
+/electron/node_modules/

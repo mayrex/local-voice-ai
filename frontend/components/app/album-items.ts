@@ -255,4 +255,27 @@ export const ALBUM: AlbumItem[] = [
     w: 960,
     h: 1280,
   },
+  {
+    id: '34',
+    caption: 'Immagina essere bianca frate',
+    alt: 'Le vostre braccia vicine, una molto chiara con gli anelli e una abbronzata con l’orologio nero.',
+    w: 861,
+    h: 642,
+  },
+  {
+    id: '35',
+    caption:
+      'quando dovevo fare il video per il tuo compleanno, volevo fotografare le mie condizioni',
+    alt: 'Selfie con gli occhiali e la faccia stanca, davanti a una parete gialla.',
+    w: 361,
+    h: 499,
+  },
+  {
+    id: '36',
+    caption: 'video self-esplicativo',
+    alt: 'Di spalle per strada con lo zaino colorato, con la scritta «pov: la tua amica bassa cammina di fronte a te».',
+    w: 478,
+    h: 850,
+    video: true,
+  },
 ];

@@ -1,0 +1,32 @@
+appId: com.jarvis.annalisa
+productName: Jarvis
+artifactName: ${productName}-Setup-${version}.${ext}
+directories:
+  buildResources: assets
+  output: ../dist
+files:
+  - main.js
+  - preload.js
+electronLanguages: [it, en-US]
+npmRebuild: false
+win:
+  target: nsis
+  icon: assets/icon.ico
+# bundle/ is made by scripts/prepare_electron.py: Python, LiveKit, Chromium, settings.
+extraResources:
+  - from: bundle/
+    to: .
+  - from: ../frontend/out/
+    to: frontend/out/
+  - from: ../.env
+    to: .env
+  - from: seed/
+    to: seed/
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  installerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
+  include: assets/installer.nsh
+  installerLanguages: [it_IT]
+  language: "1040"

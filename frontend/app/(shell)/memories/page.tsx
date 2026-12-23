@@ -298,6 +298,7 @@ export default function MemoriesPage() {
           [
             ['album', 'Rivedi l’album'],
             ['wrapped', 'Rivedi il Wrapped'],
+            ['letter', 'Rileggi la lettera'],
           ] as const
         ).map(([phase, label]) => (
           <Link

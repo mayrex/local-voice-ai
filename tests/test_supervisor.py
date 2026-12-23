@@ -12,6 +12,7 @@ Each test uses a tiny inline HTTP server child (no project deps).
 from __future__ import annotations
 
 import asyncio
+import os
 import socket
 import sys
 from contextlib import closing
@@ -324,3 +325,39 @@ class TestUnhealthyRestart:
             assert child.process.pid == first_pid, "monitor ran despite being disabled"
         finally:
             await sup.shutdown()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows job objects")
+def test_children_end_with_the_supervisor_but_not_the_programs_they_opened(tmp_path):
+    import subprocess
+
+    import psutil
+
+    sleep = "import time; time.sleep(60)"
+    child = (
+        "import subprocess, sys, time; time.sleep(1); "
+        f"print(subprocess.Popen([sys.executable, '-c', {sleep!r}]).pid, flush=True); {sleep}"
+    )
+    owner = (
+        "import subprocess, sys; from local_voice_ai.supervisor import tie_to_this_process; "
+        f"p = subprocess.Popen([sys.executable, '-c', {child!r}], stdout=subprocess.PIPE, text=True); "
+        "tie_to_this_process(p.pid); print(p.pid, p.stdout.readline().strip(), flush=True); "
+        f"{sleep}"
+    )
+    # The base interpreter: the venv's python.exe is only a launcher for it.
+    exe = getattr(sys, "_base_executable", sys.executable)
+    process = subprocess.Popen(
+        [exe, "-c", owner],
+        stdout=subprocess.PIPE,
+        text=True,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)},
+    )
+    child_pid, opened_pid = map(int, process.stdout.readline().split())
+    opened = psutil.Process(opened_pid)
+    try:
+        process.kill()
+        psutil.wait_procs([psutil.Process(child_pid)] if psutil.pid_exists(child_pid) else [], 5)
+        assert not psutil.pid_exists(child_pid)
+        assert opened.is_running()
+    finally:
+        opened.kill()

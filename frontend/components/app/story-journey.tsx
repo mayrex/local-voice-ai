@@ -2806,13 +2806,10 @@ function savedScene() {
 export function StoryJourney({
   onComplete,
   onBack,
-  onLastScene,
 }: {
   onComplete: () => void;
   /** Back from the first slide: returns to the album. */
   onBack: () => void;
-  /** Whether the last slide (with its own "Vai a Jarvis") is showing. */
-  onLastScene: (isLast: boolean) => void;
 }) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<string>(savedScene);
@@ -2827,7 +2824,6 @@ export function StoryJourney({
   // Slide w6 asks a question: the first "Avanti" answers it, the second moves on.
   const [revealed, setRevealed] = useState(false);
   const isLastScene = SCENE_SEQUENCE.indexOf(scene) === SCENE_SEQUENCE.length - 1;
-  useEffect(() => onLastScene(isLastScene), [isLastScene, onLastScene]);
 
   // Reduced motion: every slide's entrance (slides, slams, count-ups) plays near-instantly.
   // Restored when the Wrapped closes so nothing else is affected.
@@ -2912,7 +2908,7 @@ export function StoryJourney({
       <StoryNav
         onBack={back}
         onNext={forward}
-        nextLabel={isLastScene ? 'Vai a Jarvis' : undefined}
+        nextLabel={isLastScene ? 'Un’ultima cosa' : undefined}
       />
     </div>
   );

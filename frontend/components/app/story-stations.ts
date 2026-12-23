@@ -1,11 +1,11 @@
-// Which step of the story is showing ('intro' | 'album' | 'wrapped'), so a refresh doesn't send her
+// Which step of the story is showing ('intro' | 'album' | 'wrapped' | 'letter'), so a refresh doesn't send her
 // back to the splash. sessionStorage: reopening the app later starts from the beginning.
 export const STORY_PHASE_KEY = 'jarvis:story-phase';
 // The current Wrapped slide survives a refresh too.
 export const WRAPPED_SCENE_KEY = 'jarvis:wrapped-scene';
 
 /** Makes the next visit to the story start from `phase`, or from "Ciao, Annalisa.". */
-export function restartStory(phase?: 'album' | 'wrapped') {
+export function restartStory(phase?: 'album' | 'wrapped' | 'letter') {
   try {
     window.sessionStorage.removeItem(STORY_PHASE_KEY);
     window.sessionStorage.removeItem(WRAPPED_SCENE_KEY);

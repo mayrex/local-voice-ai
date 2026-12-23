@@ -178,7 +178,8 @@ def _build_specs(cfg: Config) -> list[ChildSpec]:
                     livekit_bin,
                     "--dev",
                     "--bind",
-                    "0.0.0.0",
+                    # Docker needs the wildcard; the desktop app keeps signalling local.
+                    os.getenv("LIVEKIT_BIND_HOST", "0.0.0.0"),
                     "--port",
                     str(cfg.livekit_bind_port),
                     # livekit-server's RTC TCP port flag is the dotted config
@@ -364,7 +365,7 @@ def _build_specs(cfg: Config) -> list[ChildSpec]:
             argv=[py, "-m", "local_voice_ai.agent", "start"],
             env=cfg.agent_env(),
             # AgentServer exposes OK only after plugin and worker startup.
-            ready_url="http://127.0.0.1:8081/",
+            ready_url=f"http://127.0.0.1:{os.getenv('JARVIS_AGENT_PORT', '8081')}/",
             ready_timeout=180.0,
         )
     )

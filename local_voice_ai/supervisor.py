@@ -10,6 +10,7 @@ backoff up to a cap.
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import logging
 import os
 import signal
@@ -20,6 +21,37 @@ from dataclasses import dataclass, field
 import httpx
 
 logger = logging.getLogger("supervisor")
+
+_job: int | None = None
+
+
+def tie_to_this_process(pid: int) -> None:
+    """On Windows, make ``pid`` end when this process does, however that happens.
+
+    Uses a job object, which closes with its owner. What ``pid`` starts in turn stays
+    out of the job: a program Jarvis opened for the user must outlive him.
+    """
+    global _job
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    except AttributeError:
+        return  # not Windows
+    kernel32.CreateJobObjectW.restype = ctypes.c_void_p
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    if _job is None:
+        job = kernel32.CreateJobObjectW(None, None)
+        # JOBOBJECT_EXTENDED_LIMIT_INFORMATION, all zero but LimitFlags (at byte 16):
+        # KILL_ON_JOB_CLOSE | SILENT_BREAKAWAY_OK
+        info = (ctypes.c_uint32 * (36 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28))()
+        info[4] = 0x2000 | 0x1000
+        kernel32.SetInformationJobObject(
+            ctypes.c_void_p(job), 9, ctypes.byref(info), ctypes.sizeof(info)
+        )
+        _job = job
+    process = kernel32.OpenProcess(0x0100 | 0x0001, False, pid)  # SET_QUOTA | TERMINATE
+    if not kernel32.AssignProcessToJobObject(ctypes.c_void_p(_job), ctypes.c_void_p(process)):
+        logger.warning("could not tie process %d (error %d)", pid, ctypes.get_last_error())
+    kernel32.CloseHandle(ctypes.c_void_p(process))
 
 
 @dataclass
@@ -173,6 +205,7 @@ class Supervisor:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
+        tie_to_this_process(child.process.pid)
         child.pump_task = asyncio.create_task(
             self._pump_output(child),
             name=f"pump:{child.spec.name}",

@@ -33,6 +33,12 @@ python3 run.py          # interactive
 python3 run.py start --profile auto --yes   # non-interactive
 ```
 
+### Desktop app (Jarvis.exe and its installer, Windows)
+```bash
+scripts/build-electron.bat    # -> dist/Jarvis-Setup-<version>.exe, dist/win-unpacked/Jarvis.exe
+```
+`scripts/prepare_electron.py` gathers Python, site-packages, LiveKit, Chromium and the keys Jarvis needs into `electron/bundle/`. The installer therefore contains the API keys: never publish it. `dist/` and `electron/bundle/` are gitignored.
+
 ### Lint
 ```bash
 .venv/bin/ruff check .

@@ -1903,7 +1903,13 @@ class Assistant(Agent):
 
 
 _idle_processes = os.getenv("AGENT_IDLE_PROCESSES")
-server = AgentServer(**({"num_idle_processes": int(_idle_processes)} if _idle_processes else {}))
+_agent_port = os.getenv("JARVIS_AGENT_PORT")
+server = AgentServer(
+    # Health endpoint: only the supervisor, on this machine, reads it.
+    host="127.0.0.1",
+    **({"port": int(_agent_port)} if _agent_port else {}),
+    **({"num_idle_processes": int(_idle_processes)} if _idle_processes else {}),
+)
 
 
 async def _run_extraction(transcript: str, sid: str, conv_id: str | None = None) -> None:
